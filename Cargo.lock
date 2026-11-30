@@ -459,7 +459,7 @@ dependencies = [
 [[package]]
 name = "game-server"
 version = "0.1.0"
-source = "git+https://github.com/moritzbrantner/game-server.git?rev=0f0fdaf597643e05fec0e4a800cb1fab2f096ab1#0f0fdaf597643e05fec0e4a800cb1fab2f096ab1"
+source = "git+https://github.com/moritzbrantner/game-server.git?rev=6b9eba1660799b1688d0ca5e925d08c318aa1fd3#6b9eba1660799b1688d0ca5e925d08c318aa1fd3"
 dependencies = [
  "ring",
  "tokio",
