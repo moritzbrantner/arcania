@@ -459,7 +459,7 @@ dependencies = [
 [[package]]
 name = "game-server"
 version = "0.1.0"
-source = "git+https://github.com/moritzbrantner/game-server.git?rev=a1bdafc379b77c54bf981d27b79fd0a837adf383#a1bdafc379b77c54bf981d27b79fd0a837adf383"
+source = "git+https://github.com/moritzbrantner/game-server.git?rev=31950262a1763791d67f3817a5ea05cc661fd3de#31950262a1763791d67f3817a5ea05cc661fd3de"
 dependencies = [
  "ring",
  "rustix",
