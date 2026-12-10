@@ -459,7 +459,7 @@ dependencies = [
 [[package]]
 name = "game-server"
 version = "0.1.0"
-source = "git+https://github.com/moritzbrantner/game-server.git?rev=65ffdbafe1d1094d995fef426558ec5c8a1f3a38#65ffdbafe1d1094d995fef426558ec5c8a1f3a38"
+source = "git+https://github.com/moritzbrantner/game-server.git?rev=bc6345d733de44e6cd53562d2a6657c3f8fb3c19#bc6345d733de44e6cd53562d2a6657c3f8fb3c19"
 dependencies = [
  "hyper",
  "hyper-util",
