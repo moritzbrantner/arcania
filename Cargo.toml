@@ -13,7 +13,7 @@ futures-util = "0.3"
 game-server = { git = "https://github.com/moritzbrantner/game-server.git", rev = "bc6345d733de44e6cd53562d2a6657c3f8fb3c19" }
 rand = "0.10"
 rune-lanes-core = { path = "rune-lanes-core" }
-rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
+rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
