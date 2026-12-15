@@ -6,6 +6,9 @@ const deploymentBase = process.env.VITE_BASE_PATH ?? "/";
 
 export default defineConfig({
   base: deploymentBase,
+  build: process.env.VITE_BROWSER_ONLY
+    ? { rolldownOptions: { input: ["index.html", "arcania.html"] } }
+    : {},
   plugins: [react()],
   server: {
     port: 5173,

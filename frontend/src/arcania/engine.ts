@@ -1,0 +1,157 @@
+export type Hex = [number, number];
+type Stats = { armor: number; attack: number; maxAp: number };
+export type Piece = {
+  pos: Hex;
+  owner: number;
+  unit: number | null;
+  hp: number;
+  max: number;
+  ap: number;
+  budget: number;
+  attack: number;
+  ranged: boolean;
+  attacked: boolean;
+  shield: number;
+  items: number[];
+  markers: Stats[];
+  rooted: number;
+};
+export type Card = {
+  id: string;
+  name: string;
+  cost: number;
+  rarity: string;
+  text: string;
+  kind: {
+    type: "unit" | "item" | "building" | "spell";
+    effect?: { type: string };
+  };
+};
+type Hero = {
+  name: string;
+  hp: number;
+  attack: number;
+  ap: number;
+  ranged: boolean;
+  kill_mana: number;
+};
+export type Catalog = {
+  version: number;
+  cards: Card[];
+  heroes: Hero[];
+  decks: { name: string; counts: number[] }[];
+};
+export type Intent =
+  | "Advance"
+  | "Pass"
+  | "End"
+  | { Keep: number }
+  | { Discard: number }
+  | { Play: number }
+  | { Move: number }
+  | { Attack: number }
+  | { Use: [number, number] }
+  | { Building: number };
+type Feature = { pos: Hex; card: number };
+export type View = {
+  solo: boolean;
+  actor: number;
+  viewer: number;
+  active: number;
+  radius: number;
+  hexes: Hex[];
+  phase: "Mulligan" | "Movement" | "Attack" | "Card Play";
+  auto: number | null;
+  winner: number | null;
+  recap: string;
+  seats: {
+    hero: number;
+    piece: Piece;
+    mana: number;
+    pile: number;
+    discard: number[];
+    count: number;
+    turns: number;
+  }[];
+  pieces: { piece: Piece; name: string; id: number }[];
+  buildings: (Feature & { used: boolean })[];
+  drops: Feature[];
+  stack: { name: string; speed: number; target: Hex; owner: number }[];
+  hand: { card: number; reason: string }[];
+  choices: { intent: Intent; to: Hex }[];
+};
+type Runtime = {
+  save(): string;
+  view(): string;
+  submit(i: number): void;
+  free(): void;
+};
+type Module = {
+  default: () => Promise<void>;
+  Arcania: {
+    new (data: string): Runtime;
+    catalog(): string;
+    validate(counts: Uint32Array): string | undefined;
+  };
+};
+export type Loadout = { hero: number; deck: number; counts?: number[] };
+const key = "arcania.match";
+export async function connect() {
+  const path = import.meta.env.BASE_URL + "engine/rune_lanes_browser.js";
+  const module: Module = await import(/* @vite-ignore */ path);
+  await module.default();
+  const { Arcania } = module;
+  const catalog: Catalog = JSON.parse(Arcania.catalog());
+  let current: Runtime | undefined;
+  function replace(data: string, persist: boolean): View {
+    const candidate = new Arcania(data);
+    try {
+      const view: View = JSON.parse(candidate.view());
+      if (persist) {
+        localStorage.setItem(key, candidate.save());
+      }
+      current?.free();
+      current = candidate;
+      return view;
+    } catch (error) {
+      candidate.free();
+      throw error;
+    }
+  }
+  return {
+    catalog,
+    validate: (counts: number[]) => Arcania.validate(Uint32Array.from(counts)),
+    resume() {
+      const saved = localStorage.getItem(key);
+      return saved ? replace(saved, false) : null;
+    },
+    start(seats: Loadout[], solo: boolean, seed: number) {
+      return replace(
+        JSON.stringify({
+          setup: { version: catalog.version, seats, solo, seed },
+          commands: [],
+        }),
+        true,
+      );
+    },
+    submit(index: number): View {
+      if (!current) {
+        throw new Error("No match");
+      }
+      const before = current.save();
+      if (before !== localStorage.getItem(key)) {
+        throw new Error("Match changed in another tab. Reload to continue.");
+      }
+      current.submit(index);
+      try {
+        const view: View = JSON.parse(current.view());
+        localStorage.setItem(key, current.save());
+        return view;
+      } catch (error) {
+        replace(before, false);
+        throw error;
+      }
+    },
+  };
+}
+export type Engine = Awaited<ReturnType<typeof connect>>;

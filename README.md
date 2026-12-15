@@ -1,6 +1,12 @@
-# Card Board Hybrid
+# Arcania
 
-Rune Lanes is a small vertical slice for a card game / board game hybrid.
+Run `bun install --frozen-lockfile`, install the Rust `wasm32-unknown-unknown` target and wasm-bindgen-cli 0.2.130, then run `bun run arcania`. The new browser game opens at `/arcania.html`. The Pages build serves it at `/arcania/arcania.html`.
+
+Choose Solo for a computer opponent or pass the device between two or four players. Select a Hero and inspect or edit each deck before play. Pick up to three Cards to replace. Select a Card or piece and choose a gold Hex. Use the book button for turn and combat help. A local command journal restores the match on reload. The handoff screen is for trusted players sharing a device. Anyone with access to local storage can inspect the save.
+
+[Gameplay decisions](docs/specs/gameplay-decisions.md) and [version 1 interpretations](docs/adr/0030-arcania.md) define this ruleset. Run `cargo test -p rune-lanes-core --lib arcania` for headless coverage. For desktop and mobile, build with `bun run build:pages` and run `heavy --gpu bun run test:pages arcania.spec.ts` on machines with the GPU lock.
+
+## Hosted Rune Lanes and earlier browser matches
 
 Players control Heroes on a radius-3 hex arena. Cards spend Mana only, including when the Hero has no action points left. Heroes and Units spend their own action points to move across adjacent Hexes, attack, or activate effects.
 

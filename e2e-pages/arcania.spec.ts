@@ -1,0 +1,153 @@
+import { test, expect } from "@playwright/test";
+
+test("deal, move, summon, spend entry AP and restore the board", async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("arcania.match")) {
+      localStorage.setItem(
+        "arcania.match",
+        JSON.stringify({
+          setup: {
+            version: 1,
+            seed: 42,
+            seats: [
+              { hero: 0, deck: 0, counts: null },
+              { hero: 1, deck: 1, counts: null },
+            ],
+            solo: true,
+          },
+          commands: [],
+        }),
+      );
+    }
+  });
+  await page.goto("arcania.html");
+  const hand = page.getByRole("region", { name: "Your hand" });
+  const arena = page.getByRole("region", { name: "Hex arena" });
+  await expect(hand.getByRole("button")).toHaveCount(7);
+  await expect(arena.getByRole("button")).toHaveCount(37);
+  await page.getByRole("button", { name: "Keep hand" }).click();
+  await expect(
+    page.getByRole("button", { name: "Start attacks" }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    )
+    .toBe(true);
+  await page.screenshot({
+    path: info.outputPath("movement.png"),
+    fullPage: true,
+  });
+  await arena.getByRole("button", { name: /Runekeeper/ }).click();
+  await arena.getByRole("button", { name: "Target Hex 0, 2" }).click();
+  await page.reload();
+  await expect(
+    arena.getByRole("button", { name: /Runekeeper Seat 1 Hex 0, 2/ }),
+  ).toBeVisible();
+  await hand.getByRole("button", { name: /Rune Bruiser/ }).click();
+  await arena.getByRole("button", { name: "Target Hex 0, 1" }).click();
+  const pass = page.getByRole("button", { name: "Pass priority" });
+  for (let response = 0; response < 2; response++) {
+    await expect(page.getByRole("status")).toHaveText(
+      "Respond above priority 1 or pass.",
+    );
+    await pass.click();
+    await expect(pass).toHaveCount(0);
+  }
+  await expect(page.getByRole("status")).toHaveText(
+    "Respond above priority 0 or pass.",
+  );
+  await pass.click();
+  await arena.getByRole("button", { name: /Rune Bruiser/ }).click();
+  await arena.getByRole("button", { name: /Target Mana Well/ }).click();
+  await expect(
+    arena.getByRole("button", { name: /Rune Bruiser Seat 1 Mana Well/ }),
+  ).toBeVisible();
+  await hand.getByRole("button", { name: /Shield Adept/ }).click();
+  await expect(page.getByRole("status")).toHaveText("Not enough Mana");
+  await page.getByRole("button", { name: "Start attacks" }).click();
+  await page.getByRole("button", { name: "End turn" }).click();
+  await expect(page.getByText("Opponent’s turn")).toBeAttached();
+  expect(errors).toEqual([]);
+});
+
+test("local Duel validates a recipe and hides hands between Participants", async ({
+  page,
+}, info) => {
+  await page.goto("arcania.html");
+  await page.getByRole("button", { name: "Duel", exact: true }).click();
+  await page.screenshot({ path: info.outputPath("setup.png"), fullPage: true });
+  await page.getByRole("button", { name: "Inspect deck" }).first().click();
+  const copies = page.getByRole("spinbutton", { name: "Ember Squire copies" });
+  await copies.fill("6");
+  await expect(page.getByRole("button", { name: "Use deck" })).toBeDisabled();
+  await copies.fill("5");
+  await page.getByRole("button", { name: "Use deck" }).click();
+  await page.getByRole("button", { name: "Start match" }).click();
+  await page.getByRole("button", { name: "Reveal hand" }).click();
+  const hand = page.getByRole("region", { name: "Your hand" });
+  await hand.getByRole("button").first().click();
+  await page.getByRole("button", { name: "Replace selected" }).click();
+  await expect(page.getByText("Pass to Seat 2")).toBeVisible();
+  await expect(hand).toHaveCount(0);
+});
+
+test("resolve lethal counterdamage, reload the result and begin again", async ({
+  page,
+}) => {
+  // A journal of accepted decisions. Neither Hero's HP is injected.
+  const commands: { intent: unknown; to: number[] }[] = [];
+  function append(intent: unknown, r = 0) {
+    commands.push({ intent, to: [0, r] });
+  }
+  append({ Keep: 0 });
+  append({ Keep: 0 });
+  for (const r of [2, 1, 0]) {
+    append({ Move: 0 }, r);
+  }
+  append("Advance");
+  append("End");
+  append({ Move: 1 }, -2);
+  for (let turn = 0; turn < 8; turn++) {
+    const actor = (turn + 1) % 2;
+    append("Advance");
+    append({ Attack: actor }, actor === 0 ? -2 : 0);
+    append("Pass");
+    if (turn < 7) {
+      append("Pass");
+      append("End");
+    }
+  }
+  const journal = JSON.stringify({
+    setup: {
+      version: 1,
+      seed: 42,
+      seats: [0, 1].map((deck) => ({ hero: 6, deck, counts: null })),
+      solo: false,
+    },
+    commands,
+  });
+  await page.addInitScript((saved) => {
+    if (!localStorage.getItem("arcania.match")) {
+      localStorage.setItem("arcania.match", saved);
+    }
+  }, journal);
+  await page.goto("arcania.html");
+  await page.getByRole("button", { name: "Reveal hand" }).click();
+  await page.getByRole("button", { name: "Pass priority" }).click();
+  const win = page.getByRole("heading", { name: "Team 1 wins" });
+  await expect(win).toBeVisible();
+  await page.reload();
+  await expect(win).toBeVisible();
+  await page.getByRole("button", { name: "Play again" }).click();
+  await page.getByRole("button", { name: "2v2" }).click();
+  await page.getByRole("button", { name: "Replace saved match" }).click();
+  await page.getByRole("button", { name: "Reveal hand" }).click();
+  await expect(
+    page.getByRole("region", { name: "Hex arena" }).getByRole("button"),
+  ).toHaveCount(61);
+});
