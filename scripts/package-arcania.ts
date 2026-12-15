@@ -15,7 +15,7 @@ const result = await Bun.build({
   target: "browser",
   minify: true,
   define: {
-    "import.meta.env.BASE_URL": JSON.stringify("./"),
+    "import.meta.env.ARCANIA_EMBEDDED_ENGINE": JSON.stringify(engine),
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
 });
@@ -40,9 +40,6 @@ for (const image of result.outputs.filter((asset) =>
 if (/url\(["']?(?!data:)[./]/.test(css)) {
   throw new Error("External image reference in offline game");
 }
-const map = JSON.stringify({
-  imports: { "./engine/rune_lanes_browser.js": engine },
-});
 const page = await Bun.file("frontend/arcania.html").text();
 const tag = '<script type="module" src="/src/arcania/main.tsx"></script>';
 if (!page.includes(tag)) {
@@ -54,6 +51,6 @@ await Bun.write(
   page.replace(
     tag,
     () =>
-      `<style>${css}</style><script type="importmap">${map}</script><script type="module">${script}</script>`,
+      `<style>${css}</style><script type="module">${script}</script>`,
   ),
 );

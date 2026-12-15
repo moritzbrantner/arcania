@@ -61,6 +61,7 @@ function App({ engine }: { engine: Engine }) {
   if (!view || setup) {
     return (
       <Setup
+        temporary={!engine.storage}
         validate={engine.validate}
         catalog={engine.catalog}
         start={(seats, solo) =>
@@ -88,6 +89,7 @@ function App({ engine }: { engine: Engine }) {
   }
   return (
     <Match
+      storage={engine.storage}
       v={view}
       catalog={engine.catalog}
       submit={submit}

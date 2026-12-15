@@ -1,9 +1,11 @@
 import { chromium, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 const browser = await chromium.launch({
-  args: process.env.ARCANIA_SOFTWARE_RENDERING === "1"
-    ? ["--disable-gpu", "--use-angle=swiftshader"]
-    : [],
+  args:
+    process.env.ARCANIA_SOFTWARE_RENDERING === "1"
+      ? ["--disable-gpu", "--use-angle=swiftshader"]
+      : [],
 });
 try {
   const page = await browser.newPage({ offline: true });
@@ -45,6 +47,37 @@ try {
   ).toBeVisible();
   await page.getByRole("button", { name: "Switch to 3D" }).click();
   await expect(page.locator("canvas")).toBeVisible();
+  // Remote file viewers can embed HTML without a base URL or origin storage.
+  // Run the real bundle offline, with only script execution permitted.
+  await page.goto("about:blank");
+  await page.setContent(
+    '<iframe sandbox="allow-scripts" width="1150" height="680"></iframe>',
+  );
+  await page.locator("iframe").evaluate(
+    (frame: HTMLIFrameElement, source) => {
+      frame.srcdoc = source;
+    },
+    await readFile("target/Arcania.html", "utf8"),
+  );
+  const game = page.frameLocator("iframe");
+  await expect(game.getByText(/Temporary match/)).toBeVisible();
+  await game.getByRole("button", { name: "Start match" }).click();
+  await game.getByRole("button", { name: "Keep hand" }).click();
+  await expect(
+    game.getByRole("button", { name: "Start attacks" }),
+  ).toBeVisible();
+  await game.getByRole("button", { name: "Switch to 2D" }).click();
+  await game.getByRole("button", { name: /Runekeeper Seat 1/ }).click();
+  await game
+    .getByRole("button", { name: "Target Hex 0, 2", exact: true })
+    .click();
+  await expect(
+    game.getByRole("button", { name: /Runekeeper Seat 1 Hex 0, 2/ }),
+  ).toBeVisible();
+  await game.getByRole("button", { name: "Switch to 3D" }).click();
+  await expect(game.locator("canvas")).toBeVisible();
+  await game.getByRole("button", { name: "Start attacks" }).click();
+  await expect(game.getByRole("button", { name: "End turn" })).toBeVisible();
   expect(errors).toEqual([]);
 } finally {
   await browser.close();

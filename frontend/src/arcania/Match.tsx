@@ -6,19 +6,20 @@ import type { Catalog, Hex, Intent, View } from "./engine";
 type Pick = { card: number; target?: Hex } | { pos: Hex; activation?: Intent };
 type Props = {
   catalog: Catalog;
+  storage: Storage | undefined;
   v: View;
   submit: (i: number) => void;
   setup: () => void;
 };
 const equal = (a: Intent, b: Intent) => JSON.stringify(a) === JSON.stringify(b);
-export function Match({ catalog, v, submit, setup }: Props) {
+export function Match({ catalog, v, submit, setup, storage }: Props) {
   const [pick, set] = useState<Pick>();
   const [mask, swap] = useState(0);
   const [pile, inspect] = useState<number>();
   const [help, guide] = useState(false);
   const [previous, remember] = useState(v);
   const [spatial, show3d] = useState(() => {
-    const saved = localStorage.getItem("arcania.board");
+    const saved = storage?.getItem("arcania.board");
     return saved
       ? saved === "3d"
       : !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -199,7 +200,7 @@ export function Match({ catalog, v, submit, setup }: Props) {
         <button
           aria-label={spatial ? "Switch to 2D" : "Switch to 3D"}
           onClick={() => {
-            localStorage.setItem("arcania.board", spatial ? "2d" : "3d");
+            storage?.setItem("arcania.board", spatial ? "2d" : "3d");
             notice(false);
             show3d(!spatial);
           }}
@@ -466,6 +467,12 @@ export function Match({ catalog, v, submit, setup }: Props) {
           ) : (
             <>
               <h2>Defeat the opposing Heroes</h2>
+              {!storage && (
+                <p>
+                  Temporary match · Reloading or closing this view clears your
+                  progress.
+                </p>
+              )}
               <p>
                 Move one adjacent Hex per AP. Select a Card, then a highlighted
                 Hex, or drag a Card directly onto a gold Hex. Summon beside your

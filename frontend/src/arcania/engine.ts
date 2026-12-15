@@ -93,8 +93,24 @@ type Module = {
 };
 export type Loadout = { hero: number; deck: number; counts?: number[] };
 const key = "arcania.match";
+function matchStorage() {
+  // A sandbox without allow-same-origin throws even on the property read.
+  try {
+    const storage = window.localStorage;
+    storage.getItem(key);
+    return storage;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "SecurityError") {
+      return undefined;
+    }
+    throw error;
+  }
+}
 export async function connect() {
-  const path = import.meta.env.BASE_URL + "engine/rune_lanes_browser.js";
+  const storage = matchStorage();
+  const path =
+    import.meta.env.ARCANIA_EMBEDDED_ENGINE ??
+    import.meta.env.BASE_URL + "engine/rune_lanes_browser.js";
   const module: Module = await import(/* @vite-ignore */ path);
   await module.default();
   const { Arcania } = module;
@@ -105,7 +121,7 @@ export async function connect() {
     try {
       const view: View = JSON.parse(candidate.view());
       if (persist) {
-        localStorage.setItem(key, candidate.save());
+        storage?.setItem(key, candidate.save());
       }
       current?.free();
       current = candidate;
@@ -117,9 +133,10 @@ export async function connect() {
   }
   return {
     catalog,
+    storage,
     validate: (counts: number[]) => Arcania.validate(Uint32Array.from(counts)),
     resume() {
-      const saved = localStorage.getItem(key);
+      const saved = storage?.getItem(key);
       return saved ? replace(saved, false) : null;
     },
     start(seats: Loadout[], solo: boolean, seed: number) {
@@ -136,13 +153,13 @@ export async function connect() {
         throw new Error("No match");
       }
       const before = current.save();
-      if (before !== localStorage.getItem(key)) {
+      if (storage && before !== storage.getItem(key)) {
         throw new Error("Match changed in another tab. Reload to continue.");
       }
       current.submit(index);
       try {
         const view: View = JSON.parse(current.view());
-        localStorage.setItem(key, current.save());
+        storage?.setItem(key, current.save());
         return view;
       } catch (error) {
         replace(before, false);

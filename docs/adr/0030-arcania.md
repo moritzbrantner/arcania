@@ -12,7 +12,7 @@ Use the [approved rules](../specs/gameplay-decisions.md), Rules wiki and publish
 
 ## Verification and retirement
 
-The browser entry point is `frontend/arcania.html`. It loads only the Arcania session API. A projection includes indexed legal choices, the current viewer's hand and public pile sizes. A command commits after a successful transition and durable local write. A saved game contains private information, so pass-and-play is strictly local. The Arcania journal is not a hosted event stream. Freeze version 1 catalog order, recipe order and RNG when supporting it in another version.
+The browser entry point is `frontend/arcania.html`. It loads only the Arcania session API. A projection includes indexed legal choices, the current viewer's hand and public pile sizes. With browser storage available, a command commits after a successful transition and durable local write. If the browser denies storage access at startup, the session explicitly runs in temporary mode using the in-memory engine. Reloading discards this session. A failed write during a persistent match still rolls back the command. A saved game contains private information, so pass-and-play is strictly local. The Arcania journal is not a hosted event stream. Freeze version 1 catalog order, recipe order and RNG when supporting it in another version.
 
 The old engine remains reachable through prior matches and other products. Do not copy new rules into those paths. Before deleting them:
 

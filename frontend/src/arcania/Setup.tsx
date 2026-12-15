@@ -3,11 +3,13 @@ import { Art } from "./Arena";
 import type { Catalog, Loadout } from "./engine";
 export function Setup({
   catalog,
+  temporary,
   start,
   cancel,
   validate,
 }: {
   catalog: Catalog;
+  temporary: boolean;
   validate: (counts: number[]) => string | undefined;
   start: (seats: Loadout[], solo: boolean) => void;
   cancel?: () => void;
@@ -33,6 +35,11 @@ export function Setup({
           ? "Face a computer opponent"
           : "Pass this device between players"}
       </p>
+      {temporary && (
+        <small>
+          Temporary match · Reloading or closing this view clears your progress.
+        </small>
+      )}
       <div className="loadouts">
         {players.map((s, i) => {
           const hero = catalog.heroes[s.hero];
