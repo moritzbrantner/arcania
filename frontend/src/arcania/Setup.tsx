@@ -167,7 +167,21 @@ function Deck({
 }) {
   const [counts, setCounts] = useState(initial);
   const [search, filter] = useState("");
+  const [included, showIncluded] = useState(false);
+  const [cost, setCost] = useState("");
   const issue = validate(counts);
+  const visible = catalog.cards.flatMap((c, i) => {
+    if (
+      (included && !counts[i]) ||
+      (cost && c.cost !== Number(cost)) ||
+      ![c.name, c.kind.type, c.rarity, c.text]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.trim().toLowerCase())
+    )
+      return [];
+    return [{ c, i }];
+  });
   return (
     <dialog
       className="editor"
@@ -187,20 +201,36 @@ function Deck({
         <input
           type="search"
           aria-label="Filter Cards"
-          placeholder="Filter by name or type"
+          placeholder="Name, type or effect"
           value={search}
           onChange={(e) => filter(e.target.value)}
         />
+        <div className="deck-filters">
+          <select
+            aria-label="Mana cost"
+            value={cost}
+            onChange={(e) => setCost(e.target.value)}
+          >
+            <option value="">All costs</option>
+            {[...new Set(catalog.cards.map((c) => c.cost))]
+              .sort((a, b) => a - b)
+              .map((n) => (
+                <option key={n} value={n}>
+                  {n} Mana
+                </option>
+              ))}
+          </select>
+          <button
+            aria-pressed={included}
+            onClick={() => showIncluded(!included)}
+          >
+            In deck
+          </button>
+        </div>
         <small role="status">{issue ?? "Legal deck recipe"}</small>
       </div>
-      {catalog.cards.map((c, i) => {
-        if (
-          !(c.name + " " + c.kind.type)
-            .toLowerCase()
-            .includes(search.toLowerCase())
-        ) {
-          return null;
-        }
+      {visible.length === 0 && <p>No Cards match these filters.</p>}
+      {visible.map(({ c, i }) => {
         return (
           <label key={c.id}>
             <span>

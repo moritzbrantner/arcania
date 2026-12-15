@@ -49,6 +49,10 @@ pub enum Kind {
         attack: i32,
         armor: i32,
         max_ap: i32,
+        #[serde(default)]
+        ranged: bool,
+        arrival: Option<Arrival>,
+        muster: Option<Muster>,
     },
     Spell {
         priority: i32,
@@ -98,6 +102,26 @@ pub struct Active {
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Effect {
+    Shift {
+        pull: bool,
+        amount: i32,
+    },
+    Exchange {
+        shield: i32,
+    },
+    Siphon {
+        amount: i32,
+    },
+    Hunt {
+        amount: i32,
+        bonus: i32,
+        condition: Condition,
+    },
+    Pulse {
+        amount: i32,
+        radius: i32,
+        heal: bool,
+    },
     Rooted {
         targets: Targets,
         phases: u32,
@@ -157,6 +181,32 @@ pub enum Effect {
         range: i32,
     },
 }
+#[derive(Clone, Copy, Deserialize, Serialize)]
+pub struct Muster {
+    pub turns: u8,
+    pub space: usize,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Arrival {
+    Scorch,
+    Mend,
+    Bind,
+    Supply,
+    Guard,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Condition {
+    Isolated,
+    Flanked,
+    OnBuilding,
+    Wounded,
+    Rooted,
+}
+
 #[derive(Deserialize)]
 struct Recipe {
     name: String,
@@ -185,20 +235,36 @@ pub(super) struct Catalog {
 }
 
 pub(super) fn catalog(version: u32) -> &'static Catalog {
-    static ORIGINAL: LazyLock<Catalog> = LazyLock::new(|| Catalog::load(false));
-    static DISTINCT: LazyLock<Catalog> = LazyLock::new(|| Catalog::load(true));
-    if version < 4 { &ORIGINAL } else { &DISTINCT }
+    static ORIGINAL: LazyLock<Catalog> = LazyLock::new(|| Catalog::load(1));
+    static DISTINCT: LazyLock<Catalog> = LazyLock::new(|| Catalog::load(4));
+    static MUSTER: LazyLock<Catalog> = LazyLock::new(|| Catalog::load(5));
+    match version {
+        1..=3 => &ORIGINAL,
+        4 => &DISTINCT,
+        _ => &MUSTER,
+    }
 }
 
 impl Catalog {
-    fn load(distinct: bool) -> Self {
+    fn load(version: u32) -> Self {
+        let distinct = version >= 4;
         let cards: Vec<Card> = include_str!("cards.jsonl")
             .lines()
+            .chain(
+                include_str!("muster-cards.jsonl")
+                    .lines()
+                    .filter(|_| version >= 5),
+            )
             .map(|line| serde_json::from_str::<Card>(line).expect("published Card"))
             .filter(|card| !distinct || !RETIRED.iter().any(|(id, _)| card.id == *id))
             .collect();
         let decks = include_str!("decks.jsonl")
             .lines()
+            .chain(
+                include_str!("muster-decks.jsonl")
+                    .lines()
+                    .filter(|_| version >= 5),
+            )
             .map(|line| {
                 let recipe: Recipe = serde_json::from_str(line).expect("system recipe");
                 let mut pile = vec![];

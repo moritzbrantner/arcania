@@ -20,6 +20,12 @@ _Avoid_: creature, minion, troop
 A Unit's renewable durability. Damage lowers current Unit armor; at the beginning of its owner's turn, surviving damaged Units refresh to their max armor.
 _Avoid_: health, hero armor, shield
 
+**Muster** (Arcania):
+A delayed summon that requires open neighboring Hexes. The site counts down at the start of its owner's turns. Any piece occupying the site at zero blocks arrival.
+
+**Arrival** (Arcania):
+A printed effect that happens once when a Unit enters the board.
+
 **Spell**:
 A card that creates an immediate effect from the caster hero instead of creating a unit.
 _Avoid_: tactic

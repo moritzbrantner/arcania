@@ -17,6 +17,10 @@ impl Game {
         let ally = self.pieces[i].owner % 2 == self.pieces[t].owner % 2;
         let hero = self.pieces[t].unit.is_none();
         let valid = match e {
+            Shift { pull, .. } => !ally && self.landing(from, to, pull).is_some(),
+            Exchange { .. } => !hero && self.pieces[t].owner == self.pieces[i].owner,
+            Hunt { .. } | Siphon { .. } => !ally,
+            Pulse { .. } => t == i,
             Rooted { targets, phases } => !ally && targets.accepts(hero) && phases > 0,
             Draw { .. } | StatMarker { .. } | HealCarrier { .. } => t == i,
             ActivatedDamageLine { range, .. } => t == i && self.best_line(i, range).is_some(),
@@ -55,7 +59,7 @@ impl Game {
             .max_by_key(|(_, n)| *n)
             .map(|(d, _)| d)
     }
-    fn damage(&mut self, i: usize, n: i32) {
+    pub(super) fn damage(&mut self, i: usize, n: i32) {
         let p = &mut self.pieces[i];
         let used = n.min(p.shield);
         p.shield -= used;
@@ -63,6 +67,51 @@ impl Game {
     }
     pub(super) fn cast(&mut self, i: usize, t: usize, e: Effect, range: i32) {
         match e {
+            Shift { pull, amount } => {
+                if let Some(dest) = self.landing(self.pieces[i].pos, self.pieces[t].pos, pull) {
+                    self.arrive(t, dest);
+                    self.damage(t, amount);
+                }
+            }
+            Exchange { shield } => {
+                let (from, to) = (self.pieces[i].pos, self.pieces[t].pos);
+                self.arrive(i, to);
+                self.arrive(t, from);
+                self.pieces[i].shield += shield;
+            }
+            Siphon { amount } => {
+                let before = self.pieces[t].hp;
+                self.damage(t, amount);
+                let drained = before - self.pieces[t].hp.max(0);
+                self.pieces[i].hp = (self.pieces[i].hp + drained).min(self.pieces[i].max);
+            }
+            Hunt {
+                amount,
+                bonus,
+                condition,
+            } => {
+                let extra = if self.meets(t, condition) { bonus } else { 0 };
+                self.damage(t, amount + extra);
+            }
+            Pulse {
+                amount,
+                radius,
+                heal,
+            } => {
+                for j in 0..self.pieces.len() {
+                    let p = &self.pieces[j];
+                    if p.hp > 0
+                        && p.pos.distance(self.pieces[i].pos) <= radius
+                        && (p.owner % 2 == self.pieces[i].owner % 2) == heal
+                    {
+                        if heal {
+                            self.pieces[j].hp = (p.hp + amount).min(p.max)
+                        } else {
+                            self.damage(j, amount)
+                        }
+                    }
+                }
+            }
             Rooted { phases, .. } => self.pieces[t].rooted = self.pieces[t].rooted.max(phases),
             Draw { amount } => self.players[self.pieces[i].owner].draw(amount, &mut self.seed),
             Heal { amount } | HealCarrier { amount } | ActivatedHeal { amount, .. } => {
@@ -188,6 +237,13 @@ impl Game {
                 break;
             }
         }
+        self.sites.retain(|site| {
+            if self.pieces[site.owner].hp > 0 {
+                return true;
+            }
+            self.players[site.owner].discard.push(site.card);
+            false
+        });
         self.winner =
             (0..2).find(|team| !(0..self.players.len()).any(|j| j % 2 != *team && self.alive(j)));
     }
@@ -199,39 +255,26 @@ impl Game {
         if self.alive(i) {
             match p.action {
                 Action::Hit => {
-                    if let Some(t) = self.at(pos) {
+                    if let Some(t) = self.at(pos)
+                        && self.reaches(i, pos)
+                        && self.pieces[t].owner % 2 != p.owner % 2
+                    {
                         self.duel(i, t);
                         success = true
                     }
                 }
                 Action::Place(c) => {
-                    if self.at(pos).is_none() {
+                    if self.at(pos).is_none() && self.has_space(c, pos) {
                         match self.cards[c].kind {
                             Kind::Unit {
-                                attack,
-                                armor,
-                                max_ap,
-                            } => {
-                                let j = self.pieces.len();
-                                self.pieces.push(Piece {
-                                    owner: p.owner,
-                                    pos,
-                                    unit: Some(c),
-                                    attack,
-                                    hp: armor,
-                                    max: armor,
-                                    shield: 0,
-                                    ap: max_ap / 2,
-                                    budget: max_ap,
-                                    ranged: false,
-                                    attacked: false,
-                                    items: vec![],
-                                    markers: vec![],
-                                    rooted: 0,
-                                    aura: Stats::default(),
-                                });
-                                self.arrive(j, pos)
-                            }
+                                muster: Some(m), ..
+                            } => self.sites.push(muster::Site {
+                                owner: p.owner,
+                                card: c,
+                                pos,
+                                turns: m.turns,
+                            }),
+                            Kind::Unit { .. } => self.summon(p.owner, c, pos),
                             Kind::Building { .. } => self.buildings.push(Building {
                                 pos,
                                 card: c,
@@ -244,7 +287,12 @@ impl Game {
                     }
                 }
                 Action::Equip(c) => {
-                    if let Some(t) = self.at(pos) {
+                    if let Some(t) = self.at(pos)
+                        && let Kind::Item { range, targets, .. } = self.cards[c].kind
+                        && self.pieces[t].owner % 2 == p.owner % 2
+                        && self.pieces[i].pos.distance(pos) <= range
+                        && targets.accepts(self.pieces[t].unit.is_none())
+                    {
                         self.pieces[t].equip(c, self.cards);
                         discard = None;
                         success = true

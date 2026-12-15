@@ -124,7 +124,7 @@ test("local Duel validates a recipe and hides hands between Participants", async
   await page.getByRole("button", { name: "Duel", exact: true }).click();
   await page.screenshot({ path: info.outputPath("setup.png"), fullPage: true });
   await page.getByRole("button", { name: "Inspect deck" }).first().click();
-  await expect(page.getByRole("spinbutton")).toHaveCount(73);
+  await expect(page.getByRole("spinbutton")).toHaveCount(200);
   const copies = page.getByRole("spinbutton", { name: "Ember Squire copies" });
   await copies.fill("6");
   await expect(page.getByRole("button", { name: "Use deck" })).toBeDisabled();
@@ -401,7 +401,7 @@ test("the public root and old bookmark share one Arcania save", async ({
   const ready = page.getByRole("button", { name: "Start attacks" });
   await expect(ready).toBeVisible();
   const save = await page.evaluate(() => localStorage.getItem("arcania.match"));
-  expect(JSON.parse(save!).setup.version).toBe(4);
+  expect(JSON.parse(save!).setup.version).toBe(5);
   await page.goto("arcania.html");
   await expect(ready).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("arcania.match"))).toBe(

@@ -198,7 +198,7 @@ export function Hand({ catalog, view, chosen, choose, drop, canSwap }: Props) {
                     <span className="restriction">{explanation}</span>
                   )}
                   <small>{data.kind.type}</small>
-                  <span className="effect">
+                  <span className="effect" data-long={data.text.length > 98}>
                     {raised ? data.text : brief(data)}
                   </span>
                 </span>

@@ -5,6 +5,45 @@ use std::collections::BTreeMap;
 
 const LIMIT: usize = 600;
 
+// Exercise the full catalog, including Cards outside the published recipes.
+// Distribute each rarity across twelve overlapping decks in publication order.
+fn coverage_decks(cards: &[Value]) -> Result<Vec<Value>, &'static str> {
+    let mut decks = vec![vec![0usize; cards.len()]; 12];
+    for (rarity, amount) in [("basic", 20), ("advanced", 24), ("rare", 10)] {
+        let pool: Vec<_> = cards
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| {
+                c["rarity"] == rarity && c["id"] != "mana-well" && c["id"] != "deep-well"
+            })
+            .map(|(i, _)| i)
+            .collect();
+        if pool.len() < amount || pool.len() > decks.len() * amount {
+            return Err("Update coverage distribution for this catalog");
+        }
+        for (i, deck) in decks.iter_mut().enumerate() {
+            for j in 0..amount {
+                deck[pool[(i * amount + j) % pool.len()]] += 1;
+            }
+        }
+    }
+    decks
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut counts)| {
+            for (name, n) in [("mana-well", 4), ("deep-well", 2)] {
+                let id = cards
+                    .iter()
+                    .position(|c| c["id"] == name)
+                    .ok_or("Missing Well")?;
+                counts[id] = n;
+            }
+            Session::validate(&counts)?;
+            Ok(json!({"name":format!("Coverage {}",i+1),"counts":counts}))
+        })
+        .collect()
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     let axis = args.next().unwrap_or_else(|| "decks".into());
@@ -20,13 +59,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let last_seed = first_seed
         .checked_add(seeds.saturating_sub(1))
         .ok_or("Seed range exceeds u32")?;
-    if seeds == 0 || !matches!(axis.as_str(), "decks" | "heroes") || args.next().is_some() {
+    if seeds == 0
+        || !matches!(axis.as_str(), "decks" | "heroes" | "coverage")
+        || args.next().is_some()
+    {
         return Err(
-            "Usage: arcania_balance [decks|heroes] [seed count > 0] [fixed index] [version] [first seed]".into(),
+            "Usage: arcania_balance [decks|heroes|coverage] [seed count > 0] [fixed index] [version] [first seed]".into(),
         );
     }
-    let entries = catalog[&axis].as_array().unwrap();
-    let loadout = |id| {
+    let catalog = Session::catalog_for(version);
+    let entries = if axis == "coverage" {
+        if version != 5 {
+            return Err("Coverage decks require version 5".into());
+        }
+        coverage_decks(catalog["cards"].as_array().unwrap())?
+    } else {
+        catalog[&axis].as_array().unwrap().clone()
+    };
+    let loadout = |id: usize| {
+        if axis == "coverage" {
+            return json!({"hero":fixed,"deck":0,"counts":entries[id]["counts"]});
+        }
         let (hero, deck) = if axis == "heroes" {
             (id, fixed)
         } else {

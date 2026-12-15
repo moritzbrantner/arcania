@@ -80,6 +80,7 @@ export type View = {
   }[];
   pieces: { piece: Piece; name: string; id: number }[];
   buildings: (Feature & { used: boolean })[];
+  sites: (Feature & { owner: number; turns: number })[];
   drops: Feature[];
   stack: {
     activation: import("./brief").Activation | null;

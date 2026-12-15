@@ -72,10 +72,60 @@ impl Game {
             Keep(0) => 1,
             Keep(_) => 0,
             Play(j) => match self.cards[self.players[a].hand[j]].kind {
+                Kind::Unit {
+                    muster: Some(_), ..
+                } => 72 + distance(c.to),
+                Kind::Unit {
+                    arrival: Some(Arrival::Bind | Arrival::Scorch),
+                    ..
+                } if distance(c.to) == 1 => 79,
                 Kind::Unit { .. } => 65 - distance(c.to),
                 Kind::Spell {
+                    effect: Effect::Rooted { .. },
+                    ..
+                } if self.at(c.to).is_some_and(|t| self.pieces[t].rooted == 0)
+                    && self.players[a].hand.iter().any(|&id| {
+                        matches!(
+                            self.cards[id].kind,
+                            Kind::Spell {
+                                effect: Effect::Hunt {
+                                    condition: Condition::Rooted,
+                                    ..
+                                },
+                                ..
+                            }
+                        ) && self.cards[id].cost + self.cards[self.players[a].hand[j]].cost
+                            <= self.players[a].mana
+                    }) =>
+                {
+                    82 + i32::from(hero)
+                }
+                Kind::Spell {
+                    effect: Effect::Hunt { condition, .. },
+                    ..
+                } if self.at(c.to).is_some_and(|t| self.meets(t, condition)) => {
+                    84 + i32::from(hero)
+                }
+                Kind::Spell {
+                    effect: Effect::Shift { amount, .. },
+                    ..
+                } if amount > 0 || self.building(c.to).is_some() => 68 + i32::from(hero),
+                Kind::Spell {
                     effect:
-                        Effect::Damage { .. } | Effect::AreaDamage { .. } | Effect::LineDamage { .. },
+                        Effect::Pulse {
+                            radius,
+                            heal: false,
+                            ..
+                        },
+                    ..
+                } if distance(c.to) > radius => -1,
+                Kind::Spell {
+                    effect:
+                        Effect::Damage { .. }
+                        | Effect::Hunt { .. }
+                        | Effect::Siphon { .. }
+                        | Effect::AreaDamage { .. }
+                        | Effect::LineDamage { .. },
                     ..
                 } => 80 + i32::from(hero),
                 _ => 24,
@@ -83,6 +133,40 @@ impl Game {
             Attack(_) => 90 + i32::from(hero),
             Move(i) => {
                 let p = &self.pieces[i];
+                if self.version >= 5 {
+                    if let Some(site) = self.sites.iter().find(|s| s.pos == c.to) {
+                        return if site.owner % 2 == a % 2 { -1 } else { 60 };
+                    }
+                    if self
+                        .sites
+                        .iter()
+                        .any(|s| s.pos == p.pos && s.owner % 2 != a % 2)
+                    {
+                        return -1;
+                    }
+                    let well = |pos| {
+                        self.building(pos).is_some_and(|b| {
+                            matches!(
+                                self.cards[self.buildings[b].card].kind,
+                                Kind::Building {
+                                    effect: Effect::TurnStartMana { .. }
+                                }
+                            )
+                        })
+                    };
+                    if self.players[a]
+                        .hand
+                        .iter()
+                        .any(|&id| self.cards[id].cost > MANA)
+                    {
+                        if well(p.pos) && p.unit.is_some() && self.well_bonus(a) <= 2 {
+                            return -1;
+                        }
+                        if well(c.to) && distance(c.to) <= distance(p.pos) && !well(p.pos) {
+                            return 54;
+                        }
+                    }
+                }
                 if distance(c.to) < distance(p.pos)
                     && !self.enemies_for_policy(a).any(|e| self.reaches(i, e.pos))
                 {
@@ -106,7 +190,16 @@ impl Game {
         if let Err(reason) = self.card_window(c) {
             return reason;
         }
-        "No eligible target in range"
+        match self.cards[c].kind {
+            Kind::Unit {
+                muster: Some(_), ..
+            } => "No open muster site beside a summon origin",
+            Kind::Spell {
+                effect: Effect::Shift { .. },
+                ..
+            } => "Line up an enemy with a free landing Hex",
+            _ => "No eligible target in range",
+        }
     }
 }
 #[derive(Serialize, Deserialize)]
@@ -263,7 +356,7 @@ impl Session {
          "version":g.version,"watch":watch,"seed":self.journal.setup.seed,"commands":self.journal.commands.len(),
          "solo":solo,"viewer":viewer,"actor":g.actor,"active":g.active,"phase":g.phase,
          "hexes":g.hexes(),"radius":g.radius,"seats":seats,"pieces":pieces,
-         "buildings":g.buildings,"drops":g.drops,"stack":stack,"winner":g.winner,
+         "sites":g.sites,"buildings":g.buildings,"drops":g.drops,"stack":stack,"winner":g.winner,
          "recap":g.recap,"hand":hand,"auto":auto,
          "choices":if bot{&[][..]}else{&self.choices[..]}
         })

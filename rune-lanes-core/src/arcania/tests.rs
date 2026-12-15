@@ -48,8 +48,8 @@ fn play(g: &mut Game, id: &str, to: Hex) {
 }
 #[test]
 fn system_recipes_and_openings() {
-    assert_eq!(catalog(VERSION).cards.len(), 73);
-    assert_eq!(catalog(VERSION).decks.len(), 8);
+    assert_eq!(catalog(VERSION).cards.len(), 200);
+    assert_eq!(catalog(VERSION).decks.len(), 12);
     for (_, deck) in &catalog(VERSION).decks {
         assert!(deck.len() >= 60);
         for (rarity, max, total) in [
@@ -277,6 +277,17 @@ fn all_published_cards_have_a_playable_target_and_resolve() {
         g.pieces[1].pos = Hex(0, 1);
         g.players[0].mana = 20;
         play(&mut g, "stoneguard", Hex(-1, 3));
+        if matches!(
+            c.kind,
+            Kind::Unit {
+                muster: Some(_),
+                ..
+            }
+        ) {
+            g.pieces[0].pos = O;
+        } else {
+            g.summon(1, card("ember-squire"), Hex(1, 2));
+        }
         g.players[0].hand = vec![i];
         let cmd = g
             .options()
@@ -562,7 +573,11 @@ fn hero_stats_match_the_saved_rules_version() {
 fn current_catalog_has_unique_mechanics_and_retains_legal_deck_sizes() {
     let current = Session::catalog();
     let mut effects = std::collections::HashSet::new();
+    let mut ids = std::collections::HashSet::new();
+    let mut names = std::collections::HashSet::new();
     for c in current["cards"].as_array().unwrap() {
+        assert!(ids.insert(&c["id"]));
+        assert!(names.insert(&c["name"]));
         let key = (&c["cost"], &c["kind"], &c["summonOrigin"]);
         assert!(effects.insert(key), "duplicate mechanics for {}", c["id"]);
     }
@@ -603,4 +618,205 @@ fn historical_custom_and_published_decks_keep_their_card_indices() {
             restored.view()
         );
     }
+}
+
+#[test]
+fn muster_requires_space_and_mana_then_counts_only_the_owners_turns() {
+    let mut g = game();
+    let site = Hex(0, 2);
+    let id = card("skybreaker");
+    g.players[0].hand = vec![id, id];
+    let order = cmd(Play(0), site);
+    g.players[0].mana = 5;
+    assert_eq!(g.decide(order).err(), Some("Not enough Mana"));
+    g.players[0].mana = 12;
+    g.pieces[1].pos = Hex(1, 2);
+    assert!(g.decide(order).is_err());
+    g.pieces[1].pos = Hex(0, -3);
+    g = g.decide(order).unwrap();
+    assert_eq!(g.players[0].mana, 6);
+    assert!(g.sites.is_empty());
+    resolve(&mut g);
+    assert!(g.decide(order).is_err());
+    assert_eq!(g.sites[0].turns, 2);
+    assert!(g.at(site).is_none());
+    for remaining in [2, 1, 1, 0] {
+        go(&mut g, Advance, O);
+        go(&mut g, End, O);
+        assert_eq!(g.sites.first().map_or(0, |s| s.turns), remaining);
+    }
+    let piece = &g.pieces[g.at(site).unwrap()];
+    assert_eq!((piece.unit, piece.ap, piece.ranged), (Some(id), 1, true));
+    assert!(!g.players[0].discard.contains(&id));
+}
+
+#[test]
+fn holding_a_site_blocks_arrival_and_knockout_cancels_the_order() {
+    let mut g = game();
+    let site = Hex(0, 2);
+    g.players[0].mana = 4;
+    play(&mut g, "siege-beetle", site);
+    let mut lost = g.clone();
+    lost.pieces[0].hp = 0;
+    lost.cleanup();
+    assert!(lost.sites.is_empty());
+    assert_eq!(lost.players[0].discard, vec![card("siege-beetle")]);
+    for owner in [0, 1] {
+        let mut blocked = g.clone();
+        blocked.arrive(owner, site);
+        blocked.start();
+        assert_eq!(blocked.at(site), Some(owner));
+        assert!(blocked.sites.is_empty());
+        assert_eq!(blocked.players[0].discard, vec![card("siege-beetle")]);
+        assert!(blocked.recap.contains("blocked"));
+    }
+}
+
+#[test]
+fn arrivals_apply_once_and_only_to_the_correct_neighbors() {
+    for id in [
+        "coal-imp",
+        "dew-sprite",
+        "burrling",
+        "scroll-mouse",
+        "shell-beetle",
+    ] {
+        let mut g = game();
+        g.pieces[0].hp -= 3;
+        g.pieces[1].pos = Hex(0, 1);
+        let before = g.players[0].hand.len();
+        play(&mut g, id, Hex(0, 2));
+        assert_eq!(g.pieces[0].hp, 17 + 2 * i32::from(id == "dew-sprite"));
+        assert_eq!(g.pieces[0].shield, i32::from(id == "shell-beetle"));
+        assert_eq!(g.pieces[1].hp, 18 - i32::from(id == "coal-imp"));
+        assert_eq!(g.pieces[1].rooted, u32::from(id == "burrling"));
+        assert_eq!(
+            g.players[0].hand.len(),
+            before + usize::from(id == "scroll-mouse")
+        );
+        g.arrive(2, Hex(1, 2));
+        assert_eq!(g.pieces[0].shield, i32::from(id == "shell-beetle"));
+    }
+}
+
+#[test]
+fn forced_movement_ignores_root_but_rejects_occupied_and_off_board_landings() {
+    let mut g = game();
+    g.players[0].mana = 12;
+    g.pieces[1].pos = Hex(0, 2);
+    g.pieces[1].rooted = 1;
+    play(&mut g, "gust", Hex(0, 2));
+    assert_eq!(g.pieces[1].pos, Hex(0, 1));
+    play(&mut g, "barbed-hook", Hex(0, 1));
+    assert_eq!((g.pieces[1].pos, g.pieces[1].hp), (Hex(0, 2), 17));
+    g.players[0].hand = vec![card("undertow"), card("gust")];
+    assert!(g.decide(cmd(Play(0), Hex(0, 2))).is_err());
+    g.pieces[1].pos = Hex(0, 4);
+    assert!(g.decide(cmd(Play(1), Hex(0, 4))).is_err());
+    g.pieces[1].pos = Hex(1, 1);
+    assert!(g.decide(cmd(Play(1), Hex(1, 1))).is_err());
+    g.summon(0, card("stoneguard"), Hex(0, 2));
+    play(&mut g, "royal-escape", Hex(0, 2));
+    assert_eq!(
+        (g.pieces[0].pos, g.pieces[2].pos, g.pieces[0].shield),
+        (Hex(0, 2), Hex(0, 3), 1)
+    );
+}
+
+#[test]
+fn pushing_an_attacker_away_prevents_a_remote_melee_hit() {
+    let mut g = game();
+    g.pieces[1].pos = Hex(0, 2);
+    go(&mut g, Advance, O);
+    go(&mut g, Attack(0), Hex(0, 2));
+    play(&mut g, "gust", Hex(0, 3));
+    assert_eq!(g.pieces[0].pos, Hex(0, 4));
+    assert_eq!((g.pieces[0].hp, g.pieces[1].hp), (20, 18));
+    assert!(g.pieces[0].attacked);
+}
+
+#[test]
+fn conditional_damage_checks_positions_at_resolution_and_drain_excludes_shield() {
+    let mut g = game();
+    g.players[0].mana = 30;
+    g.pieces[0].hp = 12;
+    g.pieces[1].pos = Hex(0, 2);
+    g.pieces[1].shield = 1;
+    play(&mut g, "night-bite", Hex(0, 2));
+    assert_eq!((g.pieces[0].hp, g.pieces[1].hp), (13, 17));
+    play(&mut g, "salt-cut", Hex(0, 2));
+    play(&mut g, "lonely-road", Hex(0, 2));
+    assert_eq!(g.pieces[1].hp, 13);
+    g.summon(0, card("rune-runner"), Hex(1, 2));
+    play(&mut g, "pincer", Hex(0, 2));
+    play(&mut g, "anchor-seal", Hex(0, 2));
+    play(&mut g, "deep-freeze", Hex(0, 2));
+    assert_eq!(g.pieces[1].hp, 8);
+    play(&mut g, "hot-coals", Hex(0, 3));
+    assert_eq!((g.pieces[1].hp, g.pieces[2].hp), (7, 1));
+    play(&mut g, "cool-mist", Hex(0, 3));
+    assert_eq!(g.pieces[0].hp, 14);
+}
+
+#[test]
+fn version_four_keeps_its_catalog_and_cannot_select_expansion_recipes() {
+    assert_eq!(catalog(4).cards.len(), 73);
+    assert_eq!(catalog(4).decks.len(), 8);
+    let mut data = setup(2);
+    data.version = 4;
+    data.seats[0].deck = 8;
+    assert!(Game::new(&data).is_err());
+}
+
+#[test]
+fn every_muster_profile_arrives_on_schedule_with_its_printed_stats() {
+    let mut total = 0;
+    for (id, c) in catalog(VERSION).cards.iter().enumerate() {
+        let Kind::Unit {
+            muster: Some(m),
+            attack,
+            armor,
+            max_ap,
+            ranged,
+            ..
+        } = c.kind
+        else {
+            continue;
+        };
+        total += 1;
+        assert!(matches!(
+            (c.cost, m.turns, m.space),
+            (4, 1, 2..=3) | (5, 1, 3..=4) | (6, 2, 4..=5)
+        ));
+        let mut g = game();
+        g.players[0].mana = c.cost;
+        play(&mut g, &c.id, Hex(0, 2));
+        assert_eq!(g.players[0].mana, 0);
+        for _ in 0..m.turns {
+            assert!(g.at(Hex(0, 2)).is_none());
+            g.start();
+        }
+        let p = &g.pieces[g.at(Hex(0, 2)).unwrap()];
+        assert_eq!(
+            (p.unit, p.attack, p.hp, p.ap, p.ranged),
+            (Some(id), attack, armor, max_ap / 2, ranged)
+        );
+    }
+    assert_eq!(total, 12);
+}
+
+#[test]
+fn a_response_can_break_the_muster_clearance_before_the_order_resolves() {
+    let mut g = game();
+    g.players[0].mana = 6;
+    g.players[0].hand = vec![card("skybreaker")];
+    g.pieces[1].pos = Hex(0, -1);
+    g.summon(0, card("stoneguard"), O);
+    // The enemy pushes Stoneguard from the center into the fifth open neighbor.
+    go(&mut g, Play(0), Hex(0, 2));
+    play(&mut g, "gust", O);
+    assert!(g.sites.is_empty());
+    assert_eq!(g.at(Hex(0, 1)), Some(2));
+    assert_eq!(g.players[0].discard, vec![card("skybreaker")]);
+    assert_eq!(g.players[0].mana, 0);
 }

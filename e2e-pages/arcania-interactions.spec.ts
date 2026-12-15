@@ -341,3 +341,75 @@ test("priority shows the next effect first and only the faster legal response st
     to: [0, 3],
   });
 });
+
+test("build a Titan March deck and find the Muster costs", async ({ page }) => {
+  await page.goto("./");
+  await page.getByLabel("Seat 1 deck").selectOption({ label: "Titan March" });
+  await page.getByRole("button", { name: "Inspect deck" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("searchbox").fill("Muster");
+  await expect(dialog.getByRole("spinbutton")).toHaveCount(12);
+  await dialog.getByLabel("Mana cost").selectOption("6");
+  await expect(dialog.getByRole("spinbutton")).toHaveCount(4);
+  await dialog.getByRole("button", { name: "In deck" }).click();
+  await expect(dialog.getByRole("spinbutton")).toHaveCount(1);
+  await expect(
+    dialog.getByText("The Walking Caldera", { exact: true }),
+  ).toBeVisible();
+  await expect(dialog.getByText(/Muster 2 · 4 open neighbors/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Use deck" }).click();
+  await page.getByRole("button", { name: "Start match" }).click();
+  await expect(page.getByRole("button", { name: "Keep hand" })).toBeVisible();
+});
+
+test("holding a Well funds a visible, persistent Siege Beetle site", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("arcania.match")) return;
+    localStorage.setItem(
+      "arcania.match",
+      JSON.stringify({
+        setup: {
+          version: 5,
+          seed: 57,
+          seats: [
+            { hero: 0, deck: 8, counts: null },
+            { hero: 1, deck: 1, counts: null },
+          ],
+          solo: true,
+        },
+        commands: [
+          { intent: { Keep: 0 }, to: [0, 0] },
+          { intent: { Keep: 0 }, to: [0, 0] },
+          ...[2, 1, 0].map((y) => ({ intent: { Move: 0 }, to: [0, y] })),
+          { intent: "Advance", to: [0, 0] },
+        ],
+      }),
+    );
+  });
+  await page.goto("./");
+  const beetle = page.getByRole("button", { name: /^Siege Beetle / });
+  await expect(beetle).toHaveAttribute("data-available", "false");
+  await page.getByRole("button", { name: "End turn" }).click();
+  await expect(beetle).toHaveAttribute("data-available", "true", {
+    timeout: 20000,
+  });
+  await beetle.click();
+  await page
+    .getByRole("button", { name: "Target Hex 0, 1", exact: true })
+    .click();
+  const site = page.getByRole("button", {
+    name: /Siege Beetle muster · Seat 1 · 1 left Hex 0, 1/,
+  });
+  await expect(site.locator(".site")).toBeVisible();
+  await site.click();
+  await expect(page.getByText(/1 turn until arrival/)).toBeVisible();
+  await page.screenshot({ path: info.outputPath("muster.png") });
+  await page.getByRole("button", { name: "Switch to 2D" }).click();
+  await page.reload();
+  await expect(site.locator(".site")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Switch to 3D" }),
+  ).toBeVisible();
+});

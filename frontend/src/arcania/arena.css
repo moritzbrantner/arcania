@@ -766,3 +766,37 @@ dialog p {
   padding: 4%;
   background: #052f40;
 }
+.deck-filters {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0;
+}
+.editor .deck-filters button {
+  float: none;
+}
+.editor label small {
+  display: block;
+  color: var(--muted);
+}
+.site {
+  display: flex;
+  align-items: center;
+  z-index: 3;
+  position: absolute;
+  color: var(--team);
+  background: var(--ink);
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  font-size: clamp(10px, 1vw, 15px);
+  padding: 1px 3px;
+  font-weight: bold;
+}
+.site svg {
+  width: 1em;
+  height: 1em;
+}
+.site.contested {
+  left: 10%;
+  top: 20%;
+  color: var(--warm);
+}

@@ -27,7 +27,7 @@ export async function movement(page: Page) {
   ).toBeVisible();
 }
 
-export async function deal(page: Page, version = 4) {
+export async function deal(page: Page, version = 5) {
   await page.addInitScript((version) => {
     if (!localStorage.getItem("arcania.match")) {
       localStorage.setItem(

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import expansion from "../../../rune-lanes-core/src/arcania/muster-cards.jsonl?raw";
 import content from "../../../rune-lanes-core/src/arcania/cards.jsonl?raw";
 import { brief, type Kind } from "./brief";
 
-const cards = content
+const cards = (content + expansion)
   .trim()
   .split("\n")
   .map((line): { id: string; kind: Kind } => JSON.parse(line));

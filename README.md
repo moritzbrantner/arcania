@@ -6,7 +6,11 @@ Build a self-contained offline copy with `bun run build:arcania`. Open `target/A
 
 Choose Solo for a computer opponent or pass the device between two or four players. Select a Hero and inspect or edit each deck before play. Pick up to three Cards to replace. Click a Card to see its options, or drag it to a gold Hex. Release outside a legal target to cancel. If several plays share a target, choose one from the menu. Select a piece and choose a gold Hex to move or attack. The board fits the available space automatically. Switch between 3D and 2D in the upper right. The archive icon beside each draw pile opens its discard pile. Hover over a Card, focus it with Tab, or press and hold to lift it out of the fan and read its full wording. Scroll or swipe across a wide hand. Use the book button for turn and combat help. A local command journal restores the match on reload. The handoff screen is for trusted players sharing a device. Anyone with access to local storage can inspect the save.
 
-New matches use the [73-Card catalog](docs/adr/0034-arcania-distinct-cards.md). Grey Cards are unavailable. Inspect them for the reason. Cards stay in color when you can choose them for replacement or discard. During a response, the priority bar marks the current level in gold. The top effect resolves next after everyone passes. Select the bar heading to inspect targets and effects in order.
+New matches use the [200-Card catalog](docs/adr/0035-arcania-muster.md). Try **Titan March** for delayed summons, **Cold Snap** for Rooted combos, **Undertow** to push and pull enemies off Wells, or **Pack Tactics** to surround them. Choose **Inspect deck** to search by effect, filter by Mana cost or show only included Cards.
+
+Muster Units need open ground and time. The hourglass on the board counts your remaining turn starts. Keep the marked Hex clear at zero or the Unit is discarded. Select the hourglass for details.
+
+Grey Cards are unavailable. Inspect them for the reason. Cards stay in color when you can choose them for replacement or discard. During a response, the priority bar marks the current level in gold. The top effect resolves next after everyone passes. Select the bar heading to inspect targets and effects in order.
 
 New Duels have 61 Hexes and three Mana Wells. The 2v2 board has 91 Hexes and five Wells. The blue plus beside Mana shows the next turn bonus if your pieces stay on those Wells. See [the expanded arena and Hero balance tests](docs/adr/0032-arcania-arena.md).
 
@@ -24,13 +28,13 @@ Run `bun run build:pages` first, then `ARCANIA_SOFTWARE_RENDERING=1 heavy --gpu 
 
 The Pages suite runs the interaction checks on desktop and emulated mobile. It checks Hex hit areas and panel overlap across viewport sizes, keyboard and touch play, cancellation, and saved commands. The multi-option test supplies a second projected option because the current rules generate one play per Card and Hex. On failure, inspect the screenshot and open the trace with `bunx --no-install playwright show-trace <path-to-trace.zip>` under `test-results-pages/`. The Pages build retains failure artifacts for seven days.
 
-[Gameplay decisions](docs/specs/gameplay-decisions.md), [version 1 interpretations](docs/adr/0030-arcania.md), [version 2 changes](docs/adr/0031-arcania-playtest.md), [version 3 changes](docs/adr/0032-arcania-arena.md) and [version 4 changes](docs/adr/0034-arcania-distinct-cards.md) define this ruleset. Run `cargo test -p rune-lanes-core --lib arcania` for headless coverage.
+[Gameplay decisions](docs/specs/gameplay-decisions.md), [version 1 interpretations](docs/adr/0030-arcania.md), [version 2 changes](docs/adr/0031-arcania-playtest.md), [version 3 changes](docs/adr/0032-arcania-arena.md), [version 4 changes](docs/adr/0034-arcania-distinct-cards.md) and [version 5 changes](docs/adr/0035-arcania-muster.md) define this ruleset. Run `cargo test -p rune-lanes-core --lib arcania` for headless coverage.
 
 ## GitHub Pages
 
 Run `bun run build:pages`, then `ARCANIA_SOFTWARE_RENDERING=1 heavy --gpu bun run test:pages`. To test the deployed site, set `ARCANIA_PAGES_URL=https://moritzbrantner.github.io/arcania/` and optionally `ARCANIA_PAGES_REVISION` to the deployed commit SHA. The workflow publishes from main.
 
-Arcania is the only public game. Versions 1–3 resume under their original rules. Earlier Workshop saves remain in browser storage, separate from Arcania. See [browser retirement](docs/adr/0033-arcania-browser.md).
+Arcania is the only public game. Versions 1–4 resume under their original rules. Earlier Workshop saves remain in browser storage, separate from Arcania. See [browser retirement](docs/adr/0033-arcania-browser.md).
 
 ## Hosted Rune Lanes maintenance
 

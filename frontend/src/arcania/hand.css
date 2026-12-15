@@ -233,3 +233,9 @@
   font-size: 13px;
   line-height: 1.2;
 }
+
+.raised .effect[data-long="true"] {
+  font-size: 13px;
+  line-height: 1.15;
+  text-wrap: balance;
+}

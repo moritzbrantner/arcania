@@ -203,6 +203,9 @@ impl Game {
                         {
                             return Err("Choose an empty adjacent Hex");
                         }
+                        if !self.has_space(c, to) {
+                            return Err("Muster requires open ground");
+                        }
                         (Action::Place(c), 0)
                     }
                     Kind::Item { range, targets, .. } => {

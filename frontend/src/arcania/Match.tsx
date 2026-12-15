@@ -57,6 +57,7 @@ export function Match({
     index === undefined ? undefined : catalog.cards[v.hand[index].card];
   const entry = v.pieces.find((t) => pos && same(t.piece.pos, pos));
   const p = entry?.piece;
+  const site = v.sites.find((s) => pos && same(s.pos, pos));
   const b = v.buildings.find((b) => pos && same(b.pos, pos));
   const selected = pick && "pos" in pick ? pick.activation : undefined;
   const choices = v.choices.map((c, i) => ({ ...c, i }));
@@ -360,6 +361,12 @@ export function Match({
                   </div>
                 )}
                 <p>{card.text}</p>
+                {card.kind.type === "unit" && card.kind.muster && (
+                  <small>
+                    The countdown advances at the start of your turns. Keep the
+                    marked Hex clear.
+                  </small>
+                )}
               </div>
             )}
             {entry && p && (
@@ -393,6 +400,19 @@ export function Match({
                   </details>
                 ))}
               </div>
+            )}
+            {site && (
+              <p>
+                <strong>{catalog.cards[site.card].name}</strong>
+                <br />
+                Seat {site.owner + 1} · {site.turns} turn
+                {site.turns === 1 ? "" : "s"} until arrival.{" "}
+                {entry
+                  ? "Blocked if this piece stays."
+                  : site.owner % 2 === v.viewer % 2
+                    ? "Keep this Hex clear until arrival."
+                    : "Occupy this Hex to block arrival."}
+              </p>
             )}
             {b && (
               <p>
@@ -560,6 +580,16 @@ export function Match({
                 opposing turn. At the start of your turn, Mana resets to 3 plus
                 your Well bonus. End your turn with at most ten Cards.
               </p>
+              {v.version >= 5 && (
+                <p>
+                  Muster requires the printed number of open neighboring Hexes
+                  when played. The hourglass counts down at the start of your
+                  turns. If any piece occupies the site at zero, discard the
+                  Unit. Otherwise it arrives with half AP. Arrival effects
+                  happen once, beside the new Unit. Rooted prevents voluntary
+                  movement only.
+                </p>
+              )}
               {v.version >= 2 && (
                 <p>
                   Occupy War Foundry with your Hero or Unit to summon beside it.

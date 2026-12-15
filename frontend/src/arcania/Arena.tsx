@@ -1,5 +1,5 @@
 import { Tabletop, framing } from "./Tabletop";
-import { Castle, Diamond, PackageOpen } from "lucide-react";
+import { Castle, Diamond, Hourglass, PackageOpen } from "lucide-react";
 import type { Card, Catalog, Hex, View } from "./engine";
 export function Art({ index }: { index: number }) {
   return (
@@ -85,6 +85,7 @@ export function Arena({
       buildingName: building?.name,
       target: targets.some((t) => same(t, pos)),
       selected: !!selected && same(selected, pos),
+      site: v.sites.find((s) => same(s.pos, pos)),
       pending: v.stack.some((t) => same(t.target, pos)),
       drop: v.drops.some((d) => same(d.pos, pos)),
     };
@@ -114,6 +115,7 @@ export function Arena({
           drop,
           name,
           selected,
+          site,
           pending,
           design,
         }) => {
@@ -130,6 +132,13 @@ export function Arena({
             name,
             p && "Seat " + (p.owner + 1),
             buildingName,
+            site &&
+              catalog.cards[site.card].name +
+                " muster · Seat " +
+                (site.owner + 1) +
+                " · " +
+                site.turns +
+                " left",
             drop && "Dropped Item",
             "Hex " + pos.join(", "),
             p &&
@@ -172,6 +181,16 @@ export function Arena({
               {building && (!spatial || p) && (
                 <span className={p ? "occupied" : "feature"}>
                   {building === "mana-well" ? <Diamond /> : <Castle />}
+                </span>
+              )}
+              {site && (
+                <span
+                  className={
+                    "site team" + (site.owner % 2) + (p ? " contested" : "")
+                  }
+                >
+                  <Hourglass aria-hidden />
+                  {site.turns}
                 </span>
               )}
               {drop && <PackageOpen className="drop" />}

@@ -1,5 +1,6 @@
 mod catalog;
 mod commands;
+mod muster;
 mod queries;
 mod resolution;
 mod rules;
@@ -109,6 +110,7 @@ struct Game {
     players: Vec<Player>,
     pieces: Vec<Piece>,
     buildings: Vec<Building>,
+    sites: Vec<muster::Site>,
     drops: Vec<Drop>,
     blocked: Vec<Hex>,
     seed: u64,
@@ -196,6 +198,7 @@ impl Game {
                     used: false,
                 })
                 .collect(),
+            sites: vec![],
             drops: vec![],
             blocked: vec![],
             seed,
@@ -287,6 +290,7 @@ impl Game {
                 }
             }
         }
+        self.advance_sites();
     }
 }
 
