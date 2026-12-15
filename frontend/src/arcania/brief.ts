@@ -39,8 +39,14 @@ function bonus(s: Bonus, shield = false) {
     .filter(Boolean)
     .join(", ");
 }
-function ability(a: Active) {
+export type Activation =
+  Active | { type: "activatedHeal" | "activatedDamageLine"; amount: number };
+export function ability(a: Activation) {
   switch (a.type) {
+    case "activatedHeal":
+      return "Heal an ally for " + a.amount;
+    case "activatedDamageLine":
+      return "Deal " + a.amount + " damage down a line";
     case "draw":
       return "Draw " + a.amount;
     case "healCarrier":

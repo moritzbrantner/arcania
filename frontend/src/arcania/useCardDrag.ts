@@ -34,11 +34,14 @@ export function useCardDrag(
     return () => aim.classList.remove("aim");
   }, [aim]);
 
-  function down(e: PointerEvent<HTMLButtonElement>, index: number) {
+  function down(
+    e: PointerEvent<HTMLButtonElement>,
+    index: number,
+    playable: boolean,
+  ) {
     if (!e.isPrimary || e.button !== 0) return;
     suppressClick.current = false;
-    if (view.phase === "Mulligan" || view.auto !== null || view.winner !== null)
-      return;
+    if (!playable) return;
     press.current = {
       id: e.pointerId,
       x: e.clientX,

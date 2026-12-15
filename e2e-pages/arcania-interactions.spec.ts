@@ -8,10 +8,13 @@ test("opening replacements cap at three and toggling a Card frees a slot", async
   const hand = page.getByRole("region", { name: "Your hand" });
   const cards = hand.getByRole("button");
   const selected = hand.getByRole("button", { pressed: true });
+  await expect(hand.locator("[data-available=true]")).toHaveCount(7);
   for (const i of [0, 1, 2, 3]) await cards.nth(i).click();
   await expect(selected).toHaveCount(3);
   await expect(cards.nth(3)).toHaveAttribute("aria-pressed", "false");
+  await expect(hand.locator("[data-available=false]")).toHaveCount(4);
   await cards.nth(1).click();
+  await expect(hand.locator("[data-available=true]")).toHaveCount(7);
   await cards.nth(3).click();
   await expect(selected).toHaveCount(3);
   expect(await journal(page)).toEqual([]);
@@ -273,4 +276,68 @@ test("the outer ring and flank Wells remain playable in both views", async ({
   await expect(hero).toHaveAccessibleName(/Mana Well Hex 2, 0/);
   await page.reload();
   await expect(page.getByTitle("+1 Mana next turn if held")).toBeVisible();
+});
+
+test("priority shows the next effect first and only the faster legal response stays in color", async ({
+  page,
+}, info) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "arcania.match",
+      JSON.stringify({
+        setup: {
+          version: 4,
+          seed: 2,
+          seats: [
+            { hero: 0, deck: 0, counts: null },
+            { hero: 1, deck: 1, counts: null },
+          ],
+          solo: false,
+        },
+        commands: [
+          { intent: { Keep: 0 }, to: [0, 0] },
+          { intent: { Keep: 0 }, to: [0, 0] },
+          { intent: { Play: 5 }, to: [0, 2] },
+          { intent: { Play: 2 }, to: [0, -3] },
+        ],
+      }),
+    );
+  });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Reveal hand" }).click();
+  const stack = page.getByRole("region", { name: "Pending effects" });
+  await expect(stack.getByRole("meter")).toHaveAttribute("aria-valuenow", "1");
+  const effects = stack.getByRole("listitem");
+  await expect(effects).toHaveCount(2);
+  await expect(effects.first()).toContainText("Runic Insight");
+  await expect(effects.first()).toContainText("Draw 1 Card");
+  await expect(effects.last()).toContainText("Swift Familiar");
+  const hand = page.getByRole("region", { name: "Your hand" });
+  const salve = hand.getByRole("button", { name: /Quick Salve/ });
+  await expect(hand.locator("[data-available=true]")).toHaveCount(1);
+  await expect(salve.locator(".face")).toHaveCSS("filter", "none");
+  const blocked = hand.getByRole("button", { name: /Stoneguard/ });
+  await expect(blocked.locator(".face")).toHaveCSS("filter", /grayscale/);
+  await expect(salve).toBeInViewport();
+  await page.getByRole("button", { name: "Switch to 2D" }).click();
+  await expect(page.getByRole("status")).toBeInViewport({ ratio: 0.99 });
+  await page.screenshot({ path: info.outputPath("priority.png") });
+  await stack.getByRole("button", { name: "Inspect effect stack" }).click();
+  const dialog = page.getByRole("dialog", { name: "Effect stack" });
+  await expect(dialog.getByText("Draw 1 Card.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await blocked.click();
+  await expect(page.getByRole("status")).toContainText(
+    "Only Spells can respond",
+  );
+  expect(await journal(page)).toHaveLength(4);
+  await salve.click();
+  await page
+    .getByRole("group", { name: "Play options" })
+    .getByRole("button")
+    .click();
+  expect((await journal(page)).at(-1)).toEqual({
+    intent: { Play: 4 },
+    to: [0, 3],
+  });
 });

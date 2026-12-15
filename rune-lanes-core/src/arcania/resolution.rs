@@ -5,7 +5,7 @@ impl Game {
         let p = &self.pieces[i];
         p.unit
             .map_or(heroes(self.version)[self.players[p.owner].hero].name, |c| {
-                &CARDS[c].name
+                &self.cards[c].name
             })
     }
     pub(super) fn validate_effect(&self, i: usize, to: Hex, e: Effect, range: i32) -> Check {
@@ -113,10 +113,10 @@ impl Game {
         p.pos = pos;
         self.drops.retain(|d| {
             if d.pos == pos
-                && let Kind::Item { targets, .. } = CARDS[d.card].kind
+                && let Kind::Item { targets, .. } = self.cards[d.card].kind
                 && targets.accepts(p.unit.is_none())
             {
-                p.equip(d.card);
+                p.equip(d.card, self.cards);
                 false
             } else {
                 true
@@ -206,7 +206,7 @@ impl Game {
                 }
                 Action::Place(c) => {
                     if self.at(pos).is_none() {
-                        match CARDS[c].kind {
+                        match self.cards[c].kind {
                             Kind::Unit {
                                 attack,
                                 armor,
@@ -245,7 +245,7 @@ impl Game {
                 }
                 Action::Equip(c) => {
                     if let Some(t) = self.at(pos) {
-                        self.pieces[t].equip(c);
+                        self.pieces[t].equip(c, self.cards);
                         discard = None;
                         success = true
                     }

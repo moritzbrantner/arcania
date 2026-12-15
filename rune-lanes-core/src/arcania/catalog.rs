@@ -168,67 +168,98 @@ struct Entry {
     id: String,
     count: usize,
 }
-pub static CARDS: LazyLock<Vec<Card>> = LazyLock::new(|| {
-    include_str!("cards.jsonl")
-        .lines()
-        .map(|line| serde_json::from_str(line).expect("published Card"))
-        .collect()
-});
-pub static DECKS: LazyLock<Vec<(String, Vec<usize>)>> = LazyLock::new(|| {
-    include_str!("decks.jsonl")
-        .lines()
-        .map(|line| {
-            let recipe: Recipe = serde_json::from_str(line).expect("system recipe");
-            let pile = recipe
-                .cards
-                .into_iter()
-                .flat_map(|e| {
-                    std::iter::repeat_n(
-                        CARDS
-                            .iter()
-                            .position(|c| c.id == e.id)
-                            .expect("published template"),
-                        e.count,
-                    )
-                })
-                .collect();
-            (recipe.name, pile)
-        })
-        .collect()
-});
+// Keep the published order in the source files. Journal counts and seeded
+// shuffles from versions 1–3 refer to those exact positions.
+const RETIRED: [(&str, &str); 6] = [
+    ("warded-buckle", "rune-charm"),
+    ("pathfinder", "rune-runner"),
+    ("glass-duelist", "ridge-berserker"),
+    ("armory-survey", "runic-insight"),
+    ("piercing-volley", "prism-ray"),
+    ("deadeye-mark", "eclipse-strike"),
+];
 
-pub(super) fn recipe(counts: &[usize]) -> Check<Vec<usize>> {
-    if counts.len() != CARDS.len() {
-        return Err("Unknown Card list");
+pub(super) struct Catalog {
+    pub cards: Vec<Card>,
+    pub decks: Vec<(String, Vec<usize>)>,
+}
+
+pub(super) fn catalog(version: u32) -> &'static Catalog {
+    static ORIGINAL: LazyLock<Catalog> = LazyLock::new(|| Catalog::load(false));
+    static DISTINCT: LazyLock<Catalog> = LazyLock::new(|| Catalog::load(true));
+    if version < 4 { &ORIGINAL } else { &DISTINCT }
+}
+
+impl Catalog {
+    fn load(distinct: bool) -> Self {
+        let cards: Vec<Card> = include_str!("cards.jsonl")
+            .lines()
+            .map(|line| serde_json::from_str::<Card>(line).expect("published Card"))
+            .filter(|card| !distinct || !RETIRED.iter().any(|(id, _)| card.id == *id))
+            .collect();
+        let decks = include_str!("decks.jsonl")
+            .lines()
+            .map(|line| {
+                let recipe: Recipe = serde_json::from_str(line).expect("system recipe");
+                let mut pile = vec![];
+                for entry in recipe.cards {
+                    let mut id = entry.id.as_str();
+                    if distinct {
+                        // These recipes already include the equivalent Card.
+                        id = match (recipe.name.as_str(), id) {
+                            ("Barbarian Fury Line", "glass-duelist") => "blade-dancer",
+                            ("Archer Volley Line", "pathfinder") => "relic-bearer",
+                            ("Archer Volley Line", "piercing-volley") => "ember-lance",
+                            _ => RETIRED
+                                .iter()
+                                .find(|(old, _)| *old == id)
+                                .map_or(id, |(_, new)| *new),
+                        };
+                    }
+                    let index = cards
+                        .iter()
+                        .position(|c| c.id == id)
+                        .expect("published template");
+                    pile.extend(std::iter::repeat_n(index, entry.count));
+                }
+                (recipe.name, pile)
+            })
+            .collect();
+        Self { cards, decks }
     }
-    let mut advanced = 0;
-    let mut rare = 0;
-    let mut pile = vec![];
-    for (i, &n) in counts.iter().enumerate() {
-        let limit = match CARDS[i].rarity.as_str() {
-            "basic" => 5,
-            "advanced" => 4,
-            "rare" => 3,
-            _ => return Err("Unknown rarity"),
-        };
-        if n > limit {
-            return Err("Copy limit exceeded (Basic 5, Advanced 4, Rare 3)");
+    pub(super) fn recipe(&self, counts: &[usize]) -> Check<Vec<usize>> {
+        if counts.len() != self.cards.len() {
+            return Err("Unknown Card list");
         }
-        match CARDS[i].rarity.as_str() {
-            "advanced" => advanced += n,
-            "rare" => rare += n,
-            _ => {}
+        let mut advanced = 0;
+        let mut rare = 0;
+        let mut pile = vec![];
+        for (i, &n) in counts.iter().enumerate() {
+            let limit = match self.cards[i].rarity.as_str() {
+                "basic" => 5,
+                "advanced" => 4,
+                "rare" => 3,
+                _ => return Err("Unknown rarity"),
+            };
+            if n > limit {
+                return Err("Copy limit exceeded (Basic 5, Advanced 4, Rare 3)");
+            }
+            match self.cards[i].rarity.as_str() {
+                "advanced" => advanced += n,
+                "rare" => rare += n,
+                _ => {}
+            }
+            pile.extend(std::iter::repeat_n(i, n));
         }
-        pile.extend(std::iter::repeat_n(i, n));
+        if advanced > 24 {
+            return Err("At most 24 Advanced Cards");
+        }
+        if rare > 12 {
+            return Err("At most 12 Rare Cards");
+        }
+        if pile.len() < 60 {
+            return Err("Choose at least 60 Cards");
+        }
+        Ok(pile)
     }
-    if advanced > 24 {
-        return Err("At most 24 Advanced Cards");
-    }
-    if rare > 12 {
-        return Err("At most 12 Rare Cards");
-    }
-    if pile.len() < 60 {
-        return Err("Choose at least 60 Cards");
-    }
-    Ok(pile)
 }

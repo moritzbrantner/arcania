@@ -1,0 +1,161 @@
+.priority {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.priority-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 650;
+  color: var(--gold);
+}
+.priority-title span {
+  margin-left: auto;
+  color: var(--blue);
+}
+.priority-bar {
+  display: flex;
+  gap: 3px;
+  margin: 7px 0 10px;
+}
+.priority-bar span {
+  flex: 1;
+  text-align: center;
+  font-weight: 700;
+  padding: 2px 0;
+  background: #ffffff0d;
+  color: #94a5aa;
+  border-radius: 3px;
+}
+.priority-bar [data-level="current"],
+.priority li:first-child .speed {
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 0 10px #ffda8b38;
+}
+.priority-bar [data-level="higher"] {
+  background: #194146;
+  color: var(--blue);
+}
+.priority ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 28dvh;
+  overflow-y: auto;
+}
+.priority li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 3px 7px;
+  background: #102a32;
+  color: var(--muted);
+  border-left: 2px solid #41626b;
+  padding: 7px;
+  border-radius: 4px;
+}
+.priority li:first-child {
+  margin-left: 0;
+  background: linear-gradient(110deg, #42392799, #193038);
+  border-color: var(--gold);
+  color: #fff4d9;
+}
+.priority small {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.priority b {
+  display: block;
+  font-size: 14px;
+}
+.speed {
+  flex: 0 0 20px;
+  line-height: 20px;
+  text-align: center;
+  border-radius: 50%;
+  font-weight: bold;
+  background: #254550;
+}
+.pending-text {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.actions .priority-title {
+  width: 100%;
+  padding: 2px 0;
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+}
+.priority dialog {
+  width: min(94vw, 390px);
+}
+.priority dialog ol {
+  max-height: 55dvh;
+}
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .actions:has(.priority) {
+    gap: 2px;
+    padding: 4px 6px;
+  }
+  .actions:has(.priority) [role="status"] {
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .actions:has(.priority) > div:has(> strong) ~ [role="status"] {
+    order: -2;
+  }
+  .priority-bar span {
+    padding: 0;
+    line-height: 16px;
+  }
+  .actions .priority-title {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .priority-bar {
+    margin: 1px 0 3px;
+  }
+  .priority > ol {
+    max-height: 38px;
+  }
+  .priority > ol li {
+    align-items: center;
+    margin: 0 0 1px;
+    padding: 1px 3px;
+    gap: 5px;
+  }
+  .priority > ol .speed {
+    line-height: 16px;
+    flex-basis: 16px;
+    font-size: 11px;
+  }
+  .priority > ol li > div {
+    min-width: 0;
+  }
+  .priority > ol b {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .priority > ol small,
+  .priority > ol li > div > span,
+  .priority > ol .pending-text {
+    display: none;
+  }
+  .actions:has(.priority) > .primary {
+    padding-block: 5px;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .actions:has(.priority) > div:has(.target-list) {
+    order: -2;
+  }
+}

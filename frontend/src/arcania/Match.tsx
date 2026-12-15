@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { killBonus } from "./brief";
+import { PriorityStack } from "./PriorityStack";
 import { Hand } from "./Hand";
 import { Archive, Layers, Heart, Diamond, BookOpen } from "lucide-react";
 import { Arena, Art, same } from "./Arena";
@@ -320,20 +321,20 @@ export function Match({
           </>
         ) : (
           <>
-            <small>
-              {v.watch
-                ? "Bot " + (v.actor + 1) + " to act"
-                : v.solo
-                  ? ["Your turn", "Opponent’s turn"][v.active]
-                  : "Seat " + (v.actor + 1) + " to act"}
-            </small>
-            <h2>{top ? "Priority" : v.phase}</h2>
-            {v.stack.map((s, i) => (
-              <div className="queued" key={i}>
-                Seat {s.owner + 1} · {s.name} · {s.speed} →{" "}
-                {s.target.join(", ")}
-              </div>
-            ))}
+            {top ? (
+              <PriorityStack view={v} catalog={catalog} />
+            ) : (
+              <>
+                <small>
+                  {v.watch
+                    ? "Bot " + (v.actor + 1) + " to act"
+                    : v.solo
+                      ? ["Your turn", "Opponent’s turn"][v.active]
+                      : "Seat " + (v.actor + 1) + " to act"}
+                </small>
+                <h2>{v.phase}</h2>
+              </>
+            )}
             {card && (
               <div>
                 <strong>{card.name}</strong>
@@ -491,6 +492,7 @@ export function Match({
         drop={playAt}
         catalog={catalog}
         view={v}
+        canSwap={(i) => find({ Keep: mask ^ (1 << i) }) >= 0}
         chosen={(i) => (opening ? Boolean(mask & (1 << i)) : index === i)}
         choose={(i) => {
           const toggle = mask ^ (1 << i);
@@ -549,12 +551,14 @@ export function Match({
                 Unit. Surviving Units refresh armor on their next turn.
               </p>
               <p>
-                Gold-topped Cards have legal targets. Hover, focus or hold a
-                Card to read it. Spend Mana during Movement or Card Play.
-                Respond with a faster Spell or active Item before everyone
-                passes. The top action resolves first. Save Mana for responses
-                during the opposing turn. At the start of your turn, Mana resets
-                to 3 plus your Well bonus. End your turn with at most ten Cards.
+                Gold-topped Cards have legal targets. Grey Cards are
+                unavailable. Inspect one to see why. Hover, focus or hold a Card
+                to read it. Spend Mana during Movement or Card Play. Respond
+                with a faster Spell or active Item before everyone passes. The
+                top effect resolves first. The gold bar marks its priority. Only
+                higher numbers can respond. Save Mana for responses during the
+                opposing turn. At the start of your turn, Mana resets to 3 plus
+                your Well bonus. End your turn with at most ten Cards.
               </p>
               {v.version >= 2 && (
                 <p>

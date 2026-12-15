@@ -71,7 +71,7 @@ impl Game {
         match c.intent {
             Keep(0) => 1,
             Keep(_) => 0,
-            Play(j) => match CARDS[self.players[a].hand[j]].kind {
+            Play(j) => match self.cards[self.players[a].hand[j]].kind {
                 Kind::Unit { .. } => 65 - distance(c.to),
                 Kind::Spell {
                     effect:
@@ -123,24 +123,42 @@ pub struct Session {
 }
 impl Session {
     pub fn validate(counts: &[usize]) -> Check {
-        recipe(counts).map(drop)
+        catalog(VERSION).recipe(counts).map(drop)
     }
     pub fn catalog() -> Value {
         Self::catalog_for(VERSION)
     }
     pub fn catalog_for(version: u32) -> Value {
-        let cards: Vec<_> = CARDS.iter().map(|card| card.for_version(version)).collect();
-        let decks: Vec<_> = DECKS
+        let catalog = catalog(version);
+        let cards: Vec<_> = catalog
+            .cards
+            .iter()
+            .map(|card| card.for_version(version))
+            .collect();
+        let decks: Vec<_> = catalog
+            .decks
             .iter()
             .map(|(name, pile)| {
-                let mut counts = vec![0; CARDS.len()];
+                let mut counts = vec![0; cards.len()];
                 for &c in pile {
                     counts[c] += 1;
                 }
                 json!({"name":name,"counts":counts})
             })
             .collect();
-        json!({"version":version,"heroes":heroes(version),"decks":decks,"cards":cards})
+        let max_priority = cards
+            .iter()
+            .filter_map(|card| match card.kind {
+                Kind::Spell { priority, .. } => Some(priority),
+                Kind::Item {
+                    active: Some(active),
+                    ..
+                } => Some(active.priority),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0);
+        json!({"version":version,"heroes":heroes(version),"decks":decks,"cards":cards,"maxPriority":max_priority})
     }
     pub fn restore(data: &str) -> Check<Self> {
         let journal: Journal = serde_json::from_str(data).map_err(|_| "Invalid match journal")?;
@@ -187,7 +205,7 @@ impl Session {
             return None;
         };
         let actor = self.game.actor;
-        Some((actor, &CARDS[self.game.players[actor].hand[j]].id))
+        Some((actor, &self.game.cards[self.game.players[actor].hand[j]].id))
     }
     pub fn view(&self) -> Value {
         let g = &self.game;
@@ -223,7 +241,17 @@ impl Session {
         let stack: Vec<_> = g
             .stack
             .iter()
-            .map(|p| json!({"name":p.name,"speed":p.speed,"target":p.target,"owner":p.owner}))
+            .map(|p| {
+                let activation = match p.action {
+                    Action::Cast(effect, _) if p.card.is_none() => Some(effect),
+                    _ => None,
+                };
+                json!({
+                    "activation":activation,
+                    "name":p.name,"speed":p.speed,"target":p.target,"owner":p.owner,
+                    "card":p.card, "targetName":g.at(p.target).map(|i| g.name(i))
+                })
+            })
             .collect();
         let hand: Vec<_> = g.players[viewer]
             .hand

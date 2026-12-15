@@ -47,7 +47,7 @@ impl Game {
         }
         let a = self.actor;
         let responding = !self.stack.is_empty();
-        let card = &CARDS[c];
+        let card = &self.cards[c];
         if !responding && self.phase == Phase::Attack {
             return Err("Wait for Card Play");
         }
@@ -186,13 +186,13 @@ impl Game {
             Play(i) => {
                 let c = *self.players[a].hand.get(i).ok_or("Missing Card")?;
                 self.card_window(c)?;
-                let card = &CARDS[c];
+                let card = &self.cards[c];
                 let (action, speed) = match card.kind {
                     Kind::Unit { .. } | Kind::Building { .. } => {
                         let adjacent = self.pieces[a].pos.distance(to) == 1;
                         let supplied = matches!(card.kind, Kind::Unit { .. })
                             && self.buildings.iter().any(|b| {
-                                CARDS[b.card].supplies_summons(self.version)
+                                self.cards[b.card].supplies_summons(self.version)
                                     && b.pos.distance(to) == 1
                                     && self.at(b.pos).is_some_and(|i| self.pieces[i].owner == a)
                             });
@@ -228,7 +228,7 @@ impl Game {
             }
             Use(i, j) => {
                 let p = self.ready(i)?;
-                let c = &CARDS[*p.items.get(j).ok_or("No Item")?];
+                let c = &self.cards[*p.items.get(j).ok_or("No Item")?];
                 let Kind::Item {
                     active: Some(active),
                     ..
@@ -256,7 +256,7 @@ impl Game {
                 if self.buildings[b].used {
                     return Err("Already activated");
                 }
-                let c = &CARDS[self.buildings[b].card];
+                let c = &self.cards[self.buildings[b].card];
                 let Kind::Building { effect } = c.kind else {
                     return Err("Missing Building");
                 };

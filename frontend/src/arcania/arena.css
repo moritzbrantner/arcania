@@ -431,17 +431,12 @@ header button {
 }
 .actions p,
 .actions details,
-.queued,
 .actions [role="status"] {
   font-size: 0.92rem;
   color: #d4e4e0;
 }
 .actions summary {
   cursor: pointer;
-}
-.queued {
-  border-left: 2px solid var(--warm);
-  padding-left: 6px;
 }
 .recap {
   border-top: 1px solid var(--line);
@@ -499,8 +494,7 @@ dialog p {
   }
   .actions p,
   .actions [role="status"],
-  .actions details,
-  .queued {
+  .actions details {
     font-size: 0.83rem;
   }
   header button {
@@ -580,8 +574,7 @@ dialog p {
   }
   .actions p,
   .actions [role="status"],
-  .actions details,
-  .queued {
+  .actions details {
     font-size: 12px;
   }
   header {

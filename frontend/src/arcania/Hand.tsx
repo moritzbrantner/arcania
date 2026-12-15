@@ -8,12 +8,13 @@ import "./hand.css";
 type Props = {
   catalog: Catalog;
   view: View;
+  canSwap: (index: number) => boolean;
   chosen: (index: number) => boolean;
   drop: (index: number, target?: Hex) => void;
   choose: (index: number) => void;
 };
 
-export function Hand({ catalog, view, chosen, choose, drop }: Props) {
+export function Hand({ catalog, view, chosen, choose, drop, canSwap }: Props) {
   const [hover, setHover] = useState<number>();
   const [focus, setFocus] = useState<number>();
   const pointer = useCardDrag(
@@ -32,6 +33,23 @@ export function Hand({ catalog, view, chosen, choose, drop }: Props) {
   const mid = (count - 1) / 2;
   const hand = useRef<HTMLElement>(null);
   const raisedSlot = useRef<HTMLButtonElement>(null);
+
+  // On narrow screens the only legal response can be outside the visible fan.
+  useLayoutEffect(() => {
+    const strip = hand.current;
+    if (!strip || !view.stack.length) return;
+    const responses = [
+      ...strip.querySelectorAll<HTMLElement>('.slot[data-available="true"]'),
+    ];
+    const bounds = strip.getBoundingClientRect();
+    if (
+      !responses.some((slot) => {
+        const box = slot.getBoundingClientRect();
+        return box.left >= bounds.left && box.right <= bounds.right;
+      })
+    )
+      responses[0]?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [view]);
 
   // The slot stays stationary as neighboring Cards move. Keep the right edge
   // clear. At the left boundary, move the remaining fan to make room.
@@ -88,7 +106,21 @@ export function Hand({ catalog, view, chosen, choose, drop }: Props) {
                 "Play" in intent &&
                 intent.Play === i,
             );
-            const replacement = view.phase === "Mulligan" && chosen(i);
+            const opening = view.phase === "Mulligan";
+            const replacement = opening && chosen(i);
+            const discard = view.choices.some(
+              ({ intent }) =>
+                typeof intent === "object" &&
+                "Discard" in intent &&
+                intent.Discard === i,
+            );
+            const available = legal || discard || (opening && canSwap(i));
+            const explanation =
+              opening && !available && view.auto === null
+                ? "Deselect a Card to replace another"
+                : discard && !legal
+                  ? "Available to discard"
+                  : reason;
             const arc = (i - mid) / Math.max(3, mid);
             const distance = active === undefined ? 0 : i - active;
             const proximity =
@@ -113,7 +145,8 @@ export function Hand({ catalog, view, chosen, choose, drop }: Props) {
                 style={style}
                 className={"slot" + (raised ? " raised" : "")}
                 aria-pressed={chosen(i)}
-                aria-description={legal ? data.text : reason}
+                data-available={available}
+                aria-description={legal ? data.text : explanation}
                 onPointerMove={(e) => {
                   pointer.move(e);
                   if (e.pointerType !== "touch" && e.buttons === 0) {
@@ -122,7 +155,7 @@ export function Hand({ catalog, view, chosen, choose, drop }: Props) {
                 }}
                 onPointerLeave={() => setHover(undefined)}
                 onPointerDown={(e) => {
-                  pointer.down(e, i);
+                  pointer.down(e, i, legal);
                   if (e.pointerType === "touch") {
                     setHover(i);
                   }
@@ -161,6 +194,9 @@ export function Hand({ catalog, view, chosen, choose, drop }: Props) {
                   </span>
                   <b>{data.cost}</b>
                   {replacement && <span className="replace">Replace</span>}
+                  {raised && !available && (
+                    <span className="restriction">{explanation}</span>
+                  )}
                   <small>{data.kind.type}</small>
                   <span className="effect">
                     {raised ? data.text : brief(data)}

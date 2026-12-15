@@ -217,3 +217,19 @@
   display: block;
   border-radius: 6px;
 }
+
+.slot[data-available="false"] .face {
+  filter: grayscale(1) brightness(0.72);
+}
+.slot[data-available="false"]:is(.raised, [aria-pressed="true"]) .face {
+  filter: grayscale(1);
+}
+.restriction {
+  position: absolute;
+  inset: auto 6px 126px;
+  padding: 5px;
+  background: #06131bee;
+  color: white;
+  font-size: 13px;
+  line-height: 1.2;
+}

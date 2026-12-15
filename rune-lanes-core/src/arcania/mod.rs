@@ -84,8 +84,8 @@ impl Piece {
             self.shield += s.armor
         }
     }
-    fn equip(&mut self, c: usize) {
-        if let Kind::Item { passive, .. } = CARDS[c].kind {
+    fn equip(&mut self, c: usize, cards: &[Card]) {
+        if let Kind::Item { passive, .. } = cards[c].kind {
             self.gain(passive);
             self.items.push(c)
         }
@@ -104,6 +104,7 @@ struct Drop {
 }
 #[derive(Clone)]
 struct Game {
+    cards: &'static [Card],
     version: u32,
     players: Vec<Player>,
     pieces: Vec<Piece>,
@@ -133,13 +134,19 @@ impl Game {
         } = arena_layout(setup.version, count);
         let mut seed = u64::from(setup.seed);
         let heroes = heroes(setup.version);
+        let catalog = catalog(setup.version);
         let mut players = vec![];
         let mut pieces = vec![];
         for (owner, seat) in setup.seats.iter().enumerate() {
             let h = heroes.get(seat.hero).ok_or("Unknown Hero")?;
             let mut pile = match &seat.counts {
-                Some(counts) => recipe(counts)?,
-                None => DECKS.get(seat.deck).ok_or("Unknown deck recipe")?.1.clone(),
+                Some(counts) => catalog.recipe(counts)?,
+                None => catalog
+                    .decks
+                    .get(seat.deck)
+                    .ok_or("Unknown deck recipe")?
+                    .1
+                    .clone(),
             };
             shuffle(&mut pile, &mut seed);
             let mut p = Player {
@@ -171,12 +178,14 @@ impl Game {
                 rooted: 0,
             });
         }
-        let well = CARDS
+        let well = catalog
+            .cards
             .iter()
             .position(|c| c.id == "mana-well")
             .ok_or("Missing Mana Well")?;
         Ok(Self {
             version: setup.version,
+            cards: &catalog.cards,
             players,
             pieces,
             buildings: wells
@@ -227,7 +236,7 @@ impl Game {
                         targets,
                         stats,
                     },
-            } = CARDS[b.card].kind
+            } = self.cards[b.card].kind
                 && targets.accepts(p.unit.is_none())
                 && p.pos.distance(b.pos) <= range
                 && self
@@ -249,7 +258,7 @@ impl Game {
                 .is_some_and(|i| self.pieces[i].owner == owner)
                 && let Kind::Building {
                     effect: Effect::TurnStartMana { amount },
-                } = CARDS[b.card].kind
+                } = self.cards[b.card].kind
             {
                 mana += amount;
             }

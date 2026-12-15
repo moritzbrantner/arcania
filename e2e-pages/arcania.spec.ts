@@ -124,6 +124,7 @@ test("local Duel validates a recipe and hides hands between Participants", async
   await page.getByRole("button", { name: "Duel", exact: true }).click();
   await page.screenshot({ path: info.outputPath("setup.png"), fullPage: true });
   await page.getByRole("button", { name: "Inspect deck" }).first().click();
+  await expect(page.getByRole("spinbutton")).toHaveCount(73);
   const copies = page.getByRole("spinbutton", { name: "Ember Squire copies" });
   await copies.fill("6");
   await expect(page.getByRole("button", { name: "Use deck" })).toBeDisabled();
@@ -364,16 +365,11 @@ for (const multiple of [false, true]) {
         await menu.getByText("First option").click();
         await expect(menu).toHaveCount(0);
       }
+      // The bot may have already responded by the first poll. The first
+      // command after release is the player's drop.
       await expect
-        .poll(async () =>
-          (await journal(page))
-            .slice(history.length)
-            .filter(
-              (c) =>
-                typeof c.intent === "object" && c.intent && "Play" in c.intent,
-            ),
-        )
-        .toEqual([{ intent: { Play: 0 }, to: [0, 2] }]);
+        .poll(async () => (await journal(page))[history.length])
+        .toEqual({ intent: { Play: 0 }, to: [0, 2] });
       await expect(
         page.getByRole("region", { name: "Your hand" }).getByRole("button"),
       ).toHaveCount(6);
@@ -405,7 +401,7 @@ test("the public root and old bookmark share one Arcania save", async ({
   const ready = page.getByRole("button", { name: "Start attacks" });
   await expect(ready).toBeVisible();
   const save = await page.evaluate(() => localStorage.getItem("arcania.match"));
-  expect(JSON.parse(save!).setup.version).toBe(3);
+  expect(JSON.parse(save!).setup.version).toBe(4);
   await page.goto("arcania.html");
   await expect(ready).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("arcania.match"))).toBe(

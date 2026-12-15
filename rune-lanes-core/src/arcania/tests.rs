@@ -2,7 +2,11 @@ use super::*;
 use Intent::*;
 const O: Hex = Hex(0, 0);
 fn card(id: &str) -> usize {
-    CARDS.iter().position(|c| c.id == id).unwrap()
+    catalog(VERSION)
+        .cards
+        .iter()
+        .position(|c| c.id == id)
+        .unwrap()
 }
 fn setup(n: usize) -> Setup {
     Setup {
@@ -44,9 +48,9 @@ fn play(g: &mut Game, id: &str, to: Hex) {
 }
 #[test]
 fn system_recipes_and_openings() {
-    assert_eq!(CARDS.len(), 79);
-    assert_eq!(DECKS.len(), 8);
-    for (_, deck) in &*DECKS {
+    assert_eq!(catalog(VERSION).cards.len(), 73);
+    assert_eq!(catalog(VERSION).decks.len(), 8);
+    for (_, deck) in &catalog(VERSION).decks {
         assert!(deck.len() >= 60);
         for (rarity, max, total) in [
             ("basic", 5, usize::MAX),
@@ -54,7 +58,12 @@ fn system_recipes_and_openings() {
             ("rare", 3, 12),
         ] {
             let mut n = 0;
-            for (i, c) in CARDS.iter().enumerate().filter(|(_, c)| c.rarity == rarity) {
+            for (i, c) in catalog(VERSION)
+                .cards
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| c.rarity == rarity)
+            {
                 let count = deck.iter().filter(|&&id| id == i).count();
                 assert!(count <= max, "{}", c.name);
                 n += count
@@ -226,16 +235,20 @@ fn json_setup() -> String {
 }
 #[test]
 fn custom_deck_limits_are_checked_before_dealing() {
-    for (_, deck) in &*DECKS {
-        let mut counts = vec![0; CARDS.len()];
+    for (_, deck) in &catalog(VERSION).decks {
+        let mut counts = vec![0; catalog(VERSION).cards.len()];
         for &id in deck {
             counts[id] += 1
         }
-        assert_eq!(recipe(&counts).unwrap().len(), deck.len());
+        assert_eq!(catalog(VERSION).recipe(&counts).unwrap().len(), deck.len());
         counts[0] = 6;
-        assert!(recipe(&counts).is_err())
+        assert!(catalog(VERSION).recipe(&counts).is_err())
     }
-    assert!(recipe(&vec![0; CARDS.len()]).is_err());
+    assert!(
+        catalog(VERSION)
+            .recipe(&vec![0; catalog(VERSION).cards.len()])
+            .is_err()
+    );
 }
 #[test]
 fn building_aura_is_tied_to_occupation_and_line_activation_costs_ap() {
@@ -259,7 +272,7 @@ fn building_aura_is_tied_to_occupation_and_line_activation_costs_ap() {
 }
 #[test]
 fn all_published_cards_have_a_playable_target_and_resolve() {
-    for (i, c) in CARDS.iter().enumerate() {
+    for (i, c) in catalog(VERSION).cards.iter().enumerate() {
         let mut g = game();
         g.pieces[1].pos = Hex(0, 1);
         g.players[0].mana = 20;
@@ -410,7 +423,11 @@ fn four_mana_rare_cards_keep_their_original_costs_in_v1() {
         assert_eq!(g.decide(c).err(), Some("Not enough Mana"));
         g.players[0].mana = original;
         assert_eq!(g.decide(c).unwrap().players[0].mana, 0);
-        assert_eq!(Session::catalog_for(1)["cards"][card(id)]["cost"], original);
+        assert_eq!(
+            Session::catalog_for(1)["cards"]
+                [catalog(1).cards.iter().position(|c| c.id == id).unwrap()]["cost"],
+            original
+        );
         assert_eq!(Session::catalog()["cards"][card(id)]["cost"], 4);
     }
 }
@@ -446,7 +463,7 @@ fn expanded_boards_have_mirrored_wells_and_an_open_back_rank() {
         assert_eq!(g.radius, radius);
         assert_eq!(g.buildings.len(), count);
         for b in &g.buildings {
-            assert_eq!(CARDS[b.card].id, "mana-well");
+            assert_eq!(catalog(VERSION).cards[b.card].id, "mana-well");
             assert!(g.hexes().contains(&b.pos));
             assert!(g.at(b.pos).is_none());
             assert!(g.building(Hex(-b.pos.0, -b.pos.1)).is_some());
@@ -538,5 +555,52 @@ fn hero_stats_match_the_saved_rules_version() {
         for (p, stats) in g.pieces.iter().zip([chrono, barbarian]) {
             assert_eq!((p.hp, p.attack, p.budget), stats);
         }
+    }
+}
+
+#[test]
+fn current_catalog_has_unique_mechanics_and_retains_legal_deck_sizes() {
+    let current = Session::catalog();
+    let mut effects = std::collections::HashSet::new();
+    for c in current["cards"].as_array().unwrap() {
+        let key = (&c["cost"], &c["kind"], &c["summonOrigin"]);
+        assert!(effects.insert(key), "duplicate mechanics for {}", c["id"]);
+    }
+    for deck in current["decks"].as_array().unwrap() {
+        let counts: Vec<usize> = serde_json::from_value(deck["counts"].clone()).unwrap();
+        assert_eq!(counts.iter().sum::<usize>(), 60);
+        Session::validate(&counts).unwrap();
+    }
+}
+
+#[test]
+fn historical_custom_and_published_decks_keep_their_card_indices() {
+    for version in 1..=3 {
+        let old = Session::catalog_for(version);
+        assert_eq!(old["cards"].as_array().unwrap().len(), 79);
+        assert_eq!(old["cards"][20]["id"], "pathfinder");
+        let mut data = setup(2);
+        data.version = version;
+        data.seats[0].deck = 6;
+        let counts: Vec<usize> = serde_json::from_value(old["decks"][6]["counts"].clone()).unwrap();
+        assert!(Session::validate(&counts).is_err());
+        data.seats[1].counts = Some(counts);
+        let saved = serde_json::json!({"setup":data,"commands":[cmd(Keep(0),O),cmd(Keep(0),O)]});
+        let restored = Session::restore(&saved.to_string()).unwrap();
+        for player in &restored.game.players {
+            assert_eq!(
+                player
+                    .hand
+                    .iter()
+                    .chain(&player.pile)
+                    .filter(|&&c| c == 20)
+                    .count(),
+                4
+            );
+        }
+        assert_eq!(
+            Session::restore(&restored.save()).unwrap().view(),
+            restored.view()
+        );
     }
 }

@@ -35,6 +35,7 @@ export type Hero = {
   counter_reward: boolean;
 };
 export type Catalog = {
+  maxPriority: number;
   version: number;
   cards: Card[];
   heroes: Hero[];
@@ -80,7 +81,15 @@ export type View = {
   pieces: { piece: Piece; name: string; id: number }[];
   buildings: (Feature & { used: boolean })[];
   drops: Feature[];
-  stack: { name: string; speed: number; target: Hex; owner: number }[];
+  stack: {
+    activation: import("./brief").Activation | null;
+    card: number | null;
+    targetName: string | null;
+    name: string;
+    speed: number;
+    target: Hex;
+    owner: number;
+  }[];
   hand: { card: number; reason: string }[];
   choices: { intent: Intent; to: Hex; label?: string }[];
 };
