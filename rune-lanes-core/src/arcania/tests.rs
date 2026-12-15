@@ -1,0 +1,374 @@
+use super::*;
+use Intent::*;
+const O: Hex = Hex(0, 0);
+fn card(id: &str) -> usize {
+    CARDS.iter().position(|c| c.id == id).unwrap()
+}
+fn setup(n: usize) -> Setup {
+    Setup {
+        version: VERSION,
+        seed: 42,
+        solo: false,
+        seats: (0..n)
+            .map(|i| Loadout {
+                hero: i,
+                deck: i,
+                counts: None,
+            })
+            .collect(),
+    }
+}
+fn cmd(intent: Intent, to: Hex) -> GameCommand {
+    GameCommand { intent, to }
+}
+fn go(g: &mut Game, intent: Intent, to: Hex) {
+    *g = g.decide(cmd(intent, to)).unwrap()
+}
+fn game() -> Game {
+    let mut g = Game::new(&setup(2)).unwrap();
+    go(&mut g, Keep(0), O);
+    go(&mut g, Keep(0), O);
+    g
+}
+fn resolve(g: &mut Game) {
+    while !g.stack.is_empty() {
+        go(g, Pass, O)
+    }
+}
+fn play(g: &mut Game, id: &str, to: Hex) {
+    let a = g.actor;
+    g.players[a].hand.push(card(id));
+    let i = g.players[a].hand.len() - 1;
+    go(g, Play(i), to);
+    resolve(g)
+}
+#[test]
+fn system_recipes_and_openings() {
+    assert_eq!(CARDS.len(), 79);
+    assert_eq!(DECKS.len(), 8);
+    for (_, deck) in &*DECKS {
+        assert!(deck.len() >= 60);
+        for (rarity, max, total) in [
+            ("basic", 5, usize::MAX),
+            ("advanced", 4, 24),
+            ("rare", 3, 12),
+        ] {
+            let mut n = 0;
+            for (i, c) in CARDS.iter().enumerate().filter(|(_, c)| c.rarity == rarity) {
+                let count = deck.iter().filter(|&&id| id == i).count();
+                assert!(count <= max, "{}", c.name);
+                n += count
+            }
+            assert!(n <= total);
+        }
+    }
+    let mut g = Game::new(&setup(2)).unwrap();
+    assert_eq!(g.hexes().len(), 37);
+    assert!(g.decide(cmd(Keep(15), O)).is_err());
+    let initial = g.players[0].hand.clone();
+    let pile = g.players[0].pile.clone();
+    go(&mut g, Keep(7), O);
+    assert_eq!(&g.players[0].hand[..4], &initial[3..]);
+    assert_eq!(g.players[0].hand[4], pile[52]);
+    assert_eq!(g.players[0].pile.len(), 53);
+    go(&mut g, Keep(0), O);
+    assert!(g.decide(cmd(Keep(0), O)).is_err());
+}
+#[test]
+fn movement_cards_share_no_ap_and_lock_until_passes() {
+    let mut g = game();
+    g.players[0].hand = vec![card("ember-squire")];
+    g.pieces[0].ap = 0;
+    go(&mut g, Play(0), Hex(0, 2));
+    assert_eq!(g.players[0].mana, 2);
+    assert!(g.decide(cmd(Advance, O)).is_err());
+    resolve(&mut g);
+    assert_eq!(g.pieces[2].ap, 1);
+    go(&mut g, Move(2), Hex(0, 1));
+    assert_eq!(g.pieces[2].ap, 0);
+    go(&mut g, Advance, O);
+    assert_eq!(g.phase, Phase::Cards);
+    assert!(g.decide(cmd(Move(2), O)).is_err())
+}
+#[test]
+fn faster_response_removes_attacker_before_counter() {
+    let mut g = game();
+    g.pieces[1].pos = Hex(0, 1);
+    play(&mut g, "swift-familiar", Hex(0, 2));
+    go(&mut g, Advance, O);
+    assert_eq!(g.phase, Phase::Attack);
+    g.players[1].hand = vec![card("spark-jolt")];
+    g.players[0].hand = vec![card("spark-jolt")];
+    assert!(g.decide(cmd(Play(0), Hex(0, 1))).is_err());
+    go(&mut g, Attack(2), Hex(0, 1));
+    go(&mut g, Play(0), Hex(0, 2));
+    assert!(g.decide(cmd(Play(0), Hex(0, 1))).is_err());
+    resolve(&mut g);
+    assert_eq!(g.phase, Phase::Cards);
+    assert_eq!(g.pieces[1].hp, 18);
+    assert_eq!(g.players[0].discard, vec![card("swift-familiar")])
+}
+#[test]
+fn occupied_mana_armor_draw_discard_and_cycle() {
+    let mut g = game();
+    g.pieces[0].pos = O;
+    g.pieces[0].hp = 11;
+    play(&mut g, "stoneguard", Hex(1, 0));
+    g.pieces[2].hp = 1;
+    go(&mut g, Advance, O);
+    go(&mut g, End, O);
+    assert_eq!(g.players[1].hand.len(), 7);
+    go(&mut g, Advance, O);
+    go(&mut g, End, O);
+    assert_eq!(
+        (g.players[0].mana, g.pieces[2].hp, g.pieces[0].hp),
+        (4, 4, 11)
+    );
+    g.players[0].hand.resize(11, 0);
+    go(&mut g, Advance, O);
+    assert!(g.decide(cmd(End, O)).is_err());
+    go(&mut g, Discard(0), O);
+    go(&mut g, End, O);
+    let p = &mut g.players[0];
+    p.pile.clear();
+    p.draw(2, &mut g.seed);
+    assert_eq!(p.hand.len(), 11);
+    assert!(p.discard.is_empty())
+}
+#[test]
+fn ranged_identity_and_mutual_knockout() {
+    for ranged in [true, false] {
+        let mut g = game();
+        g.pieces[1].pos = O;
+        g.active = 1;
+        g.start();
+        play(&mut g, "swift-familiar", Hex(0, 1));
+        g.active = 0;
+        g.start();
+        g.pieces[0].ranged = ranged;
+        g.pieces[0].pos = Hex(0, 2);
+        go(&mut g, Advance, O);
+        go(&mut g, Attack(0), Hex(0, 1));
+        resolve(&mut g);
+        assert_eq!(g.pieces[0].pos, Hex(0, if ranged { 2 } else { 1 }));
+        assert_eq!(g.pieces[0].hp, 19);
+    }
+    let mut g = game();
+    g.pieces[1].pos = Hex(0, 2);
+    g.pieces[0].hp = 1;
+    g.pieces[1].hp = 1;
+    go(&mut g, Advance, O);
+    go(&mut g, Attack(0), Hex(0, 2));
+    resolve(&mut g);
+    assert_eq!(g.winner, Some(0));
+    assert!(g.options().is_empty())
+}
+#[test]
+fn item_marker_uses_carrier_ap_and_shield_before_hp() {
+    let mut g = game();
+    let h = g.pieces[0].pos;
+    play(&mut g, "stone-totem", h);
+    go(&mut g, Use(0, 0), h);
+    resolve(&mut g);
+    assert_eq!(
+        (
+            g.pieces[0].markers.len(),
+            g.pieces[0].shield,
+            g.pieces[0].ap
+        ),
+        (1, 1, 2)
+    );
+    g.pieces[1].pos = Hex(0, 1);
+    g.active = 1;
+    g.start();
+    play(&mut g, "spark-jolt", h);
+    assert_eq!((g.pieces[0].hp, g.pieces[0].shield), (20, 0));
+}
+#[test]
+fn sight_ties_are_symmetric() {
+    assert!(O.clear(Hex(1, 1), &[Hex(1, 0)]));
+    assert!(!Hex(1, 1).clear(O, &[Hex(1, 0), Hex(0, 1)]));
+    assert!(!O.clear(Hex(2, 0), &[Hex(1, 0)]))
+}
+#[test]
+fn four_independent_turns_and_friendly_targets() {
+    let mut g = Game::new(&setup(4)).unwrap();
+    assert_eq!(g.hexes().len(), 61);
+    for _ in 0..4 {
+        go(&mut g, Keep(0), O)
+    }
+    g.pieces[2].pos = Hex(-1, 4);
+    g.pieces[2].hp = 8;
+    assert!(g.decide(cmd(Move(2), Hex(-1, 3))).is_err());
+    play(&mut g, "quick-salve", Hex(-1, 4));
+    assert_eq!(g.pieces[2].hp, 10);
+    for i in 0..4 {
+        assert_eq!(g.active, i);
+        go(&mut g, Advance, O);
+        go(&mut g, End, O)
+    }
+}
+#[test]
+fn match_replays_to_identical_choices_and_victory() {
+    let mut s = Session::restore(&json_setup()).unwrap();
+    for _ in 0..600 {
+        if s.game.winner.is_some() {
+            break;
+        }
+        let index = s
+            .choices
+            .iter()
+            .enumerate()
+            .max_by_key(|(_, c)| s.game.score(**c))
+            .unwrap()
+            .0;
+        s.submit(index).unwrap()
+    }
+    assert!(s.game.winner.is_some());
+    assert_eq!(Session::restore(&s.save()).unwrap().view(), s.view());
+}
+fn json_setup() -> String {
+    serde_json::json!({"setup":setup(2),"commands":[]}).to_string()
+}
+#[test]
+fn custom_deck_limits_are_checked_before_dealing() {
+    for (_, deck) in &*DECKS {
+        let mut counts = vec![0; CARDS.len()];
+        for &id in deck {
+            counts[id] += 1
+        }
+        assert_eq!(recipe(&counts).unwrap().len(), deck.len());
+        counts[0] = 6;
+        assert!(recipe(&counts).is_err())
+    }
+    assert!(recipe(&vec![0; CARDS.len()]).is_err());
+}
+#[test]
+fn building_aura_is_tied_to_occupation_and_line_activation_costs_ap() {
+    let mut g = game();
+    g.players[0].mana = 10;
+    play(&mut g, "stone-bastion", Hex(0, 2));
+    play(&mut g, "ember-squire", Hex(-1, 3));
+    assert_eq!(g.pieces[2].hp, 2);
+    go(&mut g, Move(0), Hex(0, 2));
+    assert_eq!(g.pieces[2].hp, 3);
+    go(&mut g, Move(0), Hex(0, 1));
+    assert_eq!(g.pieces[2].hp, 2);
+    let mut g = game();
+    g.pieces[1].pos = Hex(0, 1);
+    play(&mut g, "watchtower", Hex(0, 2));
+    go(&mut g, Move(0), Hex(0, 2));
+    go(&mut g, Building(0), Hex(0, 2));
+    resolve(&mut g);
+    assert_eq!((g.pieces[1].hp, g.pieces[0].ap), (16, 1));
+    assert!(g.decide(cmd(Building(0), Hex(0, 2))).is_err())
+}
+#[test]
+fn all_published_cards_have_a_playable_target_and_resolve() {
+    for (i, c) in CARDS.iter().enumerate() {
+        let mut g = game();
+        g.pieces[1].pos = Hex(0, 1);
+        g.players[0].mana = 20;
+        play(&mut g, "stoneguard", Hex(-1, 3));
+        g.players[0].hand = vec![i];
+        let cmd = g
+            .options()
+            .into_iter()
+            .find(|c| c.intent == Play(0))
+            .unwrap_or_else(|| panic!("no target for {}", c.name));
+        g = g.decide(cmd).unwrap();
+        resolve(&mut g);
+        assert!(g.recap.ends_with("resolved"), "{}", c.name);
+    }
+}
+#[test]
+fn rooted_blocks_voluntary_movement_only_and_expires_on_affected_phases() {
+    let mut g = game();
+    g.pieces[1].pos = Hex(0, 2);
+    for phases in [2, 1] {
+        let e = Effect::Rooted {
+            targets: Targets::HeroesOnly,
+            phases,
+        };
+        g.validate_effect(1, g.pieces[0].pos, e, 2).unwrap();
+        g.cast(1, 0, e, 2);
+    }
+    assert_eq!(g.pieces[0].rooted, 2);
+    assert!(g.decide(cmd(Move(0), Hex(-1, 3))).is_err());
+    go(&mut g, Advance, O);
+    assert_eq!(g.pieces[0].rooted, 1);
+    go(&mut g, Attack(0), Hex(0, 2));
+    resolve(&mut g);
+    go(&mut g, End, O);
+    go(&mut g, Advance, O);
+    go(&mut g, Advance, O);
+    go(&mut g, End, O);
+    assert_eq!(g.pieces[0].rooted, 1);
+    go(&mut g, Advance, O);
+    assert_eq!(g.pieces[0].rooted, 0)
+}
+#[test]
+fn malformed_journal_cannot_move_outside_the_arena() {
+    let mut s: serde_json::Value = serde_json::from_str(&json_setup()).unwrap();
+    s["commands"] = serde_json::json!([
+        cmd(Keep(0), O),
+        cmd(Keep(0), O),
+        cmd(Move(0), Hex(i32::MIN, i32::MAX))
+    ]);
+    assert!(Session::restore(&s.to_string()).is_err())
+}
+#[test]
+fn teammate_knockout_skips_turns_without_ending_the_match() {
+    let mut g = Game::new(&setup(4)).unwrap();
+    for _ in 0..4 {
+        go(&mut g, Keep(0), O)
+    }
+    g.pieces[1].pos = Hex(0, 3);
+    g.pieces[1].hp = 1;
+    go(&mut g, Advance, O);
+    go(&mut g, Attack(0), Hex(0, 3));
+    resolve(&mut g);
+    assert_eq!(g.winner, None);
+    go(&mut g, End, O);
+    assert_eq!(g.active, 2);
+    g.pieces[3].hp = 1;
+    g.pieces[3].pos = Hex(-4, 3);
+    play(&mut g, "spark-jolt", Hex(-4, 3));
+    assert_eq!(g.winner, Some(0));
+}
+#[test]
+fn ranged_counter_checks_the_defenders_range_and_explicit_blockers() {
+    let mut g = game();
+    g.pieces[0].ranged = true;
+    g.pieces[1].pos = Hex(0, 1);
+    g.blocked.push(Hex(0, 2));
+    let mut blocked = g.clone();
+    go(&mut blocked, Advance, O);
+    assert_eq!(blocked.phase, Phase::Cards);
+    g.blocked.clear();
+    go(&mut g, Advance, O);
+    go(&mut g, Attack(0), Hex(0, 1));
+    resolve(&mut g);
+    assert_eq!((g.pieces[0].hp, g.pieces[1].hp), (20, 17));
+    assert_eq!(g.phase, Phase::Cards)
+}
+#[test]
+fn item_response_spends_saved_ap_and_reopens_priority() {
+    let mut g = game();
+    let pos = g.pieces[0].pos;
+    g.pieces[0].hp = 17;
+    play(&mut g, "salve-kit", pos);
+    g.pieces[1].pos = Hex(0, 2);
+    g.active = 1;
+    g.start();
+    go(&mut g, Advance, O);
+    go(&mut g, Attack(1), pos);
+    go(&mut g, Use(0, 0), pos);
+    assert_eq!(g.pieces[0].ap, 2);
+    go(&mut g, Pass, O);
+    go(&mut g, Pass, O);
+    assert_eq!(g.pieces[0].hp, 19);
+    assert_eq!(g.actor, 0);
+    resolve(&mut g);
+    assert_eq!(g.pieces[0].hp, 17)
+}

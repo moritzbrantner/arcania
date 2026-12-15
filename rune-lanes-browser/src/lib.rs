@@ -294,3 +294,5 @@ mod tests {
         assert!(BrowserMatch::restore(&corrupt.to_string()).is_err());
     }
 }
+
+mod arcania;

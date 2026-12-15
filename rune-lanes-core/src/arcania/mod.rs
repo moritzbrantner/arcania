@@ -1,0 +1,271 @@
+mod catalog;
+mod commands;
+mod queries;
+mod resolution;
+mod rules;
+use catalog::*;
+use commands::*;
+pub use queries::Session;
+use rules::*;
+use serde::{Deserialize, Serialize};
+type Check<T = ()> = Result<T, &'static str>;
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Loadout {
+    hero: usize,
+    deck: usize,
+    counts: Option<Vec<usize>>,
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Setup {
+    version: u32,
+    seed: u32,
+    seats: Vec<Loadout>,
+    solo: bool,
+}
+#[derive(Clone)]
+struct Player {
+    hand: Vec<usize>,
+    pile: Vec<usize>,
+    discard: Vec<usize>,
+    mana: i32,
+    turns: usize,
+    hero: usize,
+}
+impl Player {
+    fn draw(&mut self, n: usize, seed: &mut u64) {
+        for _ in 0..n {
+            if self.pile.is_empty() {
+                std::mem::swap(&mut self.pile, &mut self.discard);
+                shuffle(&mut self.pile, seed)
+            }
+            if let Some(c) = self.pile.pop() {
+                self.hand.push(c)
+            } else {
+                break;
+            }
+        }
+    }
+}
+#[derive(Clone, Copy, Serialize, PartialEq, Debug)]
+enum Phase {
+    Mulligan,
+    Movement,
+    Attack,
+    #[serde(rename = "Card Play")]
+    Cards,
+}
+#[derive(Clone, Serialize)]
+struct Piece {
+    owner: usize,
+    pos: Hex,
+    aura: Stats,
+    unit: Option<usize>,
+    hp: i32,
+    max: i32,
+    shield: i32,
+    ap: i32,
+    budget: i32,
+    attack: i32,
+    ranged: bool,
+    attacked: bool,
+    items: Vec<usize>,
+    markers: Vec<Stats>,
+    rooted: u32,
+}
+impl Piece {
+    fn gain(&mut self, s: Stats) {
+        self.attack += s.attack;
+        self.budget += s.max_ap;
+        if self.unit.is_some() {
+            self.hp += s.armor;
+            self.max += s.armor
+        } else {
+            self.shield += s.armor
+        }
+    }
+    fn equip(&mut self, c: usize) {
+        if let Kind::Item { passive, .. } = CARDS[c].kind {
+            self.gain(passive);
+            self.items.push(c)
+        }
+    }
+}
+#[derive(Clone, Serialize)]
+struct Building {
+    pos: Hex,
+    card: usize,
+    used: bool,
+}
+#[derive(Clone, Serialize)]
+struct Drop {
+    pos: Hex,
+    card: usize,
+}
+#[derive(Clone)]
+struct Game {
+    players: Vec<Player>,
+    pieces: Vec<Piece>,
+    buildings: Vec<Building>,
+    drops: Vec<Drop>,
+    blocked: Vec<Hex>,
+    seed: u64,
+    radius: i32,
+    active: usize,
+    actor: usize,
+    phase: Phase,
+    stack: Vec<Pending>,
+    passes: usize,
+    winner: Option<usize>,
+    recap: String,
+}
+impl Game {
+    fn new(setup: &Setup) -> Check<Self> {
+        let count = setup.seats.len();
+        if setup.version != VERSION || !matches!(count, 2 | 4) {
+            return Err("Unsupported match setup");
+        }
+        let radius = if count == 2 { 3 } else { 4 };
+        let mut seed = u64::from(setup.seed);
+        let mut players = vec![];
+        let mut pieces = vec![];
+        for (owner, seat) in setup.seats.iter().enumerate() {
+            let h = HEROES.get(seat.hero).ok_or("Unknown Hero")?;
+            let mut pile = match &seat.counts {
+                Some(counts) => recipe(counts)?,
+                None => DECKS.get(seat.deck).ok_or("Unknown deck recipe")?.1.clone(),
+            };
+            shuffle(&mut pile, &mut seed);
+            let mut p = Player {
+                hand: vec![],
+                pile,
+                discard: vec![],
+                mana: MANA,
+                turns: 0,
+                hero: seat.hero,
+            };
+            p.draw(OPENING, &mut seed);
+            players.push(p);
+            let sign = if owner % 2 == 0 { 1 } else { -1 };
+            pieces.push(Piece {
+                owner,
+                aura: Stats::default(),
+                pos: Hex(if owner < 2 { 0 } else { -radius * sign }, radius * sign),
+                unit: None,
+                hp: h.hp,
+                max: h.hp,
+                shield: 0,
+                ap: h.ap,
+                budget: h.ap,
+                attack: h.attack,
+                ranged: h.ranged,
+                attacked: false,
+                items: vec![],
+                markers: vec![],
+                rooted: 0,
+            });
+        }
+        let well = CARDS
+            .iter()
+            .position(|c| c.id == "mana-well")
+            .ok_or("Missing Mana Well")?;
+        Ok(Self {
+            players,
+            pieces,
+            buildings: vec![Building {
+                pos: Hex::default(),
+                card: well,
+                used: false,
+            }],
+            drops: vec![],
+            blocked: vec![],
+            seed,
+            radius,
+            active: 0,
+            actor: 0,
+            phase: Phase::Mulligan,
+            stack: vec![],
+            passes: 0,
+            winner: None,
+            recap: String::new(),
+        })
+    }
+    fn at(&self, h: Hex) -> Option<usize> {
+        self.pieces.iter().position(|p| p.pos == h && p.hp > 0)
+    }
+    fn building(&self, h: Hex) -> Option<usize> {
+        self.buildings.iter().position(|b| b.pos == h)
+    }
+    fn alive(&self, i: usize) -> bool {
+        self.pieces[i].hp > 0
+    }
+    fn next(&self, i: usize) -> usize {
+        let n = self.players.len();
+        (1..=n)
+            .map(|d| (i + d) % n)
+            .find(|&j| self.alive(j))
+            .unwrap_or(i)
+    }
+    fn aura(&self, i: usize) -> Stats {
+        let p = &self.pieces[i];
+        let mut sum = Stats::default();
+        for b in &self.buildings {
+            if let Kind::Building {
+                effect:
+                    Effect::AuraStatBonus {
+                        range,
+                        targets,
+                        stats,
+                    },
+            } = CARDS[b.card].kind
+                && targets.accepts(p.unit.is_none())
+                && p.pos.distance(b.pos) <= range
+                && self
+                    .at(b.pos)
+                    .is_some_and(|o| self.pieces[o].owner % 2 == p.owner % 2)
+            {
+                sum.attack += stats.attack;
+                sum.armor += stats.armor;
+                sum.max_ap += stats.max_ap;
+            }
+        }
+        sum
+    }
+    fn start(&mut self) {
+        self.actor = self.active;
+        self.phase = Phase::Movement;
+        let mut mana = MANA;
+        for b in &self.buildings {
+            if self
+                .at(b.pos)
+                .is_some_and(|i| self.pieces[i].owner == self.active)
+                && let Kind::Building {
+                    effect: Effect::TurnStartMana { amount },
+                } = CARDS[b.card].kind
+            {
+                mana += amount
+            }
+        }
+        for b in &mut self.buildings {
+            b.used = false
+        }
+        let player = &mut self.players[self.active];
+        player.mana = mana;
+        if player.turns > 0 {
+            player.draw(1, &mut self.seed)
+        }
+        player.turns += 1;
+        for p in &mut self.pieces {
+            if p.owner == self.active && p.hp > 0 {
+                p.ap = p.budget;
+                p.attacked = false;
+                if p.unit.is_some() {
+                    p.hp = p.max
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

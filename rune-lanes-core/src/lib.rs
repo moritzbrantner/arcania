@@ -38,3 +38,5 @@ pub use card_transfers::{
 pub use match_session::*;
 
 pub mod workshop;
+
+pub mod arcania;
