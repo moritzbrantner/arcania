@@ -1,6 +1,6 @@
 // Bundle the same browser entry and wasm-bindgen adapter for file:// play.
 import { basename } from "node:path";
-const base = "frontend/public/engine/rune_lanes_browser";
+const base = "frontend/arena-public/engine/rune_lanes_browser";
 const adapter = await Bun.file(base + ".js").text();
 const bytes = Buffer.from(
   await Bun.file(base + "_bg.wasm").arrayBuffer(),
@@ -40,7 +40,7 @@ for (const image of result.outputs.filter((asset) =>
 if (/url\(["']?(?!data:)[./]/.test(css)) {
   throw new Error("External image reference in offline game");
 }
-const page = await Bun.file("frontend/arcania.html").text();
+const page = await Bun.file("frontend/index.html").text();
 const tag = '<script type="module" src="/src/arcania/main.tsx"></script>';
 if (!page.includes(tag)) {
   throw new Error("Missing Arcania entry point");

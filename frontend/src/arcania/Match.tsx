@@ -172,7 +172,7 @@ export function Match({
       return top ? "Resolving priority…" : "Opponent deciding…";
     }
     if (opening) {
-      return "Choose up to three Cards to replace, or keep your hand.";
+      return "First game? Keep your hand. Or select up to three Cards to replace.";
     }
     if (options.length) {
       return "Choose a highlighted Hex.";
@@ -535,12 +535,13 @@ export function Match({
                 </p>
               )}
               <p>
-                Move one adjacent Hex per AP. Select a Card, then a highlighted
-                Hex, or drag a Card directly onto a gold Hex. Summon beside your
-                Hero. New Units start with half AP rounded down. Each Mana Well
-                occupied by your Hero or Unit adds 1 Mana at the start of your
-                turn. The blue plus shows the bonus if you hold those Wells.
-                Leaving a Well gives up its bonus.
+                Move one adjacent Hex per AP. Save 1 AP to attack. Starting
+                attacks ends Movement, even if nobody is in range. Select a
+                Card, then a highlighted Hex, or drag a Card directly onto a
+                gold Hex. Summon beside your Hero. New Units start with half AP
+                rounded down. Each Mana Well occupied by your Hero or Unit adds
+                1 Mana at the start of your turn. The blue plus shows the bonus
+                if you hold those Wells. Leaving a Well gives up its bonus.
               </p>
               <p>
                 Each piece can attack once for 1 AP. Defenders in range counter
@@ -551,8 +552,9 @@ export function Match({
                 Gold-topped Cards have legal targets. Hover, focus or hold a
                 Card to read it. Spend Mana during Movement or Card Play.
                 Respond with a faster Spell or active Item before everyone
-                passes. The top action resolves first. Unspent Mana lasts until
-                your next turn.
+                passes. The top action resolves first. Save Mana for responses
+                during the opposing turn. At the start of your turn, Mana resets
+                to 3 plus your Well bonus. End your turn with at most ten Cards.
               </p>
               {v.version >= 2 && (
                 <p>

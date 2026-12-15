@@ -120,7 +120,7 @@ test("deal, move, summon, spend entry AP and restore the board", async ({
 test("local Duel validates a recipe and hides hands between Participants", async ({
   page,
 }, info) => {
-  await page.goto("arcania.html");
+  await page.goto("./");
   await page.getByRole("button", { name: "Duel", exact: true }).click();
   await page.screenshot({ path: info.outputPath("setup.png"), fullPage: true });
   await page.getByRole("button", { name: "Inspect deck" }).first().click();
@@ -178,7 +178,7 @@ test("resolve lethal counterdamage, reload the result and begin again", async ({
       localStorage.setItem("arcania.match", saved);
     }
   }, journal);
-  await page.goto("arcania.html");
+  await page.goto("./");
   await page.getByRole("button", { name: "Reveal hand" }).click();
   await page.getByRole("button", { name: "Pass priority" }).click();
   const win = page.getByRole("heading", { name: "Team 1 wins" });
@@ -211,7 +211,7 @@ test("2D fallback keeps the same actions when WebGL is unavailable", async ({
       },
     });
   });
-  await page.goto("arcania.html");
+  await page.goto("./");
   await page.getByRole("button", { name: "Start match" }).click();
   await expect(page.getByText("3D unavailable · using 2D")).toBeVisible();
   await page.getByRole("button", { name: "Keep hand" }).click();
@@ -225,7 +225,7 @@ test("2D fallback keeps the same actions when WebGL is unavailable", async ({
 test("fit the board and keep all opening titles accessible on resize", async ({
   page,
 }) => {
-  await page.goto("arcania.html");
+  await page.goto("./");
   await page.getByRole("button", { name: "Start match" }).click();
   const arena = page.getByRole("region", { name: "Hex arena" });
   const hand = page.getByRole("region", { name: "Your hand" });
@@ -381,3 +381,40 @@ for (const multiple of [false, true]) {
     },
   );
 }
+
+test("the public root and old bookmark share one Arcania save", async ({
+  page,
+}) => {
+  const unexpected: string[] = [];
+  page.on("request", (request) => {
+    if (/\/(api|workshop|models)\//.test(request.url()))
+      unexpected.push(request.url());
+  });
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded")) {
+      localStorage.setItem("rune-lanes.browser-match.v1", "historical match");
+      sessionStorage.setItem("seeded", "1");
+    }
+  });
+  await page.goto("./");
+  await expect(page.getByRole("heading", { name: "Arcania" })).toBeVisible();
+  await expect(page.getByText(/Defeat the opposing Hero/)).toBeVisible();
+  await page.getByRole("button", { name: "Start match" }).click();
+  await expect(page.getByText(/First game/)).toBeVisible();
+  await page.getByRole("button", { name: "Keep hand" }).click();
+  const ready = page.getByRole("button", { name: "Start attacks" });
+  await expect(ready).toBeVisible();
+  const save = await page.evaluate(() => localStorage.getItem("arcania.match"));
+  expect(JSON.parse(save!).setup.version).toBe(3);
+  await page.goto("arcania.html");
+  await expect(ready).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("arcania.match"))).toBe(
+    save,
+  );
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem("rune-lanes.browser-match.v1"),
+    ),
+  ).toBe("historical match");
+  expect(unexpected).toEqual([]);
+});

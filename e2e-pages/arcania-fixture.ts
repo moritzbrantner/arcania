@@ -47,5 +47,24 @@ export async function deal(page: Page, version = 3) {
       );
     }
   }, version);
-  await page.goto("arcania.html");
+  await page.goto("./");
 }
+test.beforeAll(async ({ request }) => {
+  const expectedRevision = process.env.ARCANIA_PAGES_REVISION;
+  if (expectedRevision) {
+    test.setTimeout(120_000);
+    // Wait for the CDN to serve this deployment before exercising the public UI.
+    await expect
+      .poll(
+        async () => {
+          const response = await request.get(
+            `./deployment.json?revision=${expectedRevision}`,
+            { headers: { "Cache-Control": "no-cache" } },
+          );
+          return response.ok() ? response.json() : null;
+        },
+        { timeout: 90_000 },
+      )
+      .toEqual({ revision: expectedRevision });
+  }
+});

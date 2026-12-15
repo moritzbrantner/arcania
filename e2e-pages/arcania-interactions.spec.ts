@@ -188,7 +188,7 @@ test("a stale tab cannot overwrite another tab's move and reload recovers it", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await movement(page);
   const stale = await context.newPage();
-  await stale.goto("arcania.html");
+  await stale.goto("./");
   await expect(
     stale.getByRole("button", { name: "Start attacks" }),
   ).toBeVisible();
@@ -214,7 +214,7 @@ test("bot Duel pauses, steps once, resumes and restores without a handoff", asyn
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("arcania.html");
+  await page.goto("./");
   await page.getByRole("button", { name: "Bots", exact: true }).click();
   const seed = page.getByLabel("Seed", { exact: true });
   await seed.fill("-1");

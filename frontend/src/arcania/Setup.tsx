@@ -52,8 +52,13 @@ export function Setup({
       ) : (
         <p>
           {mode === "Solo"
-            ? "Face a computer opponent"
-            : "Pass this device between players"}
+            ? "Face the computer."
+            : "Pass this device between players."}{" "}
+          {mode === "2v2"
+            ? "Defeat both opposing Heroes."
+            : "Defeat the opposing Hero."}
+          <br />
+          Spend action points (AP) to move and attack. Spend Mana to play Cards.
         </p>
       )}
       {temporary && (

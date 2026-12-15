@@ -16,7 +16,7 @@ echo "==> Running Rust, frontend typecheck and unit tests"
 bun run test
 
 echo "==> Building frontend"
-bun run --cwd frontend build
+bun run build:hosted
 
 echo "==> Running Storybook story tests"
 bun run --cwd frontend test:stories

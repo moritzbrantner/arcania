@@ -1,15 +1,28 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-const backendProxyEnabled = process.env.VITE_DISABLE_BACKEND_PROXY !== "1";
+const hosted = process.env.RUNE_LANES_HOSTED === "1";
+const backendProxyEnabled =
+  hosted && process.env.VITE_DISABLE_BACKEND_PROXY !== "1";
 const deploymentBase = process.env.VITE_BASE_PATH ?? "/";
 
 export default defineConfig({
   base: deploymentBase,
-  build: process.env.VITE_BROWSER_ONLY
+  publicDir: hosted ? "public" : "arena-public",
+  build: !hosted
     ? { rolldownOptions: { input: ["index.html", "arcania.html"] } }
     : {},
-  plugins: [react()],
+  plugins: [
+    react(),
+    hosted && {
+      name: "hosted-rune-lanes",
+      transformIndexHtml: {
+        order: "pre",
+        handler: () => readFileSync("hosted.html", "utf8"),
+      },
+    },
+  ],
   server: {
     port: 5173,
     proxy: backendProxyEnabled

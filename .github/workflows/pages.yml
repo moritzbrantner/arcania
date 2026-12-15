@@ -67,7 +67,6 @@ jobs:
         env:
           VITE_BASE_PATH: ${{ env.PAGES_BASE_PATH }}
           VITE_DISABLE_BACKEND_PROXY: "1"
-          VITE_BROWSER_ONLY: "1"
         run: |
           bun run --cwd frontend build
           cp frontend/dist/index.html frontend/dist/404.html
@@ -96,6 +95,9 @@ jobs:
           test -s frontend/dist/engine/rune_lanes_browser_bg.wasm
           test -s frontend/dist/engine/rune_lanes_browser.js
           test -s frontend/dist/index.html
+          test -s frontend/dist/arcania.html
+          test ! -d frontend/dist/workshop
+          if grep -F BrowserMatch frontend/dist/engine/rune_lanes_browser.js; then exit 1; fi
           test -s frontend/dist/404.html
           grep -F "${PAGES_BASE_PATH}assets/" frontend/dist/index.html
           cmp frontend/dist/index.html frontend/dist/404.html

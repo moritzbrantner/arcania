@@ -15,3 +15,4 @@ test-results/
 **/.asset-tooling/
 
 /test-results-pages/
+/frontend/arena-public/
