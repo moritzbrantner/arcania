@@ -8,6 +8,9 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+workshop = []
+
 [dependencies]
 rune-lanes-core.workspace = true
 serde.workspace = true

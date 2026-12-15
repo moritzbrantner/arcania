@@ -21,7 +21,14 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 10_000 },
   workers: 1,
-  use: { baseURL, trace: "retain-on-failure" },
+  use: {
+    baseURL,
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+    launchOptions: process.env.ARCANIA_SOFTWARE_RENDERING === "1"
+      ? { args: ["--disable-gpu", "--use-angle=swiftshader"] }
+      : undefined,
+  },
   webServer: deployedURL ? undefined : {
     command: `bun run --cwd frontend dev:preview --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}/arcania/`,

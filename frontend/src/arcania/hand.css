@@ -1,0 +1,241 @@
+/* Each stationary slot owns input while the illustrated face moves. */
+.hand {
+  position: absolute;
+  inset: auto calc(var(--corner) + var(--edge)) 0;
+  height: min(358px, 100%);
+  pointer-events: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  container-type: inline-size;
+  z-index: 4;
+}
+.fan {
+  --step: clamp(99px, calc((100cqw - 96px) / var(--count)), 151px);
+  width: max-content;
+  margin: auto;
+  padding-inline: 24px 72px;
+  height: 100%;
+  display: flex;
+  align-items: end;
+}
+.slot,
+.slot:hover,
+.slot[aria-pressed="true"] {
+  pointer-events: auto;
+  background: none;
+  color: inherit;
+  position: relative;
+  border: none;
+  border-radius: 0;
+  width: var(--step);
+  height: calc(var(--grip) - var(--dip));
+  padding: 0;
+  outline: none;
+  touch-action: pan-x;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.face {
+  --rim: #b9a375;
+  width: clamp(164px, calc(var(--step) + 52px), 202px);
+  height: 272px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: linear-gradient(155deg, #204850, #081923 70%);
+  border: 1px solid var(--rim);
+  border-radius: 11px;
+  box-shadow:
+    inset 0 0 0 3px #08161c,
+    inset 0 0 0 4px #f7dca534,
+    -6px 6px 16px #0209119c;
+  padding: 5px;
+  display: grid;
+  grid-template-rows: 45px 113px 22px 1fr;
+  pointer-events: none;
+  transform-origin: calc(var(--step) / 2) 24px;
+  transform: translate(var(--shift), calc(-1 * var(--lift)))
+    rotate(var(--angle)) scale(var(--scale));
+  transition:
+    transform 230ms cubic-bezier(0.22, 0.72, 0.24, 1),
+    box-shadow 150ms;
+}
+.face.rare {
+  --rim: #ffcc59;
+}
+.face.advanced {
+  --rim: #9dbdf4;
+}
+.face.playable strong:after {
+  content: "";
+  width: 45%;
+  height: 2px;
+  position: absolute;
+  top: 1px;
+  background: var(--gold);
+  box-shadow: 0 0 8px #fcae46;
+}
+.face strong {
+  position: relative;
+  width: calc(var(--step) - 12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(15px, 1.14vw, 18px);
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.picture {
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  border-block: 1px solid var(--line);
+}
+.picture .art {
+  width: 100%;
+  margin-block: -50%;
+}
+.face b {
+  position: absolute;
+  top: 54px;
+  left: 10px;
+  background: #03252c;
+  border: 1px solid var(--blue);
+  color: #b8fff6;
+  border-radius: 50%;
+  font:
+    bold 18px/28px Georgia,
+    serif;
+  width: 30px;
+  box-shadow: 0 2px 6px #000b;
+}
+.face small,
+.replace {
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-size: 11px;
+  align-self: center;
+  color: var(--gold);
+}
+.effect {
+  font-size: 13px;
+  line-height: 1.24;
+  align-self: center;
+  text-wrap: pretty;
+  white-space: pre-line;
+  padding: 0 6px 5px;
+  color: #f3f5ea;
+}
+.slot[aria-pressed="true"] .face,
+.slot.raised .face {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 2px var(--gold),
+    0 0 20px #e6b95159,
+    0 6px 24px #000b;
+}
+.slot[aria-pressed="true"]:not(.raised) .face {
+  top: -12px;
+}
+.replace {
+  position: absolute;
+  top: 88px;
+  left: 6px;
+  padding: 4px;
+  background: var(--ink);
+}
+.slot.raised {
+  z-index: 3;
+}
+.raised .face {
+  width: 220px;
+  height: 311px;
+  grid-template-rows: 44px 135px 24px 1fr;
+  top: auto;
+  bottom: 12px;
+  left: var(--preview-left, 0px);
+  transform: rotate(0);
+  animation: present 245ms cubic-bezier(0.22, 0.72, 0.24, 1);
+  transition: none;
+}
+.raised strong {
+  width: 100%;
+  font-size: 19px;
+}
+.raised .effect {
+  font-size: 14px;
+}
+.raised .face:before {
+  content: "";
+  position: absolute;
+  inset: 0 0 calc(var(--grip) - var(--dip) - 13px) 0;
+  pointer-events: auto;
+}
+@keyframes present {
+  from {
+    transform: translate(
+        calc(-1 * var(--preview-left) - 18px),
+        calc(299px - var(--grip) + var(--dip))
+      )
+      scale(0.8) rotate(var(--angle));
+  }
+}
+@media (max-width: 1210px), (max-aspect-ratio: 1/1) {
+  .hand {
+    inset-inline: 0;
+  }
+  .fan {
+    --step: clamp(99px, calc((100cqw - 96px) / var(--count)), 138px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .face {
+    animation: none !important;
+    transition: none;
+  }
+}
+.hand.dragging .slot {
+  cursor: grabbing;
+}
+.drag-card {
+  position: fixed;
+  z-index: 8;
+  pointer-events: none;
+  width: 120px;
+  padding: 4px;
+  background: var(--ink);
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  border-radius: 9px;
+  box-shadow: 0 8px 20px #0009;
+  transform: rotate(4deg);
+  text-align: center;
+}
+.drag-card .art {
+  display: block;
+  border-radius: 6px;
+}
+
+.slot[data-available="false"] .face {
+  filter: grayscale(1) brightness(0.72);
+}
+.slot[data-available="false"]:is(.raised, [aria-pressed="true"]) .face {
+  filter: grayscale(1);
+}
+.restriction {
+  position: absolute;
+  inset: auto 6px 126px;
+  padding: 5px;
+  background: #06131bee;
+  color: white;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.raised .effect[data-long="true"] {
+  font-size: 13px;
+  line-height: 1.15;
+  text-wrap: balance;
+}

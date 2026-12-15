@@ -20,6 +20,12 @@ _Avoid_: creature, minion, troop
 A Unit's renewable durability. Damage lowers current Unit armor; at the beginning of its owner's turn, surviving damaged Units refresh to their max armor.
 _Avoid_: health, hero armor, shield
 
+**Muster** (Arcania):
+A delayed summon that requires open neighboring Hexes. The site counts down at the start of its owner's turns. Any piece occupying the site at zero blocks arrival.
+
+**Arrival** (Arcania):
+A printed effect that happens once when a Unit enters the board.
+
 **Spell**:
 A card that creates an immediate effect from the caster hero instead of creating a unit.
 _Avoid_: tactic
@@ -243,6 +249,15 @@ _Avoid_: talent tree
 **Skill**:
 A hero-specific passive upgrade unlocked with skill points.
 _Avoid_: talent, perk
+
+**Local profile** (Arcania):
+The browser record of a player’s Solo results, display name and progress across Heroes.
+
+**Mastery** (Arcania):
+Progress for a single Hero. Completing the Hero goal in a Solo match earns bonus mastery XP.
+
+**Rune** (Arcania):
+An optional pre-match choice that shifts one Mana or Hero AP between two personal turns. Steady leaves both unchanged.
 
 **Rune**:
 A generic pre-match loadout modifier unlocked by account level and equipped before a match.

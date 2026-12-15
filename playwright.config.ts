@@ -19,7 +19,7 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   webServer: {
-    command: `bun run --cwd frontend dev --host 127.0.0.1 --port ${port} --strictPort`,
+    command: `RUNE_LANES_HOSTED=1 bun run --cwd frontend dev --host 127.0.0.1 --port ${port} --strictPort`,
     env: {
       VITE_DISABLE_BACKEND_PROXY: "1",
     },

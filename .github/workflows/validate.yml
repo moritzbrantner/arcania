@@ -18,7 +18,7 @@ jobs:
     with:
       bun_version: latest
       pre_command: rustup toolchain install stable --profile minimal && rustup default stable
-      build_command: bun run build
+      build_command: cargo build --workspace && bun run build:hosted
       unit_test_command: bun run test
       cache_bun: true
       bun_cache_dependency_path: bun.lock

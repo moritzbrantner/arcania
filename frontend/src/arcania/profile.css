@@ -1,0 +1,113 @@
+dialog.career {
+  width: min(94vw, 490px);
+  max-height: 90dvh;
+  text-align: left;
+  border-radius: 14px;
+  font-size: 15px;
+  line-height: 1.45;
+  background: linear-gradient(145deg, #13383d, #091921 60%);
+  overflow-wrap: anywhere;
+}
+.career button {
+  float: none;
+}
+.career .dismiss {
+  float: right;
+}
+.career .rename,
+.rune-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0;
+}
+.career input,
+.career textarea {
+  min-width: 0;
+  width: 100%;
+  padding: 8px;
+  color: inherit;
+  background: #07191f;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.career progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  accent-color: #6fe7c5;
+  margin: 6px 0;
+}
+.career strong,
+.rewards strong {
+  color: #ffd99b;
+}
+.career small,
+.rewards small {
+  display: block;
+}
+.career summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: #9be5db;
+}
+.career select {
+  margin-bottom: 8px;
+}
+.rune-row {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.rune-row span {
+  text-align: right;
+  color: #9be5db;
+}
+.rewards {
+  margin: 8px 0;
+  font-size: 14px;
+}
+.rewards button {
+  margin-top: 8px;
+}
+.setup .rune-note {
+  max-width: 210px;
+}
+.setup .goal {
+  max-width: min(95vw, 500px);
+}
+@media (max-height: 850px) {
+  main.setup {
+    gap: 9px;
+    padding-block: 12px;
+  }
+  .setup .loadouts section {
+    gap: 6px;
+    padding-block: 10px;
+  }
+  .setup .loadouts .art {
+    width: 80px;
+  }
+}
+.career .rename button {
+  flex: none;
+}
+.setup > button,
+.rewards button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 780px) {
+  .match .actions:has(.rewards) {
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    width: min(88vw, 340px);
+    max-height: 80dvh;
+    padding: 16px;
+    text-align: center;
+    z-index: 12;
+  }
+  .match .actions:has(.rewards) .primary {
+    order: 0;
+  }
+}

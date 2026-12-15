@@ -1,22 +1,54 @@
-# Card Board Hybrid
+# Arcania
 
-Rune Lanes is a small vertical slice for a card game / board game hybrid.
+[Play on GitHub Pages](https://moritzbrantner.github.io/arcania/). Choose **Solo** to face a bot, **Bots** to watch two bots, or **Online** to play a friend. In Online, choose a Hero, deck and Rune, then **Create Duel**. Share the link or code. Your friend chooses a loadout and presses **Join Duel**. Keep both tabs open. [Online Duels](docs/adr/0037-arcania-online-duels.md) are for trusted players because both browsers simulate the match and can reconstruct both hands.
+
+Run `bun install --frozen-lockfile`, install the Rust `wasm32-unknown-unknown` target and wasm-bindgen-cli 0.2.130, then run `bun run arcania`. Arcania opens at `/`. The Pages build serves it at `/arcania/`. The previous `arcania.html` bookmark redirects to the same game.
+
+Build a self-contained offline copy with `bun run build:arcania`. Open `target/Arcania.html` in Chromium. Run `heavy --gpu bun run test:arcania` to verify offline opening and reload. Storage for a local file depends on the browser and its path. Sandboxed viewers that block storage can play the standalone file with scripts enabled. Temporary matches last until the viewer reloads or closes.
+
+Open **Profile** to name your local profile, check each Hero’s goal or copy a backup. Finish Solo matches to unlock [Runes](docs/adr/0036-arcania-local-progression.md) that shift one Mana or Hero AP between turns. Choose **Steady** to keep the usual opening. Duel, 2v2 and Bots let you practice with every Rune. In temporary views copy your profile before reloading.
+
+Choose Solo for a computer opponent or pass the device between two or four players. Select a Hero and inspect or edit each deck before play. Pick up to three Cards to replace. Click a Card to see its options, or drag it to a gold Hex. Release outside a legal target to cancel. If several plays share a target, choose one from the menu. Select a piece and choose a gold Hex to move or attack. The board fits the available space automatically. Switch between 3D and 2D in the upper right. The archive icon beside each draw pile opens its discard pile. Hover over a Card, focus it with Tab, or press and hold to lift it out of the fan and read its full wording. Scroll or swipe across a wide hand. Use the book button for turn and combat help. A local command journal restores the match on reload. The handoff screen is for trusted players sharing a device. Anyone with access to local storage can inspect the save.
+
+New matches use the [200-Card catalog](docs/adr/0035-arcania-muster.md). Try **Titan March** for delayed summons, **Cold Snap** for Rooted combos, **Undertow** to push and pull enemies off Wells, or **Pack Tactics** to surround them. Choose **Inspect deck** to search by effect, filter by Mana cost or show only included Cards.
+
+Muster Units need open ground and time. The hourglass on the board counts your remaining turn starts. Keep the marked Hex clear at zero or the Unit is discarded. Select the hourglass for details.
+
+Grey Cards are unavailable. Inspect them for the reason. Cards stay in color when you can choose them for replacement or discard. During a response, the priority bar marks the current level in gold. The top effect resolves next after everyone passes. Select the bar heading to inspect targets and effects in order.
+
+New Duels have 61 Hexes and three Mana Wells. The 2v2 board has 91 Hexes and five Wells. The blue plus beside Mana shows the next turn bonus if your pieces stay on those Wells. See [the expanded arena and Hero balance tests](docs/adr/0032-arcania-arena.md).
+
+See the [version 3 mechanics review](docs/specs/arcania-mechanics-review.md) for the opening decisions, tactical tradeoffs and a first playtest plan.
+
+## Bot Duels and balance
+
+Choose **Bots**, set the two Heroes and decks, enter a seed and select **Watch Duel**. **Pause** enables **Step** for one command at a time. **Fast** speeds up playback. Reloading a saved bot Duel starts paused. Starting another match replaces the current save.
+
+See [version 2 rules and the first balance results](docs/adr/0031-arcania-playtest.md) for the Card changes and reproducible headless simulations.
+
+## Arcania interaction checks
+
+Run `bun run build:pages` first, then `ARCANIA_SOFTWARE_RENDERING=1 heavy --gpu bun run test:arcania:ui` on a workstation with the GPU lock. Without the lock utility, use `ARCANIA_SOFTWARE_RENDERING=1 bun run test:arcania:ui`. This uses Chromium with SwiftShader for WebGL. Omit the environment variable to use the browser default. The same switch works for `bun run test:arcania` after building the offline file.
+
+The Pages suite runs the interaction checks on desktop and emulated mobile. It checks Hex hit areas and panel overlap across viewport sizes, keyboard and touch play, cancellation, and saved commands. The multi-option test supplies a second projected option because the current rules generate one play per Card and Hex. On failure, inspect the screenshot and open the trace with `bunx --no-install playwright show-trace <path-to-trace.zip>` under `test-results-pages/`. The Pages build retains failure artifacts for seven days.
+
+[Gameplay decisions](docs/specs/gameplay-decisions.md), [version 1 interpretations](docs/adr/0030-arcania.md), [version 2 changes](docs/adr/0031-arcania-playtest.md), [version 3 changes](docs/adr/0032-arcania-arena.md), [version 4 changes](docs/adr/0034-arcania-distinct-cards.md), [version 5 changes](docs/adr/0035-arcania-muster.md) and [version 6 progression](docs/adr/0036-arcania-local-progression.md) define this ruleset. Run `cargo test -p rune-lanes-core --lib arcania` for headless coverage.
+
+## GitHub Pages
+
+Run `bun run build:pages`, then `ARCANIA_SOFTWARE_RENDERING=1 heavy --gpu bun run test:pages`. To test the deployed site, set `ARCANIA_PAGES_URL=https://moritzbrantner.github.io/arcania/` and optionally `ARCANIA_PAGES_REVISION` to the deployed commit SHA. The workflow publishes from main.
+
+Arcania is the only public game. Versions 1–5 resume under their original rules. Earlier Workshop saves remain in browser storage, separate from Arcania. See [browser retirement](docs/adr/0033-arcania-browser.md).
+
+## Hosted Rune Lanes maintenance
+
+The following sections describe the separate hosted service, its tools and its older rules.
 
 Players control Heroes on a radius-3 hex arena. Cards spend Mana only, including when the Hero has no action points left. Heroes and Units spend their own action points to move across adjacent Hexes, attack, or activate effects.
 
 A turn proceeds through Movement Phase → Attack Phase → Card Play. During Movement, the active side may move pieces and play otherwise-legal Cards; a newly summoned Unit can move with its partial entry action points. Advancing commits to Attack, where proactive Cards are unavailable. Final Card Play lets the side spend remaining Mana on Cards before ending the turn.
 
 Pending stack actions freeze ordinary movement, attacks, proactive Cards, and phase changes. The priority holder may make an eligible higher-priority response or pass; when the stack empties, play resumes in the same phase, subject to normal phase completion. Older matches retain the Card windows pinned to their ruleset.
-
-## GitHub Pages
-
-The Pages workflow publishes the frontend as a static preview at
-`https://moritzbrantner.github.io/arcania/`.
-
-The public dashboard, rules/wiki, and fully local tutorial work without the Rust
-backend. Account authentication, the backend-driven catalog, persisted matches,
-and shared multiplayer still require the backend and are intentionally not
-reimplemented in the Pages build.
 
 ## Stack
 
@@ -125,7 +157,7 @@ bun run dev:backend
 Start the frontend in another shell:
 
 ```sh
-bun run dev:frontend
+bun run dev:hosted
 ```
 
 The frontend proxies `/api` to `http://localhost:4000`.
@@ -243,30 +275,3 @@ bun run ci:local
 same local CI script before a push reaches GitHub. If GitHub Actions cannot run
 because of a billing or spending limit, a passing `bun run ci:local` is the
 project's local signal that the shared CI workflow would have passed.
-
-## GitHub Pages Solo play and card workshop
-
-Open the Pages site to play against a bot without an account or backend. The workshop offers all eight Heroes, editable match/Hero rules, a card editor (Unit/Spell fields plus an advanced editor for existing effects), preset import/export, and automatic resume of the latest match. Settings links to match rules and the card editor. Custom cards appear in both opening hands. Saved presets affect new matches; hosted matches and account progression remain separate.
-
-```sh
-rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.130 --locked
-bun install --frozen-lockfile
-bun run build:pages
-VITE_BASE_PATH=/arcania/ bun run --cwd frontend dev:preview
-bun run test:pages
-```
-
-For local frontend development, run `bun run build:browser-engine` once and open `/workshop`. Rebuild the engine after Rust changes. `build:pages` targets `/arcania/`; the Pages workflow derives the repository name automatically and includes its own WASM build and browser tests. The workflow deploys only from `main`.
-
-The workflow also tests the public site after deployment on desktop and mobile, including bot turns, custom cards, rule persistence, reload, and victory. Run the same checks without a local server:
-
-```sh
-ARCANIA_PAGES_URL=https://moritzbrantner.github.io/arcania/ bun run test:pages
-```
-
-Set `ARCANIA_PAGES_REVISION` to a full commit SHA to also verify `deployment.json` before testing. GitHub Pages serves the app's `404.html` for client routes; reload checks allow that document status while still rejecting failed assets and requiring the saved match to render.
-
-Browser storage is local to the current browser/origin. Export a preset to keep a portable backup of rules and cards. A new match replaces the previous browser match; malformed or incompatible saves fail visibly. Clear site data only if you intend to remove local saves.
-
-Visual asset provenance and regeneration instructions: [assets/workshop](assets/workshop/README.md). Architecture: [ADR 0026](docs/adr/0026-browser-solo-workshop.md).
