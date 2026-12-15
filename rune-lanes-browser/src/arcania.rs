@@ -7,8 +7,10 @@ impl Arcania {
     pub fn validate(counts: Vec<usize>) -> Option<String> {
         Session::validate(&counts).err().map(str::to_owned)
     }
-    pub fn catalog() -> String {
-        Session::catalog().to_string()
+    pub fn catalog(version: Option<u32>) -> String {
+        version
+            .map_or_else(Session::catalog, Session::catalog_for)
+            .to_string()
     }
     #[wasm_bindgen(constructor)]
     pub fn new(data: &str) -> Result<Self, JsValue> {

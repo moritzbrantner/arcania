@@ -727,3 +727,29 @@ dialog p {
 .target-menu strong {
   color: var(--gold);
 }
+.seed input {
+  width: 9em;
+  padding: 6px;
+  color: var(--gold);
+  border: 1px solid var(--line);
+  background: var(--ink);
+  border-radius: 5px;
+}
+.seed small {
+  margin-top: 6px;
+}
+.playback {
+  display: flex;
+  gap: 4px;
+  order: -1;
+}
+.actions .playback button {
+  flex: 1;
+  font-size: 13px;
+  padding: 7px 3px;
+}
+.playback button:disabled,
+.setup > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -11,10 +11,13 @@ export function Setup({
   catalog: Catalog;
   temporary: boolean;
   validate: (counts: number[]) => string | undefined;
-  start: (seats: Loadout[], solo: boolean) => void;
+  start: (seats: Loadout[], solo: boolean, botSeed?: number) => void;
   cancel?: () => void;
 }) {
   const [mode, setMode] = useState("Solo");
+  const watch = mode === "Bots";
+  const [seed, setSeed] = useState("42");
+  const valid = /^\d+$/.test(seed) && Number(seed) <= 0xffffffff;
   const [editing, edit] = useState<number>();
   const [seats, setSeats] = useState<Loadout[]>(
     [0, 1, 6, 3].map((hero) => ({ hero, deck: hero })),
@@ -24,17 +27,34 @@ export function Setup({
     <main className="setup">
       <h1>Arcania</h1>
       <div className="modes">
-        {["Solo", "Duel", "2v2"].map((m) => (
+        {["Solo", "Duel", "2v2", "Bots"].map((m) => (
           <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
             {m}
           </button>
         ))}
       </div>
-      <p>
-        {mode === "Solo"
-          ? "Face a computer opponent"
-          : "Pass this device between players"}
-      </p>
+      {watch ? (
+        <label className="seed">
+          Bot Duel · Seed{" "}
+          <input
+            aria-label="Seed"
+            inputMode="numeric"
+            value={seed}
+            onChange={(e) => setSeed(e.target.value)}
+          />
+          <small>
+            {valid
+              ? "Use the same seed and loadouts to repeat a Duel."
+              : "Choose a whole number from 0 to 4294967295."}
+          </small>
+        </label>
+      ) : (
+        <p>
+          {mode === "Solo"
+            ? "Face a computer opponent"
+            : "Pass this device between players"}
+        </p>
+      )}
       {temporary && (
         <small>
           Temporary match · Reloading or closing this view clears your progress.
@@ -51,7 +71,9 @@ export function Setup({
           return (
             <section className={"team" + (i % 2)} key={i}>
               <strong>
-                {mode === "Solo" ? ["You", "Opponent"][i] : "Seat " + (i + 1)}
+                {mode === "Solo"
+                  ? ["You", "Opponent"][i]
+                  : (watch ? "Bot " : "Seat ") + (i + 1)}
               </strong>
               <Art index={s.hero} />
               <select
@@ -111,9 +133,12 @@ export function Setup({
       </div>
       <button
         className="primary"
-        onClick={() => start(players, mode === "Solo")}
+        disabled={watch && !valid}
+        onClick={() =>
+          start(players, mode === "Solo", watch ? Number(seed) : undefined)
+        }
       >
-        {cancel ? "Replace saved match" : "Start match"}
+        {cancel ? "Replace saved match" : watch ? "Watch Duel" : "Start match"}
       </button>
       {cancel && <button onClick={cancel}>Resume match</button>}
     </main>

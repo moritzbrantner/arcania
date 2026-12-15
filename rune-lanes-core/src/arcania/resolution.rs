@@ -25,7 +25,7 @@ impl Game {
             }
             Damage { .. } | DamageTarget { .. } | AreaDamage { .. } => !ally,
             LineDamage { .. } => !ally && from.ray(to).is_some(),
-            SummonOrigin | TurnStartMana { .. } | AuraStatBonus { .. } => false,
+            TurnStartMana { .. } | AuraStatBonus { .. } => false,
         };
         if valid { Ok(()) } else { Err("Invalid target") }
     }
@@ -89,7 +89,7 @@ impl Game {
             ActivatedDamageLine { range, amount } => {
                 self.line(i, self.best_line(i, range), range, amount)
             }
-            SummonOrigin | TurnStartMana { .. } | AuraStatBonus { .. } => {
+            TurnStartMana { .. } | AuraStatBonus { .. } => {
                 unreachable!("passive cannot be cast")
             }
         }

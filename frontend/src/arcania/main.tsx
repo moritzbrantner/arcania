@@ -7,6 +7,7 @@ import "./arena.css";
 function App({ engine }: { engine: Engine }) {
   const [view, setView] = useState<View | null>(null);
   const [setup, configure] = useState(false);
+  const [delay, pace] = useState(0);
   const [locked, lock] = useState(true);
   const [error, report] = useState("");
 
@@ -31,16 +32,22 @@ function App({ engine }: { engine: Engine }) {
     apply(() => engine.submit(index));
   }
   useEffect(() => {
-    if (!view || setup || error || view.auto === null) {
+    if (
+      !view ||
+      setup ||
+      error ||
+      view.auto === null ||
+      (view.watch && !delay)
+    ) {
       return;
     }
     const index = view.auto;
     const timer = setTimeout(
       () => submit(index),
-      view.stack.length ? 220 : 510,
+      view.watch ? delay : view.stack.length ? 220 : 510,
     );
     return () => clearTimeout(timer);
-  }, [view, setup, error]);
+  }, [view, setup, error, delay]);
   if (error) {
     return (
       <main className="setup">
@@ -64,20 +71,22 @@ function App({ engine }: { engine: Engine }) {
         temporary={!engine.storage}
         validate={engine.validate}
         catalog={engine.catalog}
-        start={(seats, solo) =>
+        start={(seats, solo, botSeed) => {
+          pace(botSeed === undefined ? 0 : 350);
           apply(() =>
             engine.start(
               seats,
               solo,
-              crypto.getRandomValues(new Uint32Array(1))[0],
+              botSeed ?? crypto.getRandomValues(new Uint32Array(1))[0],
+              botSeed !== undefined,
             ),
-          )
-        }
+          );
+        }}
         cancel={view ? () => configure(false) : undefined}
       />
     );
   }
-  if (!view.solo && locked && view.winner === null) {
+  if (!view.watch && !view.solo && locked && view.winner === null) {
     return (
       <main className="setup">
         <h2>Pass to Seat {view.actor + 1}</h2>
@@ -89,9 +98,11 @@ function App({ engine }: { engine: Engine }) {
   }
   return (
     <Match
+      delay={delay}
+      pace={pace}
       storage={engine.storage}
       v={view}
-      catalog={engine.catalog}
+      catalog={engine.matchCatalog}
       submit={submit}
       setup={() => configure(true)}
     />

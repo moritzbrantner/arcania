@@ -33,6 +33,9 @@ impl Game {
         let hexes = self.hexes();
         for j in 0..self.players[a].hand.len() {
             check(Discard(j), Hex::default());
+            if self.card_window(self.players[a].hand[j]).is_err() {
+                continue;
+            }
             for &h in &hexes {
                 check(Play(j), h)
             }
@@ -99,14 +102,18 @@ impl Game {
             .filter(move |p| p.owner % 2 != a % 2 && p.hp > 0)
     }
     fn reason(&self, j: usize) -> &'static str {
-        self.card_window(self.players[self.actor].hand[j])
-            .err()
-            .unwrap_or("No eligible target in range")
+        let c = self.players[self.actor].hand[j];
+        if let Err(reason) = self.card_window(c) {
+            return reason;
+        }
+        "No eligible target in range"
     }
 }
 #[derive(Serialize, Deserialize)]
 struct Journal {
     setup: Setup,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    watch: bool,
     commands: Vec<GameCommand>,
 }
 pub struct Session {
@@ -119,6 +126,10 @@ impl Session {
         recipe(counts).map(drop)
     }
     pub fn catalog() -> Value {
+        Self::catalog_for(VERSION)
+    }
+    pub fn catalog_for(version: u32) -> Value {
+        let cards: Vec<_> = CARDS.iter().map(|card| card.for_version(version)).collect();
         let decks: Vec<_> = DECKS
             .iter()
             .map(|(name, pile)| {
@@ -129,10 +140,13 @@ impl Session {
                 json!({"name":name,"counts":counts})
             })
             .collect();
-        json!({"version":VERSION,"heroes":HEROES,"decks":decks,"cards":&*CARDS})
+        json!({"version":version,"heroes":HEROES,"decks":decks,"cards":cards})
     }
     pub fn restore(data: &str) -> Check<Self> {
         let journal: Journal = serde_json::from_str(data).map_err(|_| "Invalid match journal")?;
+        if journal.watch && (journal.setup.solo || journal.setup.seats.len() != 2) {
+            return Err("Spectators require a bot Duel");
+        }
         let mut game = Game::new(&journal.setup)?;
         for &cmd in &journal.commands {
             game = game.decide(cmd)?
@@ -154,22 +168,40 @@ impl Session {
         self.choices = self.game.options();
         Ok(())
     }
+    /// Read-only policy shared by Solo, spectators and native experiments.
+    pub fn bot_choice(&self) -> Option<usize> {
+        self.choices
+            .iter()
+            .enumerate()
+            .max_by_key(|(_, c)| self.game.score(**c))
+            .map(|(i, _)| i)
+    }
+    pub fn winner(&self) -> Option<usize> {
+        self.game.winner
+    }
+    pub fn turns(&self) -> usize {
+        self.game.players.iter().map(|p| p.turns).sum()
+    }
+    pub fn card_play(&self, index: usize) -> Option<(usize, &str)> {
+        let Play(j) = self.choices.get(index)?.intent else {
+            return None;
+        };
+        let actor = self.game.actor;
+        Some((actor, &CARDS[self.game.players[actor].hand[j]].id))
+    }
     pub fn view(&self) -> Value {
         let g = &self.game;
         let solo = self.journal.setup.solo;
-        let bot = solo && g.actor != 0;
+        let watch = self.journal.watch;
+        let bot = watch || (solo && g.actor != 0);
         let auto = if bot {
-            self.choices
-                .iter()
-                .enumerate()
-                .max_by_key(|(_, c)| g.score(**c))
-                .map(|(j, _)| j)
+            self.bot_choice()
         } else if self.choices.len() == 1 && self.choices[0].intent == Pass {
             Some(0)
         } else {
             None
         };
-        let viewer = if solo { 0 } else { g.actor };
+        let viewer = if solo || watch { 0 } else { g.actor };
         let seats: Vec<_> = g
             .players
             .iter()
@@ -200,6 +232,7 @@ impl Session {
             .map(|(j, c)| json!({"card":c,"reason":if bot{"Opponent deciding"}else{g.reason(j)}}))
             .collect();
         json!({
+         "version":g.version,"watch":watch,"seed":self.journal.setup.seed,"commands":self.journal.commands.len(),
          "solo":solo,"viewer":viewer,"actor":g.actor,"active":g.active,"phase":g.phase,
          "hexes":g.hexes(),"radius":g.radius,"seats":seats,"pieces":pieces,
          "buildings":g.buildings,"drops":g.drops,"stack":stack,"winner":g.winner,

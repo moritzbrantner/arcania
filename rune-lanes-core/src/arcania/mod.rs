@@ -104,6 +104,7 @@ struct Drop {
 }
 #[derive(Clone)]
 struct Game {
+    version: u32,
     players: Vec<Player>,
     pieces: Vec<Piece>,
     buildings: Vec<Building>,
@@ -122,7 +123,7 @@ struct Game {
 impl Game {
     fn new(setup: &Setup) -> Check<Self> {
         let count = setup.seats.len();
-        if setup.version != VERSION || !matches!(count, 2 | 4) {
+        if !(1..=VERSION).contains(&setup.version) || !matches!(count, 2 | 4) {
             return Err("Unsupported match setup");
         }
         let radius = if count == 2 { 3 } else { 4 };
@@ -170,6 +171,7 @@ impl Game {
             .position(|c| c.id == "mana-well")
             .ok_or("Missing Mana Well")?;
         Ok(Self {
+            version: setup.version,
             players,
             pieces,
             buildings: vec![Building {

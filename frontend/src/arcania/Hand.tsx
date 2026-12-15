@@ -76,7 +76,7 @@ export function Hand({ catalog, view, chosen, choose, drop }: Props) {
           }
         }}
         className={drag ? "hand dragging" : "hand"}
-        aria-label="Your hand"
+        aria-label={view.watch ? "Bot 1 hand" : "Your hand"}
         style={{ "--count": Math.max(count, 1) } as CSSProperties}
       >
         <div className="fan">

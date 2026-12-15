@@ -44,7 +44,14 @@ function ability(a: Active) {
       return bonus(a, true) + " marker";
   }
 }
-export function brief({ kind: k }: { kind: Kind }): string {
+export function brief({
+  kind: k,
+  summonOrigin,
+}: {
+  kind: Kind;
+  summonOrigin?: boolean;
+}): string {
+  if (summonOrigin) return "Occupy to summon nearby · +1 attack aura.";
   switch (k.type) {
     case "unit":
       return k.attack + " attack · " + k.armor + " armor\n" + k.maxAp + " AP";

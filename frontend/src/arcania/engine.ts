@@ -21,6 +21,7 @@ export type Card = {
   name: string;
   cost: number;
   rarity: string;
+  summonOrigin: boolean;
   text: string;
   kind: import("./brief").Kind;
 };
@@ -51,6 +52,10 @@ export type Intent =
   | { Building: number };
 type Feature = { pos: Hex; card: number };
 export type View = {
+  watch: boolean;
+  version: number;
+  commands: number;
+  seed: number;
   solo: boolean;
   actor: number;
   viewer: number;
@@ -87,7 +92,7 @@ type Module = {
   default: () => Promise<void>;
   Arcania: {
     new (data: string): Runtime;
-    catalog(): string;
+    catalog(version?: number): string;
     validate(counts: Uint32Array): string | undefined;
   };
 };
@@ -115,6 +120,7 @@ export async function connect() {
   await module.default();
   const { Arcania } = module;
   const catalog: Catalog = JSON.parse(Arcania.catalog());
+  let matchCatalog = catalog;
   let current: Runtime | undefined;
   function replace(data: string, persist: boolean): View {
     const candidate = new Arcania(data);
@@ -122,6 +128,12 @@ export async function connect() {
       const view: View = JSON.parse(candidate.view());
       if (persist) {
         storage?.setItem(key, candidate.save());
+      }
+      if (view.version !== matchCatalog.version) {
+        matchCatalog =
+          view.version === catalog.version
+            ? catalog
+            : JSON.parse(Arcania.catalog(view.version));
       }
       current?.free();
       current = candidate;
@@ -133,16 +145,20 @@ export async function connect() {
   }
   return {
     catalog,
+    get matchCatalog() {
+      return matchCatalog;
+    },
     storage,
     validate: (counts: number[]) => Arcania.validate(Uint32Array.from(counts)),
     resume() {
       const saved = storage?.getItem(key);
       return saved ? replace(saved, false) : null;
     },
-    start(seats: Loadout[], solo: boolean, seed: number) {
+    start(seats: Loadout[], solo: boolean, seed: number, watch: boolean) {
       return replace(
         JSON.stringify({
           setup: { version: catalog.version, seats, solo, seed },
+          watch,
           commands: [],
         }),
         true,

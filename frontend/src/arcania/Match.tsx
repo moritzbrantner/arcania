@@ -7,12 +7,22 @@ type Pick = { card: number; target?: Hex } | { pos: Hex; activation?: Intent };
 type Props = {
   catalog: Catalog;
   storage: Storage | undefined;
+  delay: number;
+  pace: (delay: number) => void;
   v: View;
   submit: (i: number) => void;
   setup: () => void;
 };
 const equal = (a: Intent, b: Intent) => JSON.stringify(a) === JSON.stringify(b);
-export function Match({ catalog, v, submit, setup, storage }: Props) {
+export function Match({
+  catalog,
+  v,
+  submit,
+  setup,
+  storage,
+  delay,
+  pace,
+}: Props) {
   const [pick, set] = useState<Pick>();
   const [mask, swap] = useState(0);
   const [pile, inspect] = useState<number>();
@@ -155,6 +165,8 @@ export function Match({ catalog, v, submit, setup, storage }: Props) {
     if (v.winner !== null) {
       return "Match complete";
     }
+    if (v.watch)
+      return `Seed ${v.seed} · Action ${v.commands} · ${delay ? "Playing" : "Paused"}`;
     if (v.auto !== null) {
       return top ? "Resolving priority…" : "Opponent deciding…";
     }
@@ -230,8 +242,12 @@ export function Match({ catalog, v, submit, setup, storage }: Props) {
                   <div>
                     <h3>{catalog.heroes[s.hero].name}</h3>
                     <small>
-                      {v.solo ? ["You", "Opponent"][i] : "Seat " + (i + 1)} ·{" "}
-                      {s.piece.hp > 0 ? s.count + " Cards" : "Knockout"}
+                      {v.watch
+                        ? "Bot " + (i + 1)
+                        : v.solo
+                          ? ["You", "Opponent"][i]
+                          : "Seat " + (i + 1)}{" "}
+                      · {s.piece.hp > 0 ? s.count + " Cards" : "Knockout"}
                     </small>
                     <div className="stats">
                       <Heart />
@@ -277,10 +293,18 @@ export function Match({ catalog, v, submit, setup, storage }: Props) {
         {v.winner !== null ? (
           <>
             <h2>
-              {v.solo
-                ? ["Victory", "Defeat"][v.winner]
-                : "Team " + (v.winner + 1) + " wins"}
+              {v.watch
+                ? "Bot " + (v.winner + 1) + " wins"
+                : v.solo
+                  ? ["Victory", "Defeat"][v.winner]
+                  : "Team " + (v.winner + 1) + " wins"}
             </h2>
+            {v.watch && (
+              <p>
+                Seed {v.seed} · {v.commands} actions ·{" "}
+                {v.seats.reduce((n, s) => n + s.turns, 0)} turns
+              </p>
+            )}
             <button className="primary" onClick={setup}>
               Play again
             </button>
@@ -288,9 +312,11 @@ export function Match({ catalog, v, submit, setup, storage }: Props) {
         ) : (
           <>
             <small>
-              {v.solo
-                ? ["Your turn", "Opponent’s turn"][v.active]
-                : "Seat " + (v.actor + 1) + " to act"}
+              {v.watch
+                ? "Bot " + (v.actor + 1) + " to act"
+                : v.solo
+                  ? ["Your turn", "Opponent’s turn"][v.active]
+                  : "Seat " + (v.actor + 1) + " to act"}
             </small>
             <h2>{top ? "Priority" : v.phase}</h2>
             {v.stack.map((s, i) => (
@@ -383,7 +409,28 @@ export function Match({ catalog, v, submit, setup, storage }: Props) {
             {pick && !opening && (
               <button onClick={() => set(undefined)}>Clear selection</button>
             )}
-            {v.auto === null && advance()}
+            {v.watch && (
+              <div className="playback">
+                <button onClick={() => pace(delay ? 0 : 350)}>
+                  {delay ? "Pause" : "Resume"}
+                </button>
+                <button
+                  aria-pressed={delay === 45}
+                  onClick={() => pace(delay === 45 ? 350 : 45)}
+                >
+                  Fast
+                </button>
+                <button
+                  disabled={delay !== 0 || v.auto === null}
+                  onClick={() => {
+                    if (v.auto !== null) submit(v.auto);
+                  }}
+                >
+                  Step
+                </button>
+              </div>
+            )}
+            {!v.watch && v.auto === null && advance()}
             {v.recap && <small className="recap">{v.recap}</small>}
           </>
         )}
@@ -491,6 +538,13 @@ export function Match({ catalog, v, submit, setup, storage }: Props) {
                 passes. The top action resolves first. Unspent Mana lasts until
                 your next turn.
               </p>
+              {v.version >= 2 && (
+                <p>
+                  Occupy War Foundry with your Hero or Unit to summon beside it.
+                  Moving off removes this summon location. It does not extend
+                  Building placement.
+                </p>
+              )}
               <p>
                 On pieces the lower number shows HP plus shield or Unit armor.
                 The upper number shows AP. In each roster the heart, diamond and

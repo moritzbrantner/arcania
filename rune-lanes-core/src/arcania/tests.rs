@@ -215,13 +215,7 @@ fn match_replays_to_identical_choices_and_victory() {
         if s.game.winner.is_some() {
             break;
         }
-        let index = s
-            .choices
-            .iter()
-            .enumerate()
-            .max_by_key(|(_, c)| s.game.score(**c))
-            .unwrap()
-            .0;
+        let index = s.bot_choice().unwrap();
         s.submit(index).unwrap()
     }
     assert!(s.game.winner.is_some());
@@ -371,4 +365,76 @@ fn item_response_spends_saved_ap_and_reopens_priority() {
     assert_eq!(g.actor, 0);
     resolve(&mut g);
     assert_eq!(g.pieces[0].hp, 17)
+}
+
+#[test]
+fn foundry_supplies_adjacent_summons_only_while_occupied_by_the_actor() {
+    let mut g = game();
+    g.players[0].mana = 20;
+    play(&mut g, "war-foundry", Hex(0, 2));
+    g.players[0].hand = vec![card("ember-squire"), card("mana-well")];
+    let remote = cmd(Play(0), Hex(0, 1));
+    assert!(g.decide(remote).is_err());
+    g.pieces[1].pos = Hex(0, 2);
+    assert!(g.decide(remote).is_err());
+    g.pieces[1].pos = Hex(0, -3);
+    play(&mut g, "rune-bruiser", Hex(0, 2));
+    assert!(g.decide(cmd(Play(1), remote.to)).is_err());
+    assert!(g.decide(cmd(Play(0), O)).is_err());
+    let mut old = g.clone();
+    old.version = 1;
+    assert!(old.decide(remote).is_err());
+    assert!(g.options().contains(&remote));
+    let mut deployed = g.decide(remote).unwrap();
+    resolve(&mut deployed);
+    assert_eq!(deployed.pieces[3].attack, 2);
+    go(&mut g, Move(2), Hex(-1, 2));
+    assert!(g.decide(remote).is_err());
+}
+
+#[test]
+fn four_mana_rare_cards_keep_their_original_costs_in_v1() {
+    for (id, original) in [("iron-colossus", 6), ("rift-gauntlet", 5)] {
+        let mut g = game();
+        play(&mut g, "ember-squire", Hex(0, 2));
+        g.players[0].mana = 4;
+        g.players[0].hand = vec![card(id)];
+        let target = if id == "iron-colossus" {
+            Hex(-1, 3)
+        } else {
+            Hex(0, 2)
+        };
+        let c = cmd(Play(0), target);
+        assert_eq!(g.decide(c).unwrap().players[0].mana, 0);
+        g.version = 1;
+        assert_eq!(g.decide(c).err(), Some("Not enough Mana"));
+        g.players[0].mana = original;
+        assert_eq!(g.decide(c).unwrap().players[0].mana, 0);
+        assert_eq!(Session::catalog_for(1)["cards"][card(id)]["cost"], original);
+        assert_eq!(Session::catalog()["cards"][card(id)]["cost"], 4);
+    }
+}
+
+#[test]
+fn spectators_and_native_policy_replay_the_same_duel() {
+    let data = serde_json::json!({"setup":setup(2),"watch":true,"commands":[]});
+    let mut observed = Session::restore(&data.to_string()).unwrap();
+    let mut native = Session::restore(&json_setup()).unwrap();
+    for _ in 0..600 {
+        let projection = observed.view();
+        assert_eq!(projection["choices"], serde_json::json!([]));
+        assert_eq!(projection["auto"], serde_json::json!(native.bot_choice()));
+        if native.winner().is_some() {
+            break;
+        }
+        let choice = native.bot_choice().unwrap();
+        native.submit(choice).unwrap();
+        observed.submit(choice).unwrap();
+    }
+    assert!(native.winner().is_some());
+    assert_eq!(native.winner(), observed.winner());
+    assert_eq!(
+        Session::restore(&observed.save()).unwrap().view(),
+        observed.view()
+    );
 }

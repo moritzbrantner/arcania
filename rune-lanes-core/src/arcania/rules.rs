@@ -1,5 +1,5 @@
 use super::*;
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const OPENING: usize = 7;
 pub const LIMIT: usize = 10;
 pub const SWAPS: usize = 3;

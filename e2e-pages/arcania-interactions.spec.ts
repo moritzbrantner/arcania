@@ -202,3 +202,39 @@ test("a stale tab cannot overwrite another tab's move and reload recovers it", a
   ).toBeVisible();
   await stale.close();
 });
+
+test("bot Duel pauses, steps once, resumes and restores without a handoff", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("arcania.html");
+  await page.getByRole("button", { name: "Bots", exact: true }).click();
+  const seed = page.getByLabel("Seed", { exact: true });
+  await seed.fill("-1");
+  const start = page.getByRole("button", { name: "Watch Duel" });
+  await expect(start).toBeDisabled();
+  await seed.fill("19");
+  await start.click();
+  const pause = page.getByRole("button", { name: "Pause" });
+  await pause.click();
+  const before = await journal(page);
+  await page.getByRole("button", { name: "Step" }).click();
+  await expect
+    .poll(async () => (await journal(page)).length)
+    .toBe(before.length + 1);
+  await page.getByRole("button", { name: "Fast" }).click();
+  await expect
+    .poll(async () => (await journal(page)).length)
+    .toBeGreaterThan(before.length + 5);
+  await pause.click();
+  const paused = await journal(page);
+  await page.reload();
+  await expect(page.getByRole("status")).toContainText(
+    "Seed 19 · Action " + paused.length + " · Paused",
+  );
+  expect(await journal(page)).toEqual(paused);
+  await page.getByRole("button", { name: "Resume", exact: true }).click();
+  await expect
+    .poll(async () => (await journal(page)).length)
+    .toBeGreaterThan(paused.length);
+});

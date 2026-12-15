@@ -1,13 +1,42 @@
 use super::*;
 use std::sync::LazyLock;
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct Card {
     pub id: String,
     pub name: String,
     pub cost: i32,
+    #[serde(rename = "v1Cost", skip_serializing)]
+    v1_cost: Option<i32>,
+    #[serde(rename = "v1Text", skip_serializing)]
+    v1_text: Option<String>,
+    #[serde(default, rename = "summonOrigin")]
+    summon_origin: bool,
     pub rarity: String,
     pub text: String,
     pub kind: Kind,
+}
+impl Card {
+    pub fn supplies_summons(&self, version: u32) -> bool {
+        version >= 2 && self.summon_origin
+    }
+    pub fn for_version(&self, version: u32) -> Self {
+        let mut card = self.clone();
+        card.cost = self.cost_for(version);
+        card.summon_origin = self.supplies_summons(version);
+        if version == 1
+            && let Some(text) = &self.v1_text
+        {
+            card.text = text.clone();
+        }
+        card
+    }
+    pub fn cost_for(&self, version: u32) -> i32 {
+        if version == 1 {
+            self.v1_cost.unwrap_or(self.cost)
+        } else {
+            self.cost
+        }
+    }
 }
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(
@@ -73,7 +102,6 @@ pub enum Effect {
         targets: Targets,
         phases: u32,
     },
-    SummonOrigin,
     Heal {
         amount: i32,
     },

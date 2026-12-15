@@ -54,7 +54,7 @@ impl Game {
         if responding && !matches!(card.kind, Kind::Spell { .. }) {
             return Err("Only Spells can respond from hand");
         }
-        if card.cost > self.players[a].mana {
+        if card.cost_for(self.version) > self.players[a].mana {
             return Err("Not enough Mana");
         }
         if let Kind::Spell { priority, .. } = card.kind {
@@ -192,12 +192,8 @@ impl Game {
                         let adjacent = self.pieces[a].pos.distance(to) == 1;
                         let supplied = matches!(card.kind, Kind::Unit { .. })
                             && self.buildings.iter().any(|b| {
-                                matches!(
-                                    CARDS[b.card].kind,
-                                    Kind::Building {
-                                        effect: Effect::SummonOrigin
-                                    }
-                                ) && b.pos.distance(to) == 1
+                                CARDS[b.card].supplies_summons(self.version)
+                                    && b.pos.distance(to) == 1
                                     && self.at(b.pos).is_some_and(|i| self.pieces[i].owner == a)
                             });
                         if !(adjacent || supplied)
@@ -228,7 +224,7 @@ impl Game {
                 };
                 self.push(a, to, action, speed, card.name.clone(), Some(c))?;
                 self.players[a].hand.remove(i);
-                self.players[a].mana -= card.cost;
+                self.players[a].mana -= card.cost_for(self.version);
             }
             Use(i, j) => {
                 let p = self.ready(i)?;
