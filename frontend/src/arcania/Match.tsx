@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
-import { brief } from "./brief";
+import { Hand } from "./Hand";
 import { Archive, Layers, Heart, Diamond, BookOpen } from "lucide-react";
-import { Arena, Art, illustration, same } from "./Arena";
+import { Arena, Art, same } from "./Arena";
 import type { Catalog, Hex, Intent, View } from "./engine";
 type Pick = { card: number } | { pos: Hex; activation?: Intent };
 type Props = {
@@ -36,7 +36,7 @@ export function Match({ catalog, v, submit, setup }: Props) {
   const find = (action: Intent) =>
     v.choices.findIndex((c) => equal(c.intent, action));
   const opening = v.phase === "Mulligan";
-  const viewer = v.seats[v.viewer];
+
   const index =
     previous === v && pick && "card" in pick ? pick.card : undefined;
   const pos = pick && "pos" in pick ? pick.pos : undefined;
@@ -173,7 +173,6 @@ export function Match({ catalog, v, submit, setup }: Props) {
   return (
     <main className="match">
       <header>
-        <h1>Arcania</h1>
         <div className="turn">
           Turn {v.seats[v.active].turns || 1} <span>✦</span> {v.phase}
         </div>
@@ -192,57 +191,67 @@ export function Match({ catalog, v, submit, setup }: Props) {
         </button>
         <button onClick={setup}>New match</button>
       </header>
-      <aside className="roster">
-        {v.seats.map((s, i) => (
-          <section
-            key={i}
-            className={
-              "seat team" + (i % 2) + (v.active === i ? " active" : "")
-            }
-          >
-            <Art index={s.hero} />
-            <div>
-              <h3>{catalog.heroes[s.hero].name}</h3>
-              <small>
-                {v.solo ? ["You", "Opponent"][i] : "Seat " + (i + 1)} ·{" "}
-                {s.piece.hp > 0 ? s.count + " Cards" : "Knockout"}
-              </small>
-              <div className="stats">
-                <Heart />
-                {Math.max(0, s.piece.hp)}
-                {s.piece.shield > 0 && " +" + s.piece.shield}
-                <Diamond />
-                {s.mana}
-                <Layers />
-                {s.pile}
-                <button
-                  aria-label={
-                    "Inspect discard pile for Seat " +
-                    (i + 1) +
-                    ", " +
-                    s.discard.length +
-                    " Cards"
+      {[false, true].map((friendly) => (
+        <aside
+          key={String(friendly)}
+          className={"roster " + (friendly ? "allies" : "rivals")}
+        >
+          {v.seats.map(
+            (s, i) =>
+              (i % 2 === v.viewer % 2) === friendly && (
+                <section
+                  key={i}
+                  className={
+                    "seat team" + (i % 2) + (v.active === i ? " active" : "")
                   }
-                  title="Inspect discard pile"
-                  onClick={() => inspect(i)}
                 >
-                  <Archive />
-                  {s.discard.length}
-                </button>
-              </div>
-            </div>
-          </section>
-        ))}
-      </aside>
-      <Arena
-        spatial={spatial}
-        onFail={fallback}
-        catalog={catalog}
-        v={v}
-        selected={pos}
-        targets={options.map((c) => c.to)}
-        onHex={onHex}
-      />
+                  <Art index={s.hero} />
+                  <div>
+                    <h3>{catalog.heroes[s.hero].name}</h3>
+                    <small>
+                      {v.solo ? ["You", "Opponent"][i] : "Seat " + (i + 1)} ·{" "}
+                      {s.piece.hp > 0 ? s.count + " Cards" : "Knockout"}
+                    </small>
+                    <div className="stats">
+                      <Heart />
+                      {Math.max(0, s.piece.hp)}
+                      {s.piece.shield > 0 && " +" + s.piece.shield}
+                      <Diamond />
+                      {s.mana}
+                      <Layers />
+                      {s.pile}
+                      <button
+                        aria-label={
+                          "Inspect discard pile for Seat " +
+                          (i + 1) +
+                          ", " +
+                          s.discard.length +
+                          " Cards"
+                        }
+                        title="Inspect discard pile"
+                        onClick={() => inspect(i)}
+                      >
+                        <Archive />
+                        {s.discard.length}
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              ),
+          )}
+        </aside>
+      ))}
+      <div className="playfield">
+        <Arena
+          spatial={spatial}
+          onFail={fallback}
+          catalog={catalog}
+          v={v}
+          selected={pos}
+          targets={options.map((c) => c.to)}
+          onHex={onHex}
+        />
+      </div>
       <aside className="actions">
         {v.winner !== null ? (
           <>
@@ -337,41 +346,18 @@ export function Match({ catalog, v, submit, setup }: Props) {
           </>
         )}
       </aside>
-      <section className="hand" aria-label="Your hand">
-        <div className="mana">
-          <Diamond />
-          <b>{viewer.mana}</b> Mana
-        </div>
-        <div className="cards">
-          {v.hand.map(({ card: c, reason }, i) => {
-            const data = catalog.cards[c];
-            const legal = v.choices.some((x) => equal(x.intent, { Play: i }));
-            const chosen = opening ? Boolean(mask & (1 << i)) : index === i;
-            const toggle = mask ^ (1 << i);
-            return (
-              <button
-                key={i}
-                className={"card " + data.rarity}
-                title={data.text + (legal ? "" : " · " + reason)}
-                aria-pressed={chosen}
-                onClick={() => {
-                  if (opening && find({ Keep: toggle }) >= 0) {
-                    swap(toggle);
-                  }
-                  set({ card: i });
-                }}
-              >
-                <Art index={illustration(data)} />
-                <b>{data.cost}</b>
-                <strong>{data.name}</strong>
-                <small>{opening && chosen ? "Replace" : data.kind.type}</small>
-                <span className="effect">{brief(data)}</span>
-                {legal && <span className="ready" />}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      <Hand
+        catalog={catalog}
+        view={v}
+        chosen={(i) => (opening ? Boolean(mask & (1 << i)) : index === i)}
+        choose={(i) => {
+          const toggle = mask ^ (1 << i);
+          if (opening && find({ Keep: toggle }) >= 0) {
+            swap(toggle);
+          }
+          set({ card: i });
+        }}
+      />
       {(pile !== undefined || help) && (
         <dialog
           ref={(d) => {
@@ -417,10 +403,11 @@ export function Match({ catalog, v, submit, setup }: Props) {
                 Unit. Surviving Units refresh armor on their next turn.
               </p>
               <p>
-                Cards with gold underlines have legal targets. Spend Mana during
-                Movement or Card Play. Respond with a faster Spell or active
-                Item before everyone passes. The top action resolves first.
-                Unspent Mana lasts until your next turn.
+                Gold-topped Cards have legal targets. Hover, focus or hold a
+                Card to read it. Spend Mana during Movement or Card Play.
+                Respond with a faster Spell or active Item before everyone
+                passes. The top action resolves first. Unspent Mana lasts until
+                your next turn.
               </p>
               <p>
                 On pieces the lower number shows HP plus shield or Unit armor.

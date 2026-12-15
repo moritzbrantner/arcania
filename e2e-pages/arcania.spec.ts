@@ -53,6 +53,25 @@ test("deal, move, summon, spend entry AP and restore the board", async ({
     path: info.outputPath("movement.png"),
     fullPage: true,
   });
+  const study = hand.getByRole("button", { name: /Runic Insight/ });
+  const neighbor = hand.getByText("Rune Bruiser", { exact: true });
+  const before = await neighbor.boundingBox();
+  if (!before) {
+    throw new Error("Missing first title");
+  }
+  await study.hover();
+  const wording = study.getByText(/Priority 1.*Draw 1 card/i);
+  await expect(wording).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(async () => (await neighbor.boundingBox())?.x)
+    .toBeLessThan(before.x - 8);
+  await page.screenshot({
+    animations: "disabled",
+    path: info.outputPath("preview.png"),
+  });
+  await page.mouse.move(1, 1);
+  await expect(wording).toHaveCount(0);
+  await expect(hand.getByRole("button", { pressed: true })).toHaveCount(0);
   const hero = arena.getByRole("button", { name: /Runekeeper/ });
   const base = await hero.boundingBox();
   if (!base) {
@@ -195,4 +214,32 @@ test("2D fallback keeps the same actions when WebGL is unavailable", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: /Runekeeper Seat 1/ }).click();
   await page.getByRole("button", { name: "Target Hex 0, 2" }).click();
+});
+
+test("fit the board and keep all opening titles accessible on resize", async ({
+  page,
+}) => {
+  await page.goto("arcania.html");
+  await page.getByRole("button", { name: "Start match" }).click();
+  const arena = page.getByRole("region", { name: "Hex arena" });
+  const hand = page.getByRole("region", { name: "Your hand" });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(arena).toBeInViewport({ ratio: 1 });
+  const initial = await arena.boundingBox();
+  if (!initial) {
+    throw new Error("Missing arena");
+  }
+  for (const button of await hand.getByRole("button").all()) {
+    await expect(button.locator("strong")).toBeInViewport({ ratio: 1 });
+  }
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await expect
+    .poll(async () => (await arena.boundingBox())?.width)
+    .toBeGreaterThan(initial.width + 100);
+  await expect(arena).toBeInViewport({ ratio: 1 });
+  const buttons = hand.getByRole("button");
+  await buttons.first().focus();
+  await page.keyboard.press("Tab");
+  await expect(buttons.nth(1)).toBeFocused();
+  await expect(buttons.nth(1).locator(".face")).toBeInViewport({ ratio: 1 });
 });

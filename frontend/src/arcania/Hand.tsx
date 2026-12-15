@@ -1,0 +1,148 @@
+import { useRef, useLayoutEffect, useState, type CSSProperties } from "react";
+import { Art, illustration } from "./Arena";
+import type { Catalog, View } from "./engine";
+import { brief } from "./brief";
+import "./hand.css";
+
+type Props = {
+  catalog: Catalog;
+  view: View;
+  chosen: (index: number) => boolean;
+  choose: (index: number) => void;
+};
+
+export function Hand({ catalog, view, chosen, choose }: Props) {
+  const [hover, setHover] = useState<number>();
+  const [focus, setFocus] = useState<number>();
+  const active = hover ?? focus;
+  const count = view.hand.length;
+  const mid = (count - 1) / 2;
+  const hand = useRef<HTMLElement>(null);
+  const raisedSlot = useRef<HTMLButtonElement>(null);
+
+  // The slot stays stationary as neighboring Cards move. Align the preview
+  // with its center, clamping it to the visible portion of a scrollable hand.
+  useLayoutEffect(() => {
+    const strip = hand.current;
+    const slot = raisedSlot.current;
+    const face = slot?.firstElementChild;
+    if (!strip || !slot || !face) {
+      return;
+    }
+    const align = () => {
+      const { left, right } = strip.getBoundingClientRect();
+      const box = slot.getBoundingClientRect();
+      const width = face.clientWidth + 2;
+      const x = Math.min(
+        right - width - 5,
+        Math.max(left + 5, box.left + (box.width - width) / 2),
+      );
+      slot.style.setProperty("--preview-left", x - box.left + "px");
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(strip);
+    strip.addEventListener("scroll", align);
+    return () => {
+      observer.disconnect();
+      strip.removeEventListener("scroll", align);
+    };
+  }, [active, count]);
+
+  return (
+    <section
+      ref={hand}
+      onWheel={(e) => {
+        if (
+          !e.ctrlKey &&
+          !e.shiftKey &&
+          Math.abs(e.deltaY) > Math.abs(e.deltaX)
+        ) {
+          e.currentTarget.scrollLeft += e.deltaY;
+        }
+      }}
+      className="hand"
+      aria-label="Your hand"
+      style={{ "--count": Math.max(count, 1) } as CSSProperties}
+    >
+      <div className="fan">
+        {view.hand.map(({ card, reason }, i) => {
+          const data = catalog.cards[card];
+          const legal = view.choices.some(
+            ({ intent }) =>
+              typeof intent === "object" &&
+              "Play" in intent &&
+              intent.Play === i,
+          );
+          const replacement = view.phase === "Mulligan" && chosen(i);
+          const arc = (i - mid) / Math.max(3, mid);
+          const distance = active === undefined ? 0 : i - active;
+          const proximity =
+            active === undefined ? 0 : Math.max(0, 1 - Math.abs(distance) / 3);
+          const raised = active === i;
+          const style = {
+            "--angle": arc * 10 + "deg",
+            "--dip": arc * arc * 32 + "px",
+            "--shift": Math.sign(distance) * proximity * 54 + "px",
+            "--lift": proximity * 22 + "px",
+            "--scale": 1 + proximity * 0.09,
+          } as CSSProperties;
+          return (
+            <button
+              ref={raised ? raisedSlot : undefined}
+              key={i}
+              style={style}
+              className={"slot" + (raised ? " raised" : "")}
+              aria-pressed={chosen(i)}
+              aria-description={legal ? data.text : reason}
+              onPointerMove={(e) => {
+                if (e.pointerType !== "touch" && e.buttons === 0) {
+                  setHover(i);
+                }
+              }}
+              onPointerLeave={() => setHover(undefined)}
+              onPointerDown={(e) => {
+                if (e.pointerType === "touch") {
+                  setHover(i);
+                }
+              }}
+              onPointerCancel={() => setHover(undefined)}
+              onPointerUp={(e) => {
+                if (e.pointerType === "touch") {
+                  setHover(undefined);
+                }
+              }}
+              onFocus={(e) => {
+                if (e.currentTarget.matches(":focus-visible")) {
+                  setHover(undefined);
+                  setFocus(i);
+                }
+              }}
+              onBlur={() => setFocus(undefined)}
+              onClick={() => {
+                setHover(undefined);
+                setFocus(undefined);
+                choose(i);
+              }}
+            >
+              <span
+                className={"face " + data.rarity + (legal ? " playable" : "")}
+              >
+                <strong>{data.name}</strong>
+                <span className="picture">
+                  <Art index={illustration(data)} />
+                </span>
+                <b>{data.cost}</b>
+                {replacement && <span className="replace">Replace</span>}
+                <small>{data.kind.type}</small>
+                <span className="effect">
+                  {raised ? data.text : brief(data)}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

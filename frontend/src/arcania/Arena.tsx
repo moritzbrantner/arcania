@@ -91,7 +91,10 @@ export function Arena({
   return (
     <section
       className={spatial ? "arena spatial" : "arena"}
-      style={spatial ? { aspectRatio: frame.ratio } : undefined}
+      style={{
+        aspectRatio: spatial ? frame.ratio : 1.1,
+        width: "min(100cqw, " + 100 * (spatial ? frame.ratio : 1.1) + "cqh)",
+      }}
       aria-label="Hex arena"
     >
       {spatial && (
