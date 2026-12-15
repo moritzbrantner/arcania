@@ -753,3 +753,23 @@ dialog p {
   opacity: 0.5;
   cursor: default;
 }
+
+.passive {
+  display: block;
+  color: var(--gold);
+}
+.income {
+  color: var(--blue);
+  font-size: 0.9em;
+}
+.hex.well .feature,
+.hex.well .occupied {
+  color: var(--blue);
+  filter: drop-shadow(0 0 5px #0bd7d6);
+}
+.hex.well .feature {
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  padding: 4%;
+  background: #052f40;
+}

@@ -16,9 +16,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|v| v.parse::<u32>())
         .transpose()?
         .unwrap_or(catalog["version"].as_u64().unwrap() as u32);
+    let first_seed: u32 = args.next().as_deref().unwrap_or("0").parse()?;
+    let last_seed = first_seed
+        .checked_add(seeds.saturating_sub(1))
+        .ok_or("Seed range exceeds u32")?;
     if seeds == 0 || !matches!(axis.as_str(), "decks" | "heroes") || args.next().is_some() {
         return Err(
-            "Usage: arcania_balance [decks|heroes] [seed count > 0] [fixed index] [version]".into(),
+            "Usage: arcania_balance [decks|heroes] [seed count > 0] [fixed index] [version] [first seed]".into(),
         );
     }
     let entries = catalog[&axis].as_array().unwrap();
@@ -34,7 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut outcomes = [0u64; 3];
     for a in 0..entries.len() {
         for b in a + 1..entries.len() {
-            for seed in 0..seeds {
+            for seed in first_seed..=last_seed {
                 for [first, second] in [[a, b], [b, a]] {
                     let setup = json!({"version":version,"seed":seed,"solo":false,"seats":[loadout(first),loadout(second)]});
                     let mut session =
@@ -69,7 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     eprintln!(
-        "v{version} · {axis} · fixed index {fixed} · {seeds} seeds · {LIMIT} commands maximum"
+        "v{version} · {axis} · fixed index {fixed} · seeds {first_seed}–{last_seed} · {LIMIT} commands maximum"
     );
     eprintln!(
         "Seat 1 wins {} · Seat 2 wins {} · unfinished {}",

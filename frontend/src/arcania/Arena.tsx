@@ -119,6 +119,7 @@ export function Arena({
         }) => {
           const classes = [
             "hex",
+            building === "mana-well" && "well",
             target && "legal",
             selected && "selected",
             pending && "pending",

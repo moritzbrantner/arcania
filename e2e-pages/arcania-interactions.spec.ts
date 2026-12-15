@@ -47,7 +47,14 @@ test("reduced motion, keyboard play and the corner options agree with board targ
   const options = page
     .getByRole("group", { name: "Play options" })
     .getByRole("button");
-  await expect(options).toHaveText(["Hex 0, 2", "Hex 1, 2", "Hex -1, 3"]);
+  await expect(options).toHaveText([
+    "Hex 0, 2",
+    "Hex 1, 2",
+    "Hex -1, 3",
+    "Hex 1, 3",
+    "Hex -1, 4",
+    "Hex 0, 4",
+  ]);
   const targets = page.getByRole("button", { name: /^Target / });
   expect(
     await targets.evaluateAll((nodes) =>
@@ -75,7 +82,7 @@ test("inspection and view changes preserve selection without spending a Card", a
   const card = page.getByRole("button", { name: /Rune Bruiser/ });
   await card.click();
   const targets = page.getByRole("button", { name: /^Target / });
-  await expect(targets).toHaveCount(3);
+  await expect(targets).toHaveCount(6);
   for (const name of ["How to play", /Inspect discard pile for Seat 1/]) {
     const opener = page.getByRole("button", { name });
     await opener.click();
@@ -87,7 +94,7 @@ test("inspection and view changes preserve selection without spending a Card", a
   }
   await page.getByRole("button", { name: "Switch to 2D" }).click();
   await expect(page.locator("canvas")).toHaveCount(0);
-  await expect(targets).toHaveCount(3);
+  await expect(targets).toHaveCount(6);
   await expect(card).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await expect(
@@ -153,7 +160,7 @@ test("corner panels stay separate and every Hex center accepts input across brea
                   issues.push("overlap " + i);
               }
               const hexes = document.querySelectorAll("[data-hex]");
-              if (hexes.length !== 37) issues.push("missing Hexes");
+              if (hexes.length !== 61) issues.push("missing Hexes");
               for (const tile of hexes) {
                 const box = tile.getBoundingClientRect();
                 const hit = document.elementFromPoint(
@@ -237,4 +244,33 @@ test("bot Duel pauses, steps once, resumes and restores without a handoff", asyn
   await expect
     .poll(async () => (await journal(page)).length)
     .toBeGreaterThan(paused.length);
+});
+
+test("the outer ring and flank Wells remain playable in both views", async ({
+  page,
+}, info) => {
+  await movement(page);
+  const arena = page.getByRole("region", { name: "Hex arena" });
+  const wells = arena.getByRole("button", { name: /Mana Well Hex/ });
+  await expect(wells).toHaveCount(3);
+  await page.screenshot({ path: info.outputPath("wells.png") });
+  const hero = arena.getByRole("button", { name: /Runekeeper Seat 1/ });
+  await hero.click();
+  await expect(
+    arena.getByRole("button", { name: "Target Hex 0, 4" }),
+  ).toBeVisible();
+  for (const pos of ["1, 2", "2, 1"]) {
+    await arena.getByRole("button", { name: "Target Hex " + pos }).click();
+    await hero.click();
+  }
+  const target = arena.getByRole("button", {
+    name: "Target Mana Well Hex 2, 0",
+  });
+  await expect(target).toBeVisible();
+  await page.getByRole("button", { name: "Switch to 2D" }).click();
+  await target.click();
+  await expect(page.getByTitle("+1 Mana next turn if held")).toBeVisible();
+  await expect(hero).toHaveAccessibleName(/Mana Well Hex 2, 0/);
+  await page.reload();
+  await expect(page.getByTitle("+1 Mana next turn if held")).toBeVisible();
 });

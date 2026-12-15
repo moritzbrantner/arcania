@@ -1,3 +1,10 @@
+import type { Hero } from "./engine";
+
+export function killBonus(hero: Hero) {
+  if (!hero.kill_mana) return "";
+  return `+${hero.kill_mana} Mana per Unit kill${hero.counter_reward ? "" : " on attack only"}`;
+}
+
 type Bonus = { attack: number; armor: number; maxAp: number };
 type Active =
   | { type: "draw" | "healCarrier" | "damageTarget"; amount: number }

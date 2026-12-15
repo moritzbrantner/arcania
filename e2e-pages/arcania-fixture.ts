@@ -27,14 +27,14 @@ export async function movement(page: Page) {
   ).toBeVisible();
 }
 
-export async function deal(page: Page) {
-  await page.addInitScript(() => {
+export async function deal(page: Page, version = 3) {
+  await page.addInitScript((version) => {
     if (!localStorage.getItem("arcania.match")) {
       localStorage.setItem(
         "arcania.match",
         JSON.stringify({
           setup: {
-            version: 1,
+            version,
             seed: 42,
             seats: [
               { hero: 0, deck: 0, counts: null },
@@ -46,6 +46,6 @@ export async function deal(page: Page) {
         }),
       );
     }
-  });
+  }, version);
   await page.goto("arcania.html");
 }

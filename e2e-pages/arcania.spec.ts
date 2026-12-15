@@ -4,7 +4,7 @@ import { deal, journal, movement, test } from "./arcania-fixture";
 test("deal, move, summon, spend entry AP and restore the board", async ({
   page,
 }, info) => {
-  await deal(page);
+  await deal(page, 1);
   const hand = page.getByRole("region", { name: "Your hand" });
   const arena = page.getByRole("region", { name: "Hex arena" });
   await expect(hand.getByRole("button")).toHaveCount(7);
@@ -191,7 +191,10 @@ test("resolve lethal counterdamage, reload the result and begin again", async ({
   await page.getByRole("button", { name: "Reveal hand" }).click();
   await expect(
     page.getByRole("region", { name: "Hex arena" }).getByRole("button"),
-  ).toHaveCount(61);
+  ).toHaveCount(91);
+  await expect(page.getByRole("button", { name: /Mana Well Hex/ })).toHaveCount(
+    5,
+  );
 });
 
 test("2D fallback keeps the same actions when WebGL is unavailable", async ({

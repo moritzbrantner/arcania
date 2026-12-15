@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { killBonus } from "./brief";
 import { Art } from "./Arena";
 import type { Catalog, Loadout } from "./engine";
 export function Setup({
@@ -91,7 +92,9 @@ export function Setup({
                 {hero.hp} HP · {hero.attack} attack · {hero.ap} AP
                 <br />
                 {hero.ranged ? "Ranged · 2 Hexes" : "Melee"}{" "}
-                {hero.kill_mana > 0 && " · +1 Mana per Unit kill"}
+                {hero.kill_mana > 0 && (
+                  <span className="passive">{killBonus(hero)}</span>
+                )}
               </small>
               <select
                 aria-label={"Seat " + (i + 1) + " deck"}

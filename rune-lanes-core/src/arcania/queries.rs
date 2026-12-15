@@ -140,7 +140,7 @@ impl Session {
                 json!({"name":name,"counts":counts})
             })
             .collect();
-        json!({"version":version,"heroes":HEROES,"decks":decks,"cards":cards})
+        json!({"version":version,"heroes":heroes(version),"decks":decks,"cards":cards})
     }
     pub fn restore(data: &str) -> Check<Self> {
         let journal: Journal = serde_json::from_str(data).map_err(|_| "Invalid match journal")?;
@@ -208,7 +208,7 @@ impl Session {
             .enumerate()
             .map(|(i, p)| {
                 json!({
-                 "hero":p.hero,"mana":p.mana,"pile":p.pile.len(),
+                 "hero":p.hero,"mana":p.mana,"wellBonus":g.well_bonus(i),"pile":p.pile.len(),
                  "discard":p.discard,"count":p.hand.len(),"turns":p.turns,"piece":&g.pieces[i]
                 })
             })

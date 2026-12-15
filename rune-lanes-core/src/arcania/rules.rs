@@ -1,5 +1,5 @@
 use super::*;
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 pub const OPENING: usize = 7;
 pub const LIMIT: usize = 10;
 pub const SWAPS: usize = 3;
@@ -12,6 +12,7 @@ pub struct Hero {
     pub ap: i32,
     pub ranged: bool,
     pub kill_mana: i32,
+    pub counter_reward: bool,
 }
 const fn hero(name: &'static str, hp: i32, attack: i32, ap: i32) -> Hero {
     Hero {
@@ -21,24 +22,37 @@ const fn hero(name: &'static str, hp: i32, attack: i32, ap: i32) -> Hero {
         ap,
         ranged: false,
         kill_mana: 0,
+        counter_reward: false,
     }
 }
-pub const HEROES: [Hero; 8] = [
-    hero("Runekeeper", 20, 1, 3),
-    hero("Pyromancer", 18, 2, 3),
-    hero("Chronomancer", 16, 1, 4),
-    hero("Warden", 24, 1, 2),
-    hero("Battlemage", 20, 2, 2),
-    Hero {
-        kill_mana: 1,
-        ..hero("Barbarian", 22, 3, 2)
-    },
-    Hero {
-        ranged: true,
-        ..hero("Archer", 16, 2, 4)
-    },
-    hero("Builder", 24, 1, 2),
-];
+pub const fn heroes(version: u32) -> [Hero; 8] {
+    let current = version >= 3;
+    [
+        hero("Runekeeper", 20, 1, 3),
+        hero("Pyromancer", 18, 2, 3),
+        if current {
+            hero("Chronomancer", 17, 2, 4)
+        } else {
+            hero("Chronomancer", 16, 1, 4)
+        },
+        hero("Warden", 24, 1, 2),
+        hero("Battlemage", 20, 2, 2),
+        Hero {
+            kill_mana: 1,
+            counter_reward: !current,
+            ..if current {
+                hero("Barbarian", 18, 2, 2)
+            } else {
+                hero("Barbarian", 22, 3, 2)
+            }
+        },
+        Hero {
+            ranged: true,
+            ..hero("Archer", 16, 2, 4)
+        },
+        hero("Builder", 24, 1, 2),
+    ]
+}
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub struct Hex(pub i32, pub i32);
 impl Hex {
@@ -93,5 +107,25 @@ pub fn shuffle<T>(pile: &mut [T], seed: &mut u64) {
         x = (x ^ (x >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
         x = (x ^ (x >> 27)).wrapping_mul(0x94d049bb133111eb);
         pile.swap(i, ((x ^ (x >> 31)) % (i as u64 + 1)) as usize);
+    }
+}
+
+pub(super) struct ArenaLayout {
+    pub radius: i32,
+    pub start: i32,
+    pub wells: &'static [Hex],
+}
+
+pub(super) fn arena_layout(version: u32, seats: usize) -> ArenaLayout {
+    let start = if seats == 2 { 3 } else { 4 };
+    let wells: &'static [Hex] = match (version >= 3, seats) {
+        (true, 2) => &[Hex(0, 0), Hex(-2, 0), Hex(2, 0)],
+        (true, _) => &[Hex(0, 0), Hex(0, 2), Hex(-2, 2), Hex(0, -2), Hex(2, -2)],
+        (false, _) => &[Hex(0, 0)],
+    };
+    ArenaLayout {
+        start,
+        radius: start + i32::from(version >= 3),
+        wells,
     }
 }

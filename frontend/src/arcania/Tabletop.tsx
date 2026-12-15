@@ -216,12 +216,29 @@ function Landmark({ name, occupied }: { name: string; occupied: boolean }) {
     <group>
       <Disk y={0.035} r={0.424} h={0.07} segments={6} color={bronze} />
       <Disk y={0.077} r={0.382} h={0.035} color={slate} />
+      {name === "mana-well" && (
+        <mesh rotation-x={-Math.PI / 2} position-y={0.099}>
+          <ringGeometry args={[0.344, 0.386, 32]} />
+          <meshBasicMaterial color="#6fffea" />
+        </mesh>
+      )}
       {!occupied && (
         <>
           <Disk y={0.128} r={0.29} top={0.235} h={0.076} color={gold} />
           {name === "mana-well" ? (
-            <group position-y={0.504}>
-              <Gem size={0.19} color="#56ffe8" />
+            <group>
+              <Disk y={0.17} r={0.212} h={0.018} color="#08b6c4" />
+              {[0, 1, 2, 3].map((i) => (
+                <group key={i} rotation-y={(i * Math.PI) / 2}>
+                  <mesh position={[0.096, 0.18, 0]} scale-y={1.8}>
+                    <torusGeometry args={[0.088, 0.014, 6, 12, Math.PI]} />
+                    <meshBasicMaterial color="#87ffff" />
+                  </mesh>
+                </group>
+              ))}
+              <group position-y={0.46}>
+                <Gem size={0.122} color="#56ffe8" />
+              </group>
             </group>
           ) : (
             <Disk

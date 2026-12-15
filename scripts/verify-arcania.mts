@@ -21,7 +21,7 @@ try {
   ).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Hex arena" }).getByRole("button"),
-  ).toHaveCount(37);
+  ).toHaveCount(61);
   await expect(page.locator("canvas")).toBeVisible();
   await page.getByRole("button", { name: "Switch to 2D" }).click();
   await expect(page.locator("canvas")).toHaveCount(0);

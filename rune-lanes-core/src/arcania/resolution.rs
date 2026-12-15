@@ -4,7 +4,9 @@ impl Game {
     pub(super) fn name(&self, i: usize) -> &str {
         let p = &self.pieces[i];
         p.unit
-            .map_or(HEROES[self.players[p.owner].hero].name, |c| &CARDS[c].name)
+            .map_or(heroes(self.version)[self.players[p.owner].hero].name, |c| {
+                &CARDS[c].name
+            })
     }
     pub(super) fn validate_effect(&self, i: usize, to: Hex, e: Effect, range: i32) -> Check {
         let from = self.pieces[i].pos;
@@ -133,7 +135,10 @@ impl Game {
                 && !self.alive(victim)
             {
                 let p = &mut self.players[self.pieces[source].owner];
-                p.mana += HEROES[p.hero].kill_mana;
+                let h = heroes(self.version)[p.hero];
+                if source == i || h.counter_reward {
+                    p.mana += h.kill_mana;
+                }
             }
         }
         let advance = self.alive(i)

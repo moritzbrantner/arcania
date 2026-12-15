@@ -63,7 +63,7 @@ fn system_recipes_and_openings() {
         }
     }
     let mut g = Game::new(&setup(2)).unwrap();
-    assert_eq!(g.hexes().len(), 37);
+    assert_eq!(g.hexes().len(), 61);
     assert!(g.decide(cmd(Keep(15), O)).is_err());
     let initial = g.players[0].hand.clone();
     let pile = g.players[0].pile.clone();
@@ -193,7 +193,7 @@ fn sight_ties_are_symmetric() {
 #[test]
 fn four_independent_turns_and_friendly_targets() {
     let mut g = Game::new(&setup(4)).unwrap();
-    assert_eq!(g.hexes().len(), 61);
+    assert_eq!(g.hexes().len(), 91);
     for _ in 0..4 {
         go(&mut g, Keep(0), O)
     }
@@ -437,4 +437,106 @@ fn spectators_and_native_policy_replay_the_same_duel() {
         Session::restore(&observed.save()).unwrap().view(),
         observed.view()
     );
+}
+
+#[test]
+fn expanded_boards_have_mirrored_wells_and_an_open_back_rank() {
+    for (seats, radius, count) in [(2, 4, 3), (4, 5, 5)] {
+        let g = Game::new(&setup(seats)).unwrap();
+        assert_eq!(g.radius, radius);
+        assert_eq!(g.buildings.len(), count);
+        for b in &g.buildings {
+            assert_eq!(CARDS[b.card].id, "mana-well");
+            assert!(g.hexes().contains(&b.pos));
+            assert!(g.at(b.pos).is_none());
+            assert!(g.building(Hex(-b.pos.0, -b.pos.1)).is_some());
+        }
+        let mut distances = vec![];
+        for p in &g.pieces {
+            assert_eq!(p.pos.distance(O), radius - 1);
+            let mut d: Vec<_> = g.buildings.iter().map(|b| p.pos.distance(b.pos)).collect();
+            d.sort();
+            distances.push(d);
+        }
+        assert!(distances.windows(2).all(|pair| pair[0] == pair[1]));
+        for version in [1, 2] {
+            let old = Game::new(&Setup {
+                version,
+                ..setup(seats)
+            })
+            .unwrap();
+            assert_eq!(old.radius, radius - 1);
+            assert_eq!(old.buildings.len(), 1);
+            assert_eq!(old.buildings[0].pos, O);
+        }
+    }
+}
+
+#[test]
+fn flank_and_center_income_stack_only_while_occupied() {
+    let mut g = game();
+    go(&mut g, Move(0), Hex(1, 2));
+    go(&mut g, Move(0), Hex(2, 1));
+    go(&mut g, Move(0), Hex(2, 0));
+    assert_eq!(g.players[0].mana, MANA);
+    assert_eq!(g.well_bonus(0), 1);
+    play(&mut g, "ember-squire", Hex(1, 0));
+    go(&mut g, Move(2), O);
+    assert_eq!(g.well_bonus(0), 2);
+    assert_eq!(g.well_bonus(1), 0);
+    for _ in 0..2 {
+        go(&mut g, Advance, O);
+        go(&mut g, End, O);
+    }
+    assert_eq!(g.players[0].mana, MANA + 2);
+    go(&mut g, Move(0), Hex(2, 1));
+    assert_eq!(g.well_bonus(0), 1);
+    assert_eq!(g.players[0].mana, MANA + 2);
+}
+
+#[test]
+fn barbarian_only_earns_mana_on_initiated_unit_kills_in_v3() {
+    for version in [2, 3] {
+        let mut data = setup(2);
+        data.version = version;
+        data.seats[0].hero = 5;
+        let mut g = Game::new(&data).unwrap();
+        go(&mut g, Keep(0), O);
+        go(&mut g, Keep(0), O);
+        g.pieces[1].pos = Hex(0, 1);
+        g.active = 1;
+        g.start();
+        play(&mut g, "swift-familiar", Hex(0, 2));
+        let mut attacker = g.clone();
+        go(&mut g, Advance, O);
+        go(&mut g, Attack(2), Hex(0, 3));
+        resolve(&mut g);
+        assert!(!g.alive(2));
+        assert_eq!(g.players[0].mana, MANA + i32::from(version == 2));
+        attacker.active = 0;
+        attacker.start();
+        go(&mut attacker, Advance, O);
+        go(&mut attacker, Attack(0), Hex(0, 2));
+        resolve(&mut attacker);
+        assert_eq!(attacker.players[0].mana, MANA + 1);
+        assert_eq!(attacker.pieces[0].pos, Hex(0, 2));
+    }
+}
+
+#[test]
+fn hero_stats_match_the_saved_rules_version() {
+    for (version, chrono, barbarian) in [
+        (1, (16, 1, 4), (22, 3, 2)),
+        (2, (16, 1, 4), (22, 3, 2)),
+        (3, (17, 2, 4), (18, 2, 2)),
+    ] {
+        let mut data = setup(2);
+        data.version = version;
+        data.seats[0].hero = 2;
+        data.seats[1].hero = 5;
+        let g = Game::new(&data).unwrap();
+        for (p, stats) in g.pieces.iter().zip([chrono, barbarian]) {
+            assert_eq!((p.hp, p.attack, p.budget), stats);
+        }
+    }
 }

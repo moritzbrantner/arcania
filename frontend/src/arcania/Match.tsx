@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { killBonus } from "./brief";
 import { Hand } from "./Hand";
 import { Archive, Layers, Heart, Diamond, BookOpen } from "lucide-react";
 import { Arena, Art, same } from "./Arena";
@@ -255,6 +256,14 @@ export function Match({
                       {s.piece.shield > 0 && " +" + s.piece.shield}
                       <Diamond />
                       {s.mana}
+                      {s.wellBonus > 0 && (
+                        <span
+                          className="income"
+                          title={`+${s.wellBonus} Mana next turn if held`}
+                        >
+                          +{s.wellBonus}
+                        </span>
+                      )}
                       <Layers />
                       {s.pile}
                       <button
@@ -365,6 +374,11 @@ export function Match({
                   {p.rooted > 0 &&
                     " · Rooted for " + p.rooted + " Movement Phases"}
                 </p>
+                {p.unit === null && (
+                  <small>
+                    {killBonus(catalog.heroes[v.seats[p.owner].hero])}
+                  </small>
+                )}
                 {p.markers.map((m, i) => (
                   <small key={i}>
                     Stat marker +{m.attack} attack · +{m.armor}{" "}
@@ -523,8 +537,10 @@ export function Match({
               <p>
                 Move one adjacent Hex per AP. Select a Card, then a highlighted
                 Hex, or drag a Card directly onto a gold Hex. Summon beside your
-                Hero. New Units start with half AP rounded down. Occupy the
-                central Mana Well for +1 Mana next turn.
+                Hero. New Units start with half AP rounded down. Each Mana Well
+                occupied by your Hero or Unit adds 1 Mana at the start of your
+                turn. The blue plus shows the bonus if you hold those Wells.
+                Leaving a Well gives up its bonus.
               </p>
               <p>
                 Each piece can attack once for 1 AP. Defenders in range counter

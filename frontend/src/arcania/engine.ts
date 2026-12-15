@@ -25,13 +25,14 @@ export type Card = {
   text: string;
   kind: import("./brief").Kind;
 };
-type Hero = {
+export type Hero = {
   name: string;
   hp: number;
   attack: number;
   ap: number;
   ranged: boolean;
   kill_mana: number;
+  counter_reward: boolean;
 };
 export type Catalog = {
   version: number;
@@ -70,6 +71,7 @@ export type View = {
     hero: number;
     piece: Piece;
     mana: number;
+    wellBonus: number;
     pile: number;
     discard: number[];
     count: number;

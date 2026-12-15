@@ -126,12 +126,17 @@ impl Game {
         if !(1..=VERSION).contains(&setup.version) || !matches!(count, 2 | 4) {
             return Err("Unsupported match setup");
         }
-        let radius = if count == 2 { 3 } else { 4 };
+        let ArenaLayout {
+            radius,
+            wells,
+            start,
+        } = arena_layout(setup.version, count);
         let mut seed = u64::from(setup.seed);
+        let heroes = heroes(setup.version);
         let mut players = vec![];
         let mut pieces = vec![];
         for (owner, seat) in setup.seats.iter().enumerate() {
-            let h = HEROES.get(seat.hero).ok_or("Unknown Hero")?;
+            let h = heroes.get(seat.hero).ok_or("Unknown Hero")?;
             let mut pile = match &seat.counts {
                 Some(counts) => recipe(counts)?,
                 None => DECKS.get(seat.deck).ok_or("Unknown deck recipe")?.1.clone(),
@@ -151,7 +156,7 @@ impl Game {
             pieces.push(Piece {
                 owner,
                 aura: Stats::default(),
-                pos: Hex(if owner < 2 { 0 } else { -radius * sign }, radius * sign),
+                pos: Hex(if owner < 2 { 0 } else { -start * sign }, start * sign),
                 unit: None,
                 hp: h.hp,
                 max: h.hp,
@@ -174,11 +179,14 @@ impl Game {
             version: setup.version,
             players,
             pieces,
-            buildings: vec![Building {
-                pos: Hex::default(),
-                card: well,
-                used: false,
-            }],
+            buildings: wells
+                .iter()
+                .map(|&pos| Building {
+                    pos,
+                    card: well,
+                    used: false,
+                })
+                .collect(),
             drops: vec![],
             blocked: vec![],
             seed,
@@ -233,21 +241,25 @@ impl Game {
         }
         sum
     }
-    fn start(&mut self) {
-        self.actor = self.active;
-        self.phase = Phase::Movement;
-        let mut mana = MANA;
+    fn well_bonus(&self, owner: usize) -> i32 {
+        let mut mana = 0;
         for b in &self.buildings {
             if self
                 .at(b.pos)
-                .is_some_and(|i| self.pieces[i].owner == self.active)
+                .is_some_and(|i| self.pieces[i].owner == owner)
                 && let Kind::Building {
                     effect: Effect::TurnStartMana { amount },
                 } = CARDS[b.card].kind
             {
-                mana += amount
+                mana += amount;
             }
         }
+        mana
+    }
+    fn start(&mut self) {
+        self.actor = self.active;
+        self.phase = Phase::Movement;
+        let mana = MANA + self.well_bonus(self.active);
         for b in &mut self.buildings {
             b.used = false
         }
