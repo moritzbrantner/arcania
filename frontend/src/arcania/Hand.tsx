@@ -1,6 +1,7 @@
 import { useRef, useLayoutEffect, useState, type CSSProperties } from "react";
+import { useCardDrag } from "./useCardDrag";
 import { Art, illustration } from "./Arena";
-import type { Catalog, View } from "./engine";
+import type { Catalog, Hex, View } from "./engine";
 import { brief } from "./brief";
 import "./hand.css";
 
@@ -8,13 +9,25 @@ type Props = {
   catalog: Catalog;
   view: View;
   chosen: (index: number) => boolean;
+  drop: (index: number, target?: Hex) => void;
   choose: (index: number) => void;
 };
 
-export function Hand({ catalog, view, chosen, choose }: Props) {
+export function Hand({ catalog, view, chosen, choose, drop }: Props) {
   const [hover, setHover] = useState<number>();
   const [focus, setFocus] = useState<number>();
-  const active = hover ?? focus;
+  const pointer = useCardDrag(
+    view,
+    (i) => {
+      setHover(undefined);
+      setFocus(undefined);
+      choose(i);
+    },
+    drop,
+  );
+  const { drag } = pointer;
+  const moving = drag && catalog.cards[view.hand[drag.index].card];
+  const active = drag ? undefined : (hover ?? focus);
   const count = view.hand.length;
   const mid = (count - 1) / 2;
   const hand = useRef<HTMLElement>(null);
@@ -33,11 +46,8 @@ export function Hand({ catalog, view, chosen, choose }: Props) {
       const { left, right } = strip.getBoundingClientRect();
       const box = slot.getBoundingClientRect();
       const width = face.clientWidth + 2;
-      const preferred = box.right - width - 6;
-      const x = Math.min(
-        right - width - 5,
-        Math.max(left + 5, preferred),
-      );
+      const preferred = box.right - width + 10;
+      const x = Math.min(right - width - 5, Math.max(left + 5, preferred));
       strip.style.setProperty("--clearance", Math.max(0, x - preferred) + "px");
       slot.style.setProperty("--preview-left", x - box.left + "px");
     };
@@ -53,101 +63,127 @@ export function Hand({ catalog, view, chosen, choose }: Props) {
   }, [active, count]);
 
   return (
-    <section
-      ref={hand}
-      onWheel={(e) => {
-        if (
-          !e.ctrlKey &&
-          !e.shiftKey &&
-          Math.abs(e.deltaY) > Math.abs(e.deltaX)
-        ) {
-          e.currentTarget.scrollLeft += e.deltaY;
-        }
-      }}
-      className="hand"
-      aria-label="Your hand"
-      style={{ "--count": Math.max(count, 1) } as CSSProperties}
-    >
-      <div className="fan">
-        {view.hand.map(({ card, reason }, i) => {
-          const data = catalog.cards[card];
-          const legal = view.choices.some(
-            ({ intent }) =>
-              typeof intent === "object" &&
-              "Play" in intent &&
-              intent.Play === i,
-          );
-          const replacement = view.phase === "Mulligan" && chosen(i);
-          const arc = (i - mid) / Math.max(3, mid);
-          const distance = active === undefined ? 0 : i - active;
-          const proximity =
-            active === undefined ? 0 : Math.max(0, 1 - Math.abs(distance) / 3);
-          const raised = active === i;
-          const style = {
-            "--angle": arc * 10 + "deg",
-            "--dip": arc * arc * 32 + "px",
-            "--shift": distance > 0
-              ? `calc(var(--clearance, 0px) + ${proximity * 66}px)`
-              : -proximity * 54 + "px",
-            "--lift": proximity * 22 + "px",
-            "--scale": 1 + proximity * 0.09,
-          } as CSSProperties;
-          return (
-            <button
-              ref={raised ? raisedSlot : undefined}
-              key={i}
-              style={style}
-              className={"slot" + (raised ? " raised" : "")}
-              aria-pressed={chosen(i)}
-              aria-description={legal ? data.text : reason}
-              onPointerMove={(e) => {
-                if (e.pointerType !== "touch" && e.buttons === 0) {
-                  setHover(i);
-                }
-              }}
-              onPointerLeave={() => setHover(undefined)}
-              onPointerDown={(e) => {
-                if (e.pointerType === "touch") {
-                  setHover(i);
-                }
-              }}
-              onPointerCancel={() => setHover(undefined)}
-              onPointerUp={(e) => {
-                if (e.pointerType === "touch") {
+    <>
+      <section
+        ref={hand}
+        onWheel={(e) => {
+          if (
+            !e.ctrlKey &&
+            !e.shiftKey &&
+            Math.abs(e.deltaY) > Math.abs(e.deltaX)
+          ) {
+            e.currentTarget.scrollLeft += e.deltaY;
+          }
+        }}
+        className={drag ? "hand dragging" : "hand"}
+        aria-label="Your hand"
+        style={{ "--count": Math.max(count, 1) } as CSSProperties}
+      >
+        <div className="fan">
+          {view.hand.map(({ card, reason }, i) => {
+            const data = catalog.cards[card];
+            const legal = view.choices.some(
+              ({ intent }) =>
+                typeof intent === "object" &&
+                "Play" in intent &&
+                intent.Play === i,
+            );
+            const replacement = view.phase === "Mulligan" && chosen(i);
+            const arc = (i - mid) / Math.max(3, mid);
+            const distance = active === undefined ? 0 : i - active;
+            const proximity =
+              active === undefined
+                ? 0
+                : Math.max(0, 1 - Math.abs(distance) / 3);
+            const raised = active === i;
+            const style = {
+              "--angle": arc * 10 + "deg",
+              "--dip": arc * arc * 32 + "px",
+              "--shift":
+                distance > 0
+                  ? `calc(var(--clearance, 0px) + ${proximity * (33 + Math.max(0, arc) * 44)}px)`
+                  : -proximity * 54 + "px",
+              "--lift": proximity * 22 + "px",
+              "--scale": 1 + proximity * 0.09,
+            } as CSSProperties;
+            return (
+              <button
+                ref={raised ? raisedSlot : undefined}
+                key={i}
+                style={style}
+                className={"slot" + (raised ? " raised" : "")}
+                aria-pressed={chosen(i)}
+                aria-description={legal ? data.text : reason}
+                onPointerMove={(e) => {
+                  pointer.move(e);
+                  if (e.pointerType !== "touch" && e.buttons === 0) {
+                    setHover(i);
+                  }
+                }}
+                onPointerLeave={() => setHover(undefined)}
+                onPointerDown={(e) => {
+                  pointer.down(e, i);
+                  if (e.pointerType === "touch") {
+                    setHover(i);
+                  }
+                }}
+                onLostPointerCapture={(e) => pointer.end(e, true)}
+                onPointerCancel={(e) => {
+                  pointer.end(e, true);
                   setHover(undefined);
-                }
-              }}
-              onFocus={(e) => {
-                if (e.currentTarget.matches(":focus-visible")) {
+                }}
+                onPointerUp={(e) => {
+                  pointer.end(e);
+                  if (e.pointerType === "touch") {
+                    setHover(undefined);
+                  }
+                }}
+                onFocus={(e) => {
+                  if (e.currentTarget.matches(":focus-visible")) {
+                    setHover(undefined);
+                    setFocus(i);
+                  }
+                }}
+                onBlur={() => setFocus(undefined)}
+                onClick={(e) => {
+                  if (e.detail && pointer.suppressClick.current) return;
                   setHover(undefined);
-                  setFocus(i);
-                }
-              }}
-              onBlur={() => setFocus(undefined)}
-              onClick={() => {
-                setHover(undefined);
-                setFocus(undefined);
-                choose(i);
-              }}
-            >
-              <span
-                className={"face " + data.rarity + (legal ? " playable" : "")}
+                  setFocus(undefined);
+                  choose(i);
+                }}
               >
-                <strong>{data.name}</strong>
-                <span className="picture">
-                  <Art index={illustration(data)} />
+                <span
+                  className={"face " + data.rarity + (legal ? " playable" : "")}
+                >
+                  <strong>{data.name}</strong>
+                  <span className="picture">
+                    <Art index={illustration(data)} />
+                  </span>
+                  <b>{data.cost}</b>
+                  {replacement && <span className="replace">Replace</span>}
+                  <small>{data.kind.type}</small>
+                  <span className="effect">
+                    {raised ? data.text : brief(data)}
+                  </span>
                 </span>
-                <b>{data.cost}</b>
-                {replacement && <span className="replace">Replace</span>}
-                <small>{data.kind.type}</small>
-                <span className="effect">
-                  {raised ? data.text : brief(data)}
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      {drag && moving && (
+        <div
+          aria-hidden
+          className="drag-card"
+          style={{
+            left: Math.max(6, Math.min(innerWidth - 126, drag.x - 60)),
+            top: drag.y < 225 ? drag.y + 52 : drag.y - 218,
+          }}
+        >
+          <Art index={illustration(moving)} />
+          <strong>{moving.name}</strong>
+        </div>
+      )}
+    </>
   );
 }

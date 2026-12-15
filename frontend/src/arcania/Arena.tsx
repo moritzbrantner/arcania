@@ -60,7 +60,7 @@ export function Arena({
 }: Props) {
   const n = v.radius * 2 + 1;
   const frame = framing(n);
-  const tiles = v.hexes.map((pos) => {
+  const tiles = v.hexes.map((pos, hexIndex) => {
     const [x, y] = pos;
     const entry = v.pieces.find((t) => same(t.piece.pos, pos));
     const piece = entry?.piece;
@@ -75,6 +75,7 @@ export function Arena({
     }
     return {
       pos,
+      hexIndex,
       x,
       y,
       piece,
@@ -105,6 +106,7 @@ export function Arena({
           x,
           y,
           pos,
+          hexIndex,
           piece: p,
           target,
           building,
@@ -146,6 +148,7 @@ export function Arena({
           return (
             <button
               key={pos.join()}
+              data-hex={hexIndex}
               className={classes.filter(Boolean).join(" ")}
               aria-label={label}
               title={label}

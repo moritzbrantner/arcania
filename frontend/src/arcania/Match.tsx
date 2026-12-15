@@ -3,7 +3,7 @@ import { Hand } from "./Hand";
 import { Archive, Layers, Heart, Diamond, BookOpen } from "lucide-react";
 import { Arena, Art, same } from "./Arena";
 import type { Catalog, Hex, Intent, View } from "./engine";
-type Pick = { card: number } | { pos: Hex; activation?: Intent };
+type Pick = { card: number; target?: Hex } | { pos: Hex; activation?: Intent };
 type Props = {
   catalog: Catalog;
   v: View;
@@ -46,24 +46,29 @@ export function Match({ catalog, v, submit, setup }: Props) {
   const p = entry?.piece;
   const b = v.buildings.find((b) => pos && same(b.pos, pos));
   const selected = pick && "pos" in pick ? pick.activation : undefined;
-  const options = v.choices
-    .map((c, i) => ({ ...c, i }))
-    .filter(({ intent }) => {
-      if (selected) {
-        return equal(selected, intent);
-      }
-      if (typeof intent === "string") {
-        return false;
-      }
-      if (index !== undefined) {
-        return "Play" in intent && intent.Play === index;
-      }
-      return (
-        entry &&
-        (("Move" in intent && intent.Move === entry.id) ||
-          ("Attack" in intent && intent.Attack === entry.id))
-      );
-    });
+  const choices = v.choices.map((c, i) => ({ ...c, i }));
+  function plays(slot: number) {
+    return choices.filter(
+      ({ intent }) =>
+        typeof intent === "object" && "Play" in intent && intent.Play === slot,
+    );
+  }
+  const options =
+    index !== undefined
+      ? plays(index)
+      : choices.filter(({ intent }) => {
+          if (selected) {
+            return equal(selected, intent);
+          }
+          if (typeof intent === "string") {
+            return false;
+          }
+          return (
+            entry &&
+            (("Move" in intent && intent.Move === entry.id) ||
+              ("Attack" in intent && intent.Attack === entry.id))
+          );
+        });
   const activations = v.choices.flatMap<{ intent: Intent; name: string }>(
     ({ intent }, i) => {
       if (!entry || typeof intent === "string" || find(intent) !== i) {
@@ -84,7 +89,22 @@ export function Match({ catalog, v, submit, setup }: Props) {
     },
   );
   const discard = index === undefined ? -1 : find({ Discard: index });
+  const destinations = options.filter(
+    (c, i) => options.findIndex((o) => same(o.to, c.to)) === i,
+  );
+  const target = pick && "card" in pick ? pick.target : undefined;
+  const alternatives = target ? options.filter((c) => same(c.to, target)) : [];
+  function playAt(slot: number, h?: Hex) {
+    const matches = plays(slot).filter(({ to }) => h && same(to, h));
+    if (matches.length === 1) submit(matches[0].i);
+    else if (matches.length > 1) set({ card: slot, target: h });
+    else set(undefined);
+  }
   function onHex(h: Hex) {
+    if (index !== undefined && destinations.some((c) => same(c.to, h))) {
+      playAt(index, h);
+      return;
+    }
     const choice = options.find((c) => same(c.to, h));
     if (choice) {
       submit(choice.i);
@@ -248,7 +268,7 @@ export function Match({ catalog, v, submit, setup }: Props) {
           catalog={catalog}
           v={v}
           selected={pos}
-          targets={options.map((c) => c.to)}
+          targets={destinations.map((c) => c.to)}
           onHex={onHex}
         />
       </div>
@@ -281,6 +301,27 @@ export function Match({ catalog, v, submit, setup }: Props) {
             {card && (
               <div>
                 <strong>{card.name}</strong>
+                {index !== undefined && destinations.length > 0 && (
+                  <div
+                    className="target-list"
+                    role="group"
+                    aria-label="Play options"
+                  >
+                    {destinations.map(({ to }) => {
+                      const name = v.pieces.find((t) =>
+                        same(t.piece.pos, to),
+                      )?.name;
+                      return (
+                        <button
+                          key={to.join()}
+                          onClick={() => playAt(index, to)}
+                        >
+                          {name ?? "Hex"} {to.join(", ")}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 <p>{card.text}</p>
               </div>
             )}
@@ -346,7 +387,44 @@ export function Match({ catalog, v, submit, setup }: Props) {
           </>
         )}
       </aside>
+      {target && index !== undefined && (
+        <dialog
+          className="target-menu"
+          aria-label="Choose an action"
+          onCancel={() => set({ card: index })}
+          ref={(node) => {
+            if (!node || node.open) return;
+            node.showModal();
+            const tile = document
+              .querySelector(
+                `[data-hex="${v.hexes.findIndex((h) => same(h, target))}"]`,
+              )
+              ?.getBoundingClientRect();
+            if (tile) {
+              node.style.left =
+                Math.max(
+                  8,
+                  Math.min(innerWidth - node.offsetWidth - 8, tile.right + 4),
+                ) + "px";
+              node.style.top =
+                Math.max(
+                  8,
+                  Math.min(innerHeight - node.offsetHeight - 8, tile.top),
+                ) + "px";
+            }
+          }}
+        >
+          <strong>{card?.name}</strong>
+          {alternatives.map(({ label, i }, j) => (
+            <button key={i} onClick={() => submit(i)}>
+              {label ?? "Play option " + (j + 1)}
+            </button>
+          ))}
+          <button onClick={() => set({ card: index })}>Cancel</button>
+        </dialog>
+      )}
       <Hand
+        drop={playAt}
         catalog={catalog}
         view={v}
         chosen={(i) => (opening ? Boolean(mask & (1 << i)) : index === i)}
@@ -393,9 +471,9 @@ export function Match({ catalog, v, submit, setup }: Props) {
               <h2>Defeat the opposing Heroes</h2>
               <p>
                 Move one adjacent Hex per AP. Select a Card, then a highlighted
-                Hex. Summon beside your Hero. New Units start with half AP
-                rounded down. Occupy the central Mana Well for +1 Mana next
-                turn.
+                Hex, or drag a Card directly onto a gold Hex. Summon beside your
+                Hero. New Units start with half AP rounded down. Occupy the
+                central Mana Well for +1 Mana next turn.
               </p>
               <p>
                 Each piece can attack once for 1 AP. Defenders in range counter

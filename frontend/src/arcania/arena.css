@@ -691,3 +691,39 @@ dialog p {
 .spatial .hex.legal .points {
   border-color: var(--gold);
 }
+.hex.legal.aim,
+.spatial .hex.legal.aim:before {
+  background: #ffda8b88;
+  box-shadow: inset 0 0 28px #fff1bd;
+}
+.hex.legal.aim:after {
+  background: #ffda8b88;
+}
+.target-list {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-height: 7rem;
+  overflow: auto;
+  margin-top: 6px;
+}
+.actions .target-list button {
+  padding: 4px 8px;
+  font-size: 0.85rem;
+}
+.target-menu {
+  position: fixed;
+  margin: 0;
+  display: grid;
+  padding: 12px;
+  gap: 6px;
+  border-radius: 10px;
+  max-height: 80dvh;
+  min-width: 175px;
+}
+.target-menu::backdrop {
+  background: #010a1233;
+}
+.target-menu strong {
+  color: var(--gold);
+}

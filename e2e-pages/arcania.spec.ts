@@ -1,30 +1,11 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 test("deal, move, summon, spend entry AP and restore the board", async ({
   page,
 }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.addInitScript(() => {
-    if (!localStorage.getItem("arcania.match")) {
-      localStorage.setItem(
-        "arcania.match",
-        JSON.stringify({
-          setup: {
-            version: 1,
-            seed: 42,
-            seats: [
-              { hero: 0, deck: 0, counts: null },
-              { hero: 1, deck: 1, counts: null },
-            ],
-            solo: true,
-          },
-          commands: [],
-        }),
-      );
-    }
-  });
-  await page.goto("arcania.html");
+  await deal(page);
   const hand = page.getByRole("region", { name: "Your hand" });
   const arena = page.getByRole("region", { name: "Hex arena" });
   await expect(hand.getByRole("button")).toHaveCount(7);
@@ -101,6 +82,11 @@ test("deal, move, summon, spend entry AP and restore the board", async ({
     arena.getByRole("button", { name: /Runekeeper Seat 1 Hex 0, 2/ }),
   ).toBeVisible();
   await hand.getByRole("button", { name: /Rune Bruiser/ }).click();
+  await expect(
+    page
+      .getByRole("group", { name: "Play options" })
+      .getByRole("button", { name: "Hex 0, 1" }),
+  ).toBeVisible();
   await arena.getByRole("button", { name: "Target Hex 0, 1" }).click();
   const pass = page.getByRole("button", { name: "Pass priority" });
   for (let response = 0; response < 2; response++) {
@@ -256,3 +242,136 @@ test("fit the board and keep all opening titles accessible on resize", async ({
   await expect(buttons.nth(1)).toBeFocused();
   await expect(buttons.nth(1).locator(".face")).toBeInViewport({ ratio: 1 });
 });
+
+async function deal(page: Page) {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("arcania.match")) {
+      localStorage.setItem(
+        "arcania.match",
+        JSON.stringify({
+          setup: {
+            version: 1,
+            seed: 42,
+            seats: [
+              { hero: 0, deck: 0, counts: null },
+              { hero: 1, deck: 1, counts: null },
+            ],
+            solo: true,
+          },
+          commands: [],
+        }),
+      );
+    }
+  });
+  await page.goto("arcania.html");
+}
+
+for (const multiple of [false, true]) {
+  test(
+    multiple
+      ? "drop waits for a choice when two plays share a Hex"
+      : "drag previews legal Hexes and only commits on a legal drop",
+    async ({ page }, info) => {
+      if (multiple) {
+        // The current catalog has one play per Card and Hex. Simulate a second
+        // option at the projection boundary without changing the engine.
+        await page.route("**/rune_lanes_browser.js", async (route) => {
+          const response = await route.fetch();
+          await route.fulfill({
+            response,
+            body:
+              (await response.text()) +
+              `
+          const project = Arcania.prototype.view;
+          Arcania.prototype.view = function() {
+            const v = JSON.parse(project.call(this));
+            for (const c of [...v.choices]) {
+              if (c.intent.Play === 0) {
+                c.label = "First option";
+                v.choices.push({...c,label:"Second option"});
+              }
+            }
+            return JSON.stringify(v);
+          };`,
+          });
+        });
+      }
+      await deal(page);
+      await page.getByRole("button", { name: "Keep hand" }).click();
+      await expect(
+        page.getByRole("button", { name: "Start attacks" }),
+      ).toBeVisible();
+      if (multiple)
+        await page.getByRole("button", { name: "Switch to 2D" }).click();
+      const card = page.locator(".slot").first();
+      const saved = () =>
+        page.evaluate(() => localStorage.getItem("arcania.match"));
+      const before = await saved();
+      const touch =
+        info.project.name === "mobile"
+          ? await page.context().newCDPSession(page)
+          : undefined;
+      async function lift() {
+        if (touch) {
+          const start = await card.boundingBox();
+          if (!start) throw new Error("Missing hand");
+          const x = start.x + start.width / 2,
+            y = start.y + start.height / 2;
+          await touch.send("Input.dispatchTouchEvent", {
+            type: "touchStart",
+            touchPoints: [{ x, y }],
+          });
+          await touch.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x, y: y - 80 }],
+          });
+        } else {
+          await card.hover();
+          await page.mouse.down();
+          await page.mouse.move(160, 160, { steps: 5 });
+        }
+        await expect(page.locator(".drag-card")).toBeVisible();
+        await expect(page.locator(".hex.legal").first()).toBeVisible();
+      }
+      async function move(x: number, y: number) {
+        if (touch)
+          await touch.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x, y }],
+          });
+        else await page.mouse.move(x, y, { steps: 6 });
+      }
+      async function release() {
+        if (touch)
+          await touch.send("Input.dispatchTouchEvent", {
+            type: "touchEnd",
+            touchPoints: [],
+          });
+        else await page.mouse.up();
+      }
+      await lift();
+      await move(1, 1);
+      await release();
+      await expect(page.locator(".drag-card")).toHaveCount(0);
+      await expect(page.locator(".hex.legal")).toHaveCount(0);
+      expect(await saved()).toEqual(before);
+      await lift();
+      const target = page.locator(".hex.legal").first();
+      const box = await target.boundingBox();
+      if (!box) throw new Error("Missing drop target");
+      await move(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(page.locator(".hex.legal.aim")).toHaveCount(1);
+      await page.screenshot({ path: info.outputPath("drag.png") });
+      await release();
+      if (multiple) {
+        const menu = page.getByRole("dialog", { name: "Choose an action" });
+        await expect(menu.getByText("Second option")).toBeVisible();
+        expect(await saved()).toEqual(before);
+        await menu.getByText("First option").click();
+        await expect(menu).toHaveCount(0);
+      }
+      await expect.poll(saved).not.toEqual(before);
+      await expect(page.locator(".slot[aria-pressed=true]")).toHaveCount(0);
+    },
+  );
+}

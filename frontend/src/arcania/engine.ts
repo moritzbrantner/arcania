@@ -75,7 +75,7 @@ export type View = {
   drops: Feature[];
   stack: { name: string; speed: number; target: Hex; owner: number }[];
   hand: { card: number; reason: string }[];
-  choices: { intent: Intent; to: Hex }[];
+  choices: { intent: Intent; to: Hex; label?: string }[];
 };
 type Runtime = {
   save(): string;
