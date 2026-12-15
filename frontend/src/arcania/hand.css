@@ -175,7 +175,8 @@
 }
 @keyframes present {
   from {
-    transform: translateY(90px) scale(0.86) rotate(var(--angle));
+    transform: translate(calc(-1 * var(--preview-left) - 24px), 112px)
+      scale(0.8) rotate(var(--angle));
   }
 }
 @media (max-width: 1210px), (max-aspect-ratio: 1/1) {

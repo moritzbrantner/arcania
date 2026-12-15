@@ -69,6 +69,19 @@ test("deal, move, summon, spend entry AP and restore the board", async ({
     animations: "disabled",
     path: info.outputPath("preview.png"),
   });
+  for (const index of [1, 0, 3]) {
+    const slots = hand.getByRole("button");
+    await slots.nth(index).hover();
+    await expect
+      .poll(() =>
+        slots.nth(index).evaluate((slot) => {
+          const preview = slot.querySelector(".face")!.getBoundingClientRect();
+          const next = slot.nextElementSibling!.querySelector(".face")!;
+          return next.getBoundingClientRect().left - preview.right;
+        }),
+      )
+      .toBeGreaterThan(0);
+  }
   await page.mouse.move(1, 1);
   await expect(wording).toHaveCount(0);
   await expect(hand.getByRole("button", { pressed: true })).toHaveCount(0);

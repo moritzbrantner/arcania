@@ -20,8 +20,8 @@ export function Hand({ catalog, view, chosen, choose }: Props) {
   const hand = useRef<HTMLElement>(null);
   const raisedSlot = useRef<HTMLButtonElement>(null);
 
-  // The slot stays stationary as neighboring Cards move. Align the preview
-  // with its center, clamping it to the visible portion of a scrollable hand.
+  // The slot stays stationary as neighboring Cards move. Keep the right edge
+  // clear. At the left boundary, move the remaining fan to make room.
   useLayoutEffect(() => {
     const strip = hand.current;
     const slot = raisedSlot.current;
@@ -33,10 +33,12 @@ export function Hand({ catalog, view, chosen, choose }: Props) {
       const { left, right } = strip.getBoundingClientRect();
       const box = slot.getBoundingClientRect();
       const width = face.clientWidth + 2;
+      const preferred = box.right - width - 6;
       const x = Math.min(
         right - width - 5,
-        Math.max(left + 5, box.left + (box.width - width) / 2),
+        Math.max(left + 5, preferred),
       );
+      strip.style.setProperty("--clearance", Math.max(0, x - preferred) + "px");
       slot.style.setProperty("--preview-left", x - box.left + "px");
     };
     align();
@@ -44,6 +46,7 @@ export function Hand({ catalog, view, chosen, choose }: Props) {
     observer.observe(strip);
     strip.addEventListener("scroll", align);
     return () => {
+      strip.style.removeProperty("--clearance");
       observer.disconnect();
       strip.removeEventListener("scroll", align);
     };
@@ -83,7 +86,9 @@ export function Hand({ catalog, view, chosen, choose }: Props) {
           const style = {
             "--angle": arc * 10 + "deg",
             "--dip": arc * arc * 32 + "px",
-            "--shift": Math.sign(distance) * proximity * 54 + "px",
+            "--shift": distance > 0
+              ? `calc(var(--clearance, 0px) + ${proximity * 66}px)`
+              : -proximity * 54 + "px",
             "--lift": proximity * 22 + "px",
             "--scale": 1 + proximity * 0.09,
           } as CSSProperties;
