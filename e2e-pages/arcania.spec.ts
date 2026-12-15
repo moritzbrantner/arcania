@@ -38,11 +38,31 @@ test("deal, move, summon, spend entry AP and restore the board", async ({
       page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     )
     .toBe(true);
+  await expect(arena.locator("canvas")).toBeVisible();
+  await expect(hand.getByText("Heal an ally for 3.")).toBeVisible();
+  const discard = page.getByRole("button", {
+    name: /Inspect discard pile for Seat 1/,
+  });
+  expect((await discard.boundingBox())?.width).toBeLessThan(62);
+  await discard.click();
+  await expect(
+    page.getByRole("heading", { name: "Discard pile · 0" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
   await page.screenshot({
     path: info.outputPath("movement.png"),
     fullPage: true,
   });
-  await arena.getByRole("button", { name: /Runekeeper/ }).click();
+  const hero = arena.getByRole("button", { name: /Runekeeper/ });
+  const base = await hero.boundingBox();
+  if (!base) {
+    throw new Error("Missing Hero base");
+  }
+  // The head of the 3D miniature projects above the base Hex.
+  await page.mouse.click(base.x + base.width / 2, base.y - base.height * 0.22);
+  await expect(
+    arena.getByRole("button", { name: "Target Hex 0, 2" }),
+  ).toBeVisible();
   await arena.getByRole("button", { name: "Target Hex 0, 2" }).click();
   await page.reload();
   await expect(
@@ -150,4 +170,29 @@ test("resolve lethal counterdamage, reload the result and begin again", async ({
   await expect(
     page.getByRole("region", { name: "Hex arena" }).getByRole("button"),
   ).toHaveCount(61);
+});
+
+test("2D fallback keeps the same actions when WebGL is unavailable", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      value: function (type: string, ...rest: unknown[]) {
+        if (type === "webgl2") {
+          return null;
+        }
+        return Reflect.apply(original, this, [type, ...rest]);
+      },
+    });
+  });
+  await page.goto("arcania.html");
+  await page.getByRole("button", { name: "Start match" }).click();
+  await expect(page.getByText("3D unavailable · using 2D")).toBeVisible();
+  await page.getByRole("button", { name: "Keep hand" }).click();
+  await expect(
+    page.getByRole("button", { name: "Start attacks" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Runekeeper Seat 1/ }).click();
+  await page.getByRole("button", { name: "Target Hex 0, 2" }).click();
 });

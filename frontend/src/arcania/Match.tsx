@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Layers, Heart, Diamond, BookOpen } from "lucide-react";
+import { useCallback, useState } from "react";
+import { brief } from "./brief";
+import { Archive, Layers, Heart, Diamond, BookOpen } from "lucide-react";
 import { Arena, Art, illustration, same } from "./Arena";
 import type { Catalog, Hex, Intent, View } from "./engine";
 type Pick = { card: number } | { pos: Hex; activation?: Intent };
@@ -15,11 +16,29 @@ export function Match({ catalog, v, submit, setup }: Props) {
   const [mask, swap] = useState(0);
   const [pile, inspect] = useState<number>();
   const [help, guide] = useState(false);
+  const [previous, remember] = useState(v);
+  const [spatial, show3d] = useState(() => {
+    const saved = localStorage.getItem("arcania.board");
+    return saved
+      ? saved === "3d"
+      : !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  });
+  const [unavailable, notice] = useState(false);
+  const fallback = useCallback(() => {
+    show3d(false);
+    notice(true);
+  }, []);
+  if (previous !== v) {
+    remember(v);
+    set(undefined);
+    swap(0);
+  }
   const find = (action: Intent) =>
     v.choices.findIndex((c) => equal(c.intent, action));
   const opening = v.phase === "Mulligan";
   const viewer = v.seats[v.viewer];
-  const index = pick && "card" in pick ? pick.card : undefined;
+  const index =
+    previous === v && pick && "card" in pick ? pick.card : undefined;
   const pos = pick && "pos" in pick ? pick.pos : undefined;
   const card =
     index === undefined ? undefined : catalog.cards[v.hand[index].card];
@@ -158,6 +177,16 @@ export function Match({ catalog, v, submit, setup }: Props) {
         <div className="turn">
           Turn {v.seats[v.active].turns || 1} <span>✦</span> {v.phase}
         </div>
+        <button
+          aria-label={spatial ? "Switch to 2D" : "Switch to 3D"}
+          onClick={() => {
+            localStorage.setItem("arcania.board", spatial ? "2d" : "3d");
+            notice(false);
+            show3d(!spatial);
+          }}
+        >
+          {spatial ? "2D" : "3D"}
+        </button>
         <button onClick={() => guide(true)} aria-label="How to play">
           <BookOpen size={18} />
         </button>
@@ -186,15 +215,28 @@ export function Match({ catalog, v, submit, setup }: Props) {
                 {s.mana}
                 <Layers />
                 {s.pile}
+                <button
+                  aria-label={
+                    "Inspect discard pile for Seat " +
+                    (i + 1) +
+                    ", " +
+                    s.discard.length +
+                    " Cards"
+                  }
+                  title="Inspect discard pile"
+                  onClick={() => inspect(i)}
+                >
+                  <Archive />
+                  {s.discard.length}
+                </button>
               </div>
             </div>
-            <button onClick={() => inspect(i)}>
-              Discard · {s.discard.length}
-            </button>
           </section>
         ))}
       </aside>
       <Arena
+        spatial={spatial}
+        onFail={fallback}
         catalog={catalog}
         v={v}
         selected={pos}
@@ -280,6 +322,7 @@ export function Match({ catalog, v, submit, setup }: Props) {
                 Use {a.name}
               </button>
             ))}
+            {unavailable && <small>3D unavailable · using 2D</small>}
             <div role="status">{instruction()}</div>
             {discard >= 0 && (
               <button onClick={() => submit(discard)}>
@@ -322,6 +365,7 @@ export function Match({ catalog, v, submit, setup }: Props) {
                 <b>{data.cost}</b>
                 <strong>{data.name}</strong>
                 <small>{opening && chosen ? "Replace" : data.kind.type}</small>
+                <span className="effect">{brief(data)}</span>
                 {legal && <span className="ready" />}
               </button>
             );

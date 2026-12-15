@@ -21,4 +21,8 @@ The old engine remains reachable through prior matches and other products. Do no
 3. Exercise the new board in hosted, replay, keyboard and 3D contexts before removing `frontend/src/pages/MatchPage.tsx`, `frontend/src/pages/match/`, `frontend/src/components/board/Board.tsx`, `frontend/src/Board3D/` and their styles and art. Remove the earlier browser match entry in `frontend/src/browser/engine.ts` when saved matches can be replayed.
 4. Replace version-specific Turn Flow, Combat and Deck Rules text in `frontend/src/wiki/wikiContent.ts`, tutorial fixtures and the earlier README instructions at cutover. Retain historical ADRs and mark superseded decisions. The new in-game guide describes this version only.
 
-Current limitations include shared illustration families for Cards, English text and a 2D board. No published feature blocks shots, supplies a second summon origin or applies Rooted. The engine defines these effects without changing any published Card.
+Current limitations include shared illustration families for Cards and English text. No published feature blocks shots, supplies a second summon origin or applies Rooted. The engine defines these effects without changing any published Card.
+
+## Board presentation
+
+The Arcania entry point follows ADR 0007 with a fixed orthographic React Three Fiber board and procedural miniatures. The requested 3D default also applies on mobile. Reduced motion starts in 2D, and an explicit choice is stored separately from the match. Missing WebGL or context loss returns play to 2D. The Hex buttons, badges and 3D geometry use the same camera framing and the same projected choices. Short Card descriptions derive from published effect fields. Selecting a Card shows its complete wording.

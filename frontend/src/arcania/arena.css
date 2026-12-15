@@ -153,10 +153,14 @@ small {
 .match {
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: clamp(210px, 20vw, 310px) 1fr clamp(230px, 21vw, 320px);
-  grid-template-rows: 64px minmax(400px, 1fr) clamp(175px, 24vh, 240px);
+  grid-template-columns: clamp(225px, 19vw, 285px) minmax(0, 1fr) clamp(
+      210px,
+      18vw,
+      275px
+    );
+  grid-template-rows: 56px minmax(330px, 1fr) clamp(221px, 30vh, 285px);
   align-items: center;
-  padding: 0 3vw;
+  padding: 0 1.8vw;
   gap: 0 1.5vw;
   background: linear-gradient(
     #030f19aa,
@@ -196,17 +200,19 @@ header button {
   margin: 0 12px;
 }
 .roster {
+  align-self: start;
+  margin-top: 12px;
   display: grid;
   gap: 16px;
 }
 .seat {
   display: grid;
-  grid-template-columns: 30% auto;
+  grid-template-columns: 24% auto;
   align-items: center;
-  gap: 8px 12px;
+  gap: 8px;
   background: linear-gradient(100deg, #02141bea, #041319a6);
   border-left: 2px solid var(--team);
-  padding: 14px;
+  padding: 10px;
   box-shadow: 0 8px 26px #0002;
 }
 .seat.active {
@@ -220,23 +226,32 @@ header button {
   border-radius: 50%;
 }
 .seat button {
-  grid-column: 1/-1;
-  font-size: 0.8rem;
-  padding: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 2px;
+  font: inherit;
+  color: var(--muted);
+  padding: 2px 4px;
   background: transparent;
+  border-color: transparent;
+}
+.seat button:hover {
+  border-color: var(--line);
+  color: var(--gold);
 }
 .stats {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 0.92rem;
+  gap: 3px;
+  font-size: 0.86rem;
   font-weight: 600;
 }
 .stats svg {
   width: 14px;
   color: var(--gold);
 }
-.stats svg:first-child {
+.stats > svg:first-child {
   color: #ff978d;
 }
 .stats svg:nth-child(2) {
@@ -244,7 +259,7 @@ header button {
 }
 .arena {
   position: relative;
-  width: min(100%, calc((100dvh - 275px) * 1.07));
+  width: min(100%, calc((100dvh - 305px) * 1.07));
   min-width: min(100%, 390px);
   aspect-ratio: 1.1;
   margin: auto;
@@ -348,13 +363,47 @@ header button {
 .drop {
   width: 16px;
 }
+.spatial {
+  width: min(100%, calc((100dvh - clamp(221px, 30vh, 285px) - 56px) * 1.36));
+  min-width: min(100%, 420px);
+}
+.spatial .hex {
+  background: transparent;
+  aspect-ratio: auto;
+}
+.spatial .hex:before,
+.spatial .hex:after {
+  display: none;
+}
+.spatial .hex:hover,
+.spatial .hex:focus-visible {
+  background: #ffefb440;
+}
+.spatial .token {
+  width: 93%;
+  height: 100%;
+}
+.spatial .life {
+  bottom: 8%;
+  left: 28%;
+}
+.spatial .points {
+  top: auto;
+  bottom: 8%;
+  right: 13%;
+}
+.spatial .hex.legal {
+  box-shadow: inset 0 0 22px #ffc6428c;
+}
 .actions {
+  align-self: start;
+  margin-top: 12px;
   background: linear-gradient(120deg, #061a21ea, #06161cec);
   border-block: 1px solid var(--line);
-  padding: clamp(13px, 1.5vw, 25px);
+  padding: clamp(12px, 1.2vw, 20px);
   display: grid;
   gap: 10px;
-  max-height: 65dvh;
+  max-height: max(310px, calc(100dvh - clamp(221px, 30vh, 285px) - 75px));
   overflow: auto;
   box-shadow: 0 10px 24px #0003;
 }
@@ -417,10 +466,12 @@ header button {
 }
 .card {
   flex: none;
-  width: clamp(108px, min(11vw, 15vh), 160px);
+  width: clamp(148px, 12.25vw, 205px);
+  height: clamp(192px, 26.5vh, 251px);
+  overflow: hidden;
   padding: 4px;
   display: grid;
-  grid-template-rows: auto 2.4em auto;
+  grid-template-rows: minmax(0, 1fr) auto auto 3.35em;
   align-items: center;
   position: relative;
   background: linear-gradient(#264648, #091820);
@@ -431,12 +482,30 @@ header button {
 .card .art {
   width: 100%;
   aspect-ratio: 1;
-  clip-path: inset(9% 0 9% round 3px);
-  margin: -9% 0;
+  align-self: center;
+  clip-path: inset(0 round 5px);
 }
 .card strong {
-  font-size: clamp(0.88rem, 1.14vw, 1.08rem);
+  padding: 6px 0 3px;
+  font-size: clamp(1rem, 1.24vw, 1.23rem);
   line-height: 1.05;
+}
+.card strong,
+.card small,
+.effect {
+  background: #0b1c25;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.effect {
+  display: grid;
+  align-items: center;
+  font-size: clamp(13px, 1vw, 15px);
+  line-height: 1.16;
+  color: #e5ece8;
+  padding: 1px 5px 5px;
+  text-wrap: balance;
 }
 .card b {
   position: absolute;
@@ -458,7 +527,7 @@ header button {
 }
 .card .ready {
   position: absolute;
-  bottom: -2px;
+  bottom: 0;
   left: 20%;
   width: 60%;
   height: 3px;
@@ -490,7 +559,7 @@ dialog p {
 @media (max-width: 1000px) {
   .match {
     padding: 0 1vw;
-    grid-template-columns: 180px 1fr 200px;
+    grid-template-columns: 174px minmax(0, 1fr) 190px;
     gap: 0 8px;
   }
   .seat {
@@ -514,7 +583,7 @@ dialog p {
   }
   header {
     padding-bottom: 6px;
-    gap: 5px;
+    gap: 4px;
   }
   header h1 {
     display: none;
@@ -522,11 +591,20 @@ dialog p {
   .turn {
     position: static;
     transform: none;
-    font-size: 1.05rem;
+    font-size: 0.96rem;
     margin-right: auto;
   }
   .turn span {
     margin: 0 4px;
+  }
+  header button {
+    padding: 5px 7px;
+    font-size: 0.81rem;
+  }
+  .roster,
+  .actions {
+    margin: 0;
+    align-self: stretch;
   }
   .roster {
     display: flex;
@@ -556,6 +634,9 @@ dialog p {
     width: min(100%, 44vh);
     min-width: min(100%, 290px);
     margin: auto;
+  }
+  .arena.spatial {
+    width: min(100%, 64vh);
   }
   .actions {
     display: flex;
@@ -605,10 +686,11 @@ dialog p {
     padding-top: 12px;
   }
   .card {
-    width: 96px;
+    width: 142px;
+    height: 191px;
   }
   .card strong {
-    font-size: 0.85rem;
+    font-size: 1rem;
   }
   .loadouts {
     gap: 5px;
@@ -667,4 +749,49 @@ dialog p {
 .editor button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+@media (min-width: 781px) {
+  .roster:has(.seat:nth-child(4)) {
+    gap: 4px;
+  }
+  .roster:has(.seat:nth-child(4)) .seat {
+    padding-block: 3px;
+  }
+}
+
+.spatial .hex:has(.token) {
+  clip-path: none;
+  pointer-events: none;
+}
+.spatial .hex:has(.token):before {
+  display: block;
+  background: transparent;
+  pointer-events: auto;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.spatial .token:before {
+  content: "";
+  position: absolute;
+  inset: -56% 24% 40%;
+  pointer-events: auto;
+}
+.spatial .hex:has(.token):is(:focus-visible, :hover) {
+  background: transparent;
+}
+.spatial .hex:has(.token):is(:focus-visible, :hover):before {
+  background: #ffefb43d;
+}
+.spatial .hex:has(.token):focus-visible .token {
+  outline: 2px solid white;
+}
+.spatial .hex:has(.token).legal {
+  box-shadow: none;
+}
+.spatial .hex.legal .life,
+.spatial .hex.legal .points {
+  border-color: var(--gold);
+}
+.effect {
+  white-space: pre-line;
 }

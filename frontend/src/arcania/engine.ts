@@ -22,10 +22,7 @@ export type Card = {
   cost: number;
   rarity: string;
   text: string;
-  kind: {
-    type: "unit" | "item" | "building" | "spell";
-    effect?: { type: string };
-  };
+  kind: import("./brief").Kind;
 };
 type Hero = {
   name: string;

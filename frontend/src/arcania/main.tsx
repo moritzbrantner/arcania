@@ -9,7 +9,7 @@ function App({ engine }: { engine: Engine }) {
   const [setup, configure] = useState(false);
   const [locked, lock] = useState(true);
   const [error, report] = useState("");
-  const [revision, update] = useState(0);
+
   function apply(action: () => View | null) {
     try {
       const result = action();
@@ -18,7 +18,7 @@ function App({ engine }: { engine: Engine }) {
       }
       setView(result);
       configure(false);
-      update((i) => i + 1);
+
       report("");
     } catch (e) {
       report(String(e));
@@ -88,7 +88,6 @@ function App({ engine }: { engine: Engine }) {
   }
   return (
     <Match
-      key={revision}
       v={view}
       catalog={engine.catalog}
       submit={submit}

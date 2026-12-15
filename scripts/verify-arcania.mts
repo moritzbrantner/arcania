@@ -16,6 +16,9 @@ try {
   await expect(
     page.getByRole("region", { name: "Hex arena" }).getByRole("button"),
   ).toHaveCount(37);
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Switch to 2D" }).click();
+  await expect(page.locator("canvas")).toHaveCount(0);
   await page.evaluate(async () => {
     for (const element of [document.body, document.querySelector(".art")]) {
       if (!element) {
@@ -36,6 +39,8 @@ try {
   await expect(
     page.getByRole("button", { name: "Start attacks" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Switch to 3D" }).click();
+  await expect(page.locator("canvas")).toBeVisible();
   expect(errors).toEqual([]);
 } finally {
   await browser.close();
