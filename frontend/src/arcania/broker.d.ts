@@ -1,15 +1,9 @@
-export class Lobby extends EventTarget {
-  constructor(options: {
-    apiBase: string;
-    topology: "host";
-    iceServers: RTCIceServer[];
-  });
-  host(size: number): Promise<void>;
+export class PeerSession extends EventTarget {
+  constructor(options: { apiBase: string; iceServers: RTCIceServer[] });
+  host(): Promise<void>;
   join(code: string): Promise<void>;
   displayCode: string;
-  hostParticipantId: string;
-  maxParticipants: number;
-  sendReliable(peerId: string, data: unknown): void;
+  signaling: WebSocket | null;
+  sendReliable(data: unknown): void;
   close(): void;
 }
-export function refreshTurnIceServers(session: Lobby): Promise<unknown>;

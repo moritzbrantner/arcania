@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type WebSocket } from "@playwright/test";
 
 // Keep short-lived signaling credentials out of traces and CI artifacts.
 test.use({ trace: "off", screenshot: "off", reducedMotion: "reduce" });
@@ -13,8 +13,27 @@ test("two browsers broker a Duel, alternate priority and leave without overwriti
   );
   const guest = await browser.newPage({ reducedMotion: "reduce" });
   const origin = "https://moritzbrantner.github.io/arcania/";
+  const sockets: WebSocket[] = [];
+  const requests: string[] = [];
   try {
     for (const player of [page, guest]) {
+      player.on("websocket", (socket) => sockets.push(socket));
+      player.on("request", (request) => {
+        const url = new URL(request.url());
+        if (url.hostname.endsWith("moenarch.com")) requests.push(url.pathname);
+      });
+      await player.addInitScript(() => {
+        const Native = window.RTCPeerConnection;
+        window.RTCPeerConnection = class extends Native {
+          constructor(config?: RTCConfiguration) {
+            super(config);
+            for (const server of this.getConfiguration().iceServers ?? []) {
+              if ([server.urls].flat().some((url) => !url.startsWith("stun:")))
+                throw Error("Duel configured a relay");
+            }
+          }
+        };
+      });
       if (!process.env.ARCANIA_PAGES_URL) {
         // Use the built site under the configured Pages origin. Broker HTTP, WSS
         // and peer traffic all use their real transports.
@@ -44,6 +63,14 @@ test("two browsers broker a Duel, alternate priority and leave without overwriti
     await expect(keep(page)).toBeVisible({ timeout: 18000 });
     await expect(guest.getByText("Opponent to act")).toBeVisible();
     await expect(keep(guest)).toHaveCount(0);
+    expect(sockets).toHaveLength(2);
+    await expect.poll(() => sockets.every((s) => s.isClosed())).toBe(true);
+    expect(requests).toEqual([
+      "/rooms",
+      expect.stringMatching(/^\/rooms\/[^/]+\/join$/),
+    ]);
+    for (const player of [page, guest])
+      await player.route("https://moenarch.com/**", (route) => route.abort());
     await keep(page).click();
     await keep(guest).click();
     await page.getByRole("button", { name: "Start attacks" }).click();
@@ -52,6 +79,8 @@ test("two browsers broker a Duel, alternate priority and leave without overwriti
       guest.getByRole("button", { name: "Start attacks" }),
     ).toBeVisible();
     await expect(page.getByText("Opponent to act")).toBeVisible();
+    expect(sockets).toHaveLength(2);
+    expect(requests).toHaveLength(2);
     await guest.getByRole("button", { name: "Leave Duel" }).click();
     await expect(page.getByText("Duel ended")).toBeVisible();
     expect(
