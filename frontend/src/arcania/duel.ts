@@ -1,4 +1,4 @@
-import { Lobby, refreshTurnIceServers } from "./broker.js";
+import { PeerSession } from "./broker.js";
 import type { Engine, Loadout, View } from "./engine";
 
 const protocol = "arcania-duel/1";
@@ -57,13 +57,12 @@ export function connectDuel(
   updates: Updates,
 ) {
   const seat = code === undefined ? 0 : 1;
-  const lobby = new Lobby({
+  const session = new PeerSession({
     apiBase: "https://moenarch.com",
-    topology: "host",
     iceServers: [{ urls: "stun:turn.moenarch.com:3478" }],
   });
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  let peer: string | undefined, game: Duel | undefined, view: View | undefined;
+  let game: Duel | undefined, view: View | undefined;
   let closed = false;
   const timeout = setTimeout(
     () => fail("Invitation timed out. Create a new Duel."),
@@ -73,7 +72,7 @@ export function connectDuel(
     if (closed) return;
     closed = true;
     clearTimeout(timeout);
-    lobby.close();
+    session.close();
     game?.close();
   }
   function fail(message: string) {
@@ -82,8 +81,7 @@ export function connectDuel(
     if (view?.winner == null) updates.error(message);
   }
   function send(body: object) {
-    if (!peer) throw Error("Opponent unavailable");
-    lobby.sendReliable(peer, {
+    session.sendReliable({
       protocol,
       version: engine.catalog.version,
       ...body,
@@ -119,77 +117,72 @@ export function connectDuel(
     } else throw Error("Unexpected Duel message.");
     render();
   }
-  function listen(
-    name: string,
-    handler: (d: {
-      peerId: string;
-      kind: string;
-      data: unknown;
-      state: string;
-    }) => void,
-  ) {
-    lobby.addEventListener(name, (e) => {
-      if (closed) return;
-      try {
-        handler((e as CustomEvent).detail);
-      } catch {
-        fail("Invalid or incompatible Duel. Reload both games and try again.");
+  // Each peer sends its greeting only after its broker socket has closed.
+  // The other browser may finish closing first, so buffer one greeting.
+  let channelOpen = false;
+  let detached = false;
+  let early: { data: unknown } | undefined;
+  function guarded(action: () => void) {
+    if (closed) return;
+    try {
+      action();
+    } catch {
+      fail("Invalid or incompatible Duel. Reload both games and try again.");
+    }
+  }
+  function startDirect() {
+    guarded(() => {
+      detached = true;
+      send({ type: "ready", loadout, seed: seat === 0 ? seed : undefined });
+      if (early) {
+        receive(early.data);
+        early = undefined;
       }
     });
   }
-  // The reliable channel can deliver the remote greeting before both local channels are ready.
-  let early: { peerId: string; data: unknown } | undefined;
-  listen("peer-ready", ({ peerId }) => {
-    if (
-      peer ||
-      lobby.maxParticipants !== 2 ||
-      (seat === 1 && peerId !== lobby.hostParticipantId)
-    )
-      throw Error();
-    peer = peerId;
-    send({ type: "ready", loadout, seed: seat === 0 ? seed : undefined });
-    if (early) {
-      if (early.peerId !== peer) throw Error();
-      receive(early.data);
-      early = undefined;
-    }
+  session.addEventListener("channel-open", (event) => {
+    if (closed || (event as CustomEvent).detail.kind !== "reliable") return;
+    channelOpen = true;
+    const socket = session.signaling;
+    if (!socket || socket.readyState === WebSocket.CLOSED) return startDirect();
+    socket.addEventListener("close", startDirect, { once: true });
+    socket.close(1000, "peer-to-peer-ready");
   });
-  listen("reliable", ({ peerId, data }) => {
-    if (!peer && !early) {
-      early = { peerId, data };
-      return;
-    }
-    if (peerId !== peer) throw Error();
-    receive(data);
-  });
-  listen("channel-close", ({ kind }) => {
-    if (kind === "reliable")
+  session.addEventListener("reliable", (event) =>
+    guarded(() => {
+      const data = (event as CustomEvent).detail;
+      if (detached) receive(data);
+      else if (!early) early = { data };
+      else throw Error("Unexpected message before setup completed");
+    }),
+  );
+  session.addEventListener("channel-close", (event) => {
+    if ((event as CustomEvent).detail.kind === "reliable")
       fail("Opponent disconnected. Start a new Duel to play again.");
   });
-  listen("peer-recovery-exhausted", () =>
-    fail("Could not reach your opponent. Check your connection."),
-  );
-  listen("statechange", ({ state }) => {
-    if (!peer && state === "reconnect-exhausted")
-      fail("Lost contact with moenarch.com.");
+  session.addEventListener("statechange", (event) => {
+    if ((event as CustomEvent).detail.state === "failed")
+      fail(
+        "Direct connection failed. Try another network or a new invitation.",
+      );
   });
-  const setup = code === undefined ? lobby.host(2) : lobby.join(code);
+  session.addEventListener("signaling-closed", () => {
+    if (!channelOpen) fail("Lost contact with moenarch.com before connecting.");
+  });
+  const setup = code === undefined ? session.host() : session.join(code);
   setup
     .then(() => {
-      if (closed) return;
-      if (lobby.maxParticipants !== 2)
-        return fail("Use a two-player Arcania invitation.");
-      updates.room(lobby.displayCode);
-      // Direct connectivity remains available if relay credentials are unavailable.
-      void refreshTurnIceServers(lobby).catch(() => {});
+      if (closed) return session.close();
+      updates.room(session.displayCode);
     })
-    .catch(() =>
+    .catch(() => {
+      session.close();
       fail(
         code
-          ? "Could not join. Check the code, lobby availability and connection."
+          ? "Could not join. Check the code, room availability and connection."
           : "Could not create a Duel. Check your connection to moenarch.com.",
-      ),
-    );
+      );
+    });
   return {
     close,
     submit(number: number, index: number) {

@@ -1,6 +1,6 @@
 # Arcania
 
-[Play on GitHub Pages](https://moritzbrantner.github.io/arcania/). Choose **Solo** to face a bot, **Bots** to watch two bots, or **Online** to play a friend. In Online, choose a Hero, deck and Rune, then **Create Duel**. Share the link or code. Your friend chooses a loadout and presses **Join Duel**. Keep both tabs open. [Online Duels](docs/adr/0037-arcania-online-duels.md) are for trusted players because both browsers simulate the match and can reconstruct both hands.
+[Play on GitHub Pages](https://moritzbrantner.github.io/arcania/). Choose **Solo** to face a bot, **Bots** to watch two bots, or **Online** to play a friend. In Online, choose a Hero, deck and Rune, then **Create Duel**. Share the link or code. Your friend chooses a loadout and presses **Join Duel**. Keep both tabs open. moenarch.com brokers setup only. Play requires a direct WebRTC connection between the two browsers. [Online Duels](docs/adr/0037-arcania-online-duels.md) are for trusted players because both browsers simulate the match and can reconstruct both hands.
 
 Run `bun install --frozen-lockfile`, install the Rust `wasm32-unknown-unknown` target and wasm-bindgen-cli 0.2.130, then run `bun run arcania`. Arcania opens at `/`. The Pages build serves it at `/arcania/`. The previous `arcania.html` bookmark redirects to the same game.
 

@@ -91,8 +91,10 @@ export function Setup({
         <p>
           Choose your loadout, then invite a friend or join with their code.
           <br />
-          Both browsers run the Duel. Play with someone you trust. Leaving ends
-          the match.
+          moenarch.com introduces you. Your browsers play directly, without a
+          relay.
+          <br />
+          Play with someone you trust. Leaving ends the match.
         </p>
       ) : watch ? (
         <label className="seed">
