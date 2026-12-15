@@ -86,6 +86,7 @@ impl Game {
         else {
             unreachable!("only Units are summoned")
         };
+        self.players[owner].stats.summons += 1;
         let i = self.pieces.len();
         self.pieces.push(Piece {
             owner,

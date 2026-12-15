@@ -401,7 +401,7 @@ test("the public root and old bookmark share one Arcania save", async ({
   const ready = page.getByRole("button", { name: "Start attacks" });
   await expect(ready).toBeVisible();
   const save = await page.evaluate(() => localStorage.getItem("arcania.match"));
-  expect(JSON.parse(save!).setup.version).toBe(5);
+  expect(JSON.parse(save!).setup.version).toBe(6);
   await page.goto("arcania.html");
   await expect(ready).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("arcania.match"))).toBe(
@@ -413,4 +413,70 @@ test("the public root and old bookmark share one Arcania save", async ({
     ),
   ).toBe("historical match");
   expect(unexpected).toEqual([]);
+});
+
+test("Solo profile earns once, unlocks a Rune and restores a backup", async ({
+  page,
+}, info) => {
+  await page.goto("./");
+  const rune = page.getByLabel("Seat 1 Rune");
+  await expect(rune.locator('[value="Surge"]')).toBeDisabled();
+  await page.getByRole("button", { name: "Duel", exact: true }).click();
+  await rune.selectOption("Surge");
+  await page.getByRole("button", { name: "Solo", exact: true }).click();
+  await expect(rune).toHaveValue("");
+  await rune.selectOption("Reserve");
+  await page.getByRole("button", { name: "Start match" }).click();
+  await expect(page.getByRole("button", { name: "Keep hand" })).toBeVisible();
+  await page.evaluate(async () => {
+    const mod = await import(
+      new URL("engine/rune_lanes_browser.js", location.href).href
+    );
+    await mod.default();
+    const match = JSON.parse(localStorage.getItem("arcania.match")!);
+    if (match.setup.seats[0].rune !== "Reserve" || !match.id)
+      throw Error("Missing loadout or identity");
+    match.setup.solo = false;
+    match.setup.seed = 42;
+    match.watch = true;
+    const bot = new mod.Arcania(JSON.stringify(match));
+    for (let i = 0; i < 600; i++) {
+      const v = JSON.parse(bot.view());
+      if (v.winner !== null) break;
+      bot.submit(v.auto);
+    }
+    if (JSON.parse(bot.view()).winner === null)
+      throw Error("Fixture unfinished");
+    const result = JSON.parse(bot.save());
+    result.setup.solo = true;
+    delete result.watch;
+    localStorage.setItem("arcania.match", JSON.stringify(result));
+    bot.free();
+  });
+  await page.reload();
+  await expect(page.getByText(/Unlocked ·/)).toContainText("Surge");
+  await page.reload();
+  await page.getByRole("button", { name: /Profile · Traveler · Lv 2/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Local profile" });
+  await expect(dialog.getByText(/1 completed/).first()).toBeVisible();
+  await dialog.getByLabel("Display name").fill("Juniper");
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await page.screenshot({ path: info.outputPath("profile.png") });
+  await dialog.getByText("Back up or restore").click();
+  const backup = await dialog.getByLabel("Profile backup").inputValue();
+  expect(JSON.parse(backup).results).toHaveLength(1);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.getByRole("button", { name: /Profile · Traveler/ }).click();
+  await dialog.getByText("Back up or restore").click();
+  await dialog.getByLabel("Restore profile").fill(backup);
+  await dialog.getByRole("button", { name: "Merge backup" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(
+    page.getByRole("button", { name: /Profile · Juniper · Lv 2/ }),
+  ).toBeVisible();
+  await rune.selectOption("Surge");
+  await expect(
+    page.getByText("Mana · T1 +1 · T2 −1", { exact: true }),
+  ).toBeVisible();
 });

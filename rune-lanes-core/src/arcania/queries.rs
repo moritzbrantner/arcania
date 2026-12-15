@@ -205,6 +205,8 @@ impl Game {
 #[derive(Serialize, Deserialize)]
 struct Journal {
     setup: Setup,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    id: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     watch: bool,
     commands: Vec<GameCommand>,
@@ -251,7 +253,8 @@ impl Session {
             })
             .max()
             .unwrap_or(0);
-        json!({"version":version,"heroes":heroes(version),"decks":decks,"cards":cards,"maxPriority":max_priority})
+        let runes = if version >= 6 { RUNES } else { &[] };
+        json!({"runes":runes,"version":version,"heroes":heroes(version),"decks":decks,"cards":cards,"maxPriority":max_priority})
     }
     pub fn restore(data: &str) -> Check<Self> {
         let journal: Journal = serde_json::from_str(data).map_err(|_| "Invalid match journal")?;
@@ -319,7 +322,7 @@ impl Session {
             .enumerate()
             .map(|(i, p)| {
                 json!({
-                 "hero":p.hero,"mana":p.mana,"wellBonus":g.well_bonus(i),"pile":p.pile.len(),
+                 "hero":p.hero,"rune":p.rune,"mana":p.mana,"wellBonus":g.well_bonus(i),"pile":p.pile.len(),
                  "discard":p.discard,"count":p.hand.len(),"turns":p.turns,"piece":&g.pieces[i]
                 })
             })
@@ -353,6 +356,7 @@ impl Session {
             .map(|(j, c)| json!({"card":c,"reason":if bot{"Opponent deciding"}else{g.reason(j)}}))
             .collect();
         json!({
+         "id":self.journal.id, "stats":g.players[viewer].stats,
          "version":g.version,"watch":watch,"seed":self.journal.setup.seed,"commands":self.journal.commands.len(),
          "solo":solo,"viewer":viewer,"actor":g.actor,"active":g.active,"phase":g.phase,
          "hexes":g.hexes(),"radius":g.radius,"seats":seats,"pieces":pieces,

@@ -1,3 +1,9 @@
+import {
+  completion,
+  emptyProfile,
+  profileStore,
+  type Profile,
+} from "./progression";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { connect, type Engine, type View } from "./engine";
@@ -11,11 +17,34 @@ function App({ engine }: { engine: Engine }) {
   const [locked, lock] = useState(true);
   const [error, report] = useState("");
 
+  const [store] = useState(() => profileStore(engine.storage));
+  const [profile, setProfile] = useState(emptyProfile);
+  const [warning, warn] = useState("");
+  const career = {
+    profile,
+    temporary: !engine.storage,
+    error: warning,
+    update: (data: Profile) => {
+      setProfile(store(data.results, data.name));
+      warn("");
+    },
+  };
   function apply(action: () => View | null) {
     try {
       const result = action();
       if (result && !result.solo && (setup || result.actor !== view?.actor)) {
         lock(true);
+      }
+      if (!view || !result || result.winner !== null) {
+        const award = result && completion(result);
+        try {
+          setProfile(store(award ? [award] : []));
+          warn("");
+        } catch {
+          warn(
+            "Progress unavailable. Your stored profile was left intact. Reload to retry.",
+          );
+        }
       }
       setView(result);
       configure(false);
@@ -68,6 +97,7 @@ function App({ engine }: { engine: Engine }) {
   if (!view || setup) {
     return (
       <Setup
+        career={career}
         temporary={!engine.storage}
         validate={engine.validate}
         catalog={engine.catalog}
@@ -98,6 +128,7 @@ function App({ engine }: { engine: Engine }) {
   }
   return (
     <Match
+      career={career}
       delay={delay}
       pace={pace}
       storage={engine.storage}

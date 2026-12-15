@@ -34,7 +34,14 @@ export type Hero = {
   kill_mana: number;
   counter_reward: boolean;
 };
+export type Rune = {
+  id: string;
+  resource: "Mana" | "AP";
+  firstTurn: number;
+  delta: number;
+};
 export type Catalog = {
+  runes: Rune[];
   maxPriority: number;
   version: number;
   cards: Card[];
@@ -54,6 +61,8 @@ export type Intent =
   | { Building: number };
 type Feature = { pos: Hex; card: number };
 export type View = {
+  id: string | null;
+  stats: import("./progression").MatchStats;
   watch: boolean;
   version: number;
   commands: number;
@@ -69,6 +78,7 @@ export type View = {
   winner: number | null;
   recap: string;
   seats: {
+    rune: Rune | null;
     hero: number;
     piece: Piece;
     mana: number;
@@ -108,7 +118,12 @@ type Module = {
     validate(counts: Uint32Array): string | undefined;
   };
 };
-export type Loadout = { hero: number; deck: number; counts?: number[] };
+export type Loadout = {
+  rune?: string;
+  hero: number;
+  deck: number;
+  counts?: number[];
+};
 const key = "arcania.match";
 function matchStorage() {
   // A sandbox without allow-same-origin throws even on the property read.
@@ -170,6 +185,11 @@ export async function connect() {
       return replace(
         JSON.stringify({
           setup: { version: catalog.version, seats, solo, seed },
+          id: solo
+            ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+                n.toString(16).padStart(2, "0"),
+              ).join("")
+            : undefined,
           watch,
           commands: [],
         }),

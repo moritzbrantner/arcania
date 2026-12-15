@@ -1,3 +1,5 @@
+import { Rewards, type Career } from "./Profile";
+import { goals, runeText } from "./progression";
 import { useCallback, useState } from "react";
 import { killBonus } from "./brief";
 import { PriorityStack } from "./PriorityStack";
@@ -7,6 +9,7 @@ import { Arena, Art, same } from "./Arena";
 import type { Catalog, Hex, Intent, View } from "./engine";
 type Pick = { card: number; target?: Hex } | { pos: Hex; activation?: Intent };
 type Props = {
+  career: Career;
   catalog: Catalog;
   storage: Storage | undefined;
   delay: number;
@@ -17,6 +20,7 @@ type Props = {
 };
 const equal = (a: Intent, b: Intent) => JSON.stringify(a) === JSON.stringify(b);
 export function Match({
+  career,
   catalog,
   v,
   submit,
@@ -310,6 +314,7 @@ export function Match({
                   ? ["Victory", "Defeat"][v.winner]
                   : "Team " + (v.winner + 1) + " wins"}
             </h2>
+            <Rewards career={career} catalog={catalog} v={v} />
             {v.watch && (
               <p>
                 Seed {v.seed} · {v.commands} actions ·{" "}
@@ -550,6 +555,21 @@ export function Match({
           ) : (
             <>
               <h2>Defeat the opposing Heroes</h2>
+              {v.solo && v.id && (
+                <p>
+                  Hero goal · {goals[v.seats[0].hero].text}{" "}
+                  {goals[v.seats[0].hero].met(v.stats) ? "✓" : ""}
+                </p>
+              )}
+              {v.seats.map(
+                (s, i) =>
+                  s.rune && (
+                    <p key={i}>
+                      Seat {i + 1} · {s.rune.id} · {runeText(s.rune)} (personal
+                      turns)
+                    </p>
+                  ),
+              )}
               {!storage && (
                 <p>
                   Temporary match · Reloading or closing this view clears your

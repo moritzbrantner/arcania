@@ -1,5 +1,5 @@
 use super::*;
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 pub const OPENING: usize = 7;
 pub const LIMIT: usize = 10;
 pub const SWAPS: usize = 3;
@@ -129,3 +129,77 @@ pub(super) fn arena_layout(version: u32, seats: usize) -> ArenaLayout {
         wells,
     }
 }
+
+/// One point is transferred between two of the owner's turns. The offset
+/// applies only at refresh and never changes the Hero's base stats.
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rune {
+    pub id: &'static str,
+    pub resource: Resource,
+    pub first_turn: usize,
+    pub delta: i32,
+}
+#[derive(Clone, Copy, Serialize)]
+pub enum Resource {
+    Mana,
+    AP,
+}
+
+impl Rune {
+    fn offset(self, turn: usize) -> i32 {
+        if turn == self.first_turn {
+            self.delta
+        } else if turn == self.first_turn + 1 {
+            -self.delta
+        } else {
+            0
+        }
+    }
+    pub fn refresh(self, turn: usize) -> (i32, i32) {
+        let n = self.offset(turn);
+        match self.resource {
+            Resource::Mana => (n, 0),
+            Resource::AP => (0, n),
+        }
+    }
+}
+
+pub const RUNES: &[Rune] = &[
+    Rune {
+        id: "Reserve",
+        resource: Resource::Mana,
+        first_turn: 1,
+        delta: -1,
+    },
+    Rune {
+        id: "Surge",
+        resource: Resource::Mana,
+        first_turn: 1,
+        delta: 1,
+    },
+    Rune {
+        id: "Stride",
+        resource: Resource::AP,
+        first_turn: 1,
+        delta: 1,
+    },
+    Rune {
+        id: "Ambush",
+        resource: Resource::AP,
+        first_turn: 1,
+        delta: -1,
+    },
+    Rune {
+        id: "Undercurrent",
+        resource: Resource::Mana,
+        first_turn: 2,
+        delta: -1,
+    },
+    Rune {
+        id: "Breakthrough",
+        resource: Resource::AP,
+        first_turn: 2,
+        delta: 1,
+    },
+];

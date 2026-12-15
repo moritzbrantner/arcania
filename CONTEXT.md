@@ -250,6 +250,15 @@ _Avoid_: talent tree
 A hero-specific passive upgrade unlocked with skill points.
 _Avoid_: talent, perk
 
+**Local profile** (Arcania):
+The browser record of a player’s Solo results, display name and progress across Heroes.
+
+**Mastery** (Arcania):
+Progress for a single Hero. Completing the Hero goal in a Solo match earns bonus mastery XP.
+
+**Rune** (Arcania):
+An optional pre-match choice that shifts one Mana or Hero AP between two personal turns. Steady leaves both unchanged.
+
 **Rune**:
 A generic pre-match loadout modifier unlocked by account level and equipped before a match.
 _Avoid_: skill, card rune

@@ -16,6 +16,8 @@ pub struct Loadout {
     hero: usize,
     deck: usize,
     counts: Option<Vec<usize>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rune: Option<String>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Setup {
@@ -24,8 +26,23 @@ pub struct Setup {
     seats: Vec<Loadout>,
     solo: bool,
 }
+/// Public match facts only. No account data or reward decisions enter a match.
+#[derive(Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MatchStats {
+    well_mana: i32,
+    spells: usize,
+    responses: usize,
+    summons: usize,
+    hero_attacks: usize,
+    unit_kills: usize,
+    distant_hits: usize,
+    buildings: usize,
+}
 #[derive(Clone)]
 struct Player {
+    stats: MatchStats,
+    rune: Option<Rune>,
     hand: Vec<usize>,
     pile: Vec<usize>,
     discard: Vec<usize>,
@@ -152,6 +169,14 @@ impl Game {
             };
             shuffle(&mut pile, &mut seed);
             let mut p = Player {
+                stats: MatchStats::default(),
+                rune: match &seat.rune {
+                    Some(id) if setup.version >= 6 => {
+                        Some(*RUNES.iter().find(|r| r.id == id).ok_or("Unknown Rune")?)
+                    }
+                    Some(_) => return Err("Runes require version 6"),
+                    None => None,
+                },
                 hand: vec![],
                 pile,
                 discard: vec![],
@@ -276,14 +301,16 @@ impl Game {
             b.used = false
         }
         let player = &mut self.players[self.active];
-        player.mana = mana;
+        let (extra_mana, extra_ap) = player.rune.map_or((0, 0), |r| r.refresh(player.turns + 1));
+        player.mana = mana + extra_mana;
+        player.stats.well_mana += mana - MANA;
         if player.turns > 0 {
             player.draw(1, &mut self.seed)
         }
         player.turns += 1;
         for p in &mut self.pieces {
             if p.owner == self.active && p.hp > 0 {
-                p.ap = p.budget;
+                p.ap = p.budget + if p.unit.is_none() { extra_ap } else { 0 };
                 p.attacked = false;
                 if p.unit.is_some() {
                     p.hp = p.max

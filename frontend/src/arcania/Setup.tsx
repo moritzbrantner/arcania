@@ -1,14 +1,18 @@
+import { ProfileButton, type Career } from "./Profile";
+import { progress, goals, requirement, runeText } from "./progression";
 import { useState } from "react";
 import { killBonus } from "./brief";
 import { Art } from "./Arena";
 import type { Catalog, Loadout } from "./engine";
 export function Setup({
+  career,
   catalog,
   temporary,
   start,
   cancel,
   validate,
 }: {
+  career: Career;
   catalog: Catalog;
   temporary: boolean;
   validate: (counts: number[]) => string | undefined;
@@ -24,12 +28,34 @@ export function Setup({
     [0, 1, 6, 3].map((hero) => ({ hero, deck: hero })),
   );
   const players = seats.slice(0, mode === "2v2" ? 4 : 2);
+  const { profile } = career;
+  const locked = (seat: Loadout, id: string) =>
+    mode === "Solo" ? requirement(profile, seat.hero, id) : "";
   return (
     <main className="setup">
       <h1>Arcania</h1>
+      <ProfileButton
+        career={career}
+        catalog={catalog}
+        initial={seats[0].hero}
+      />
       <div className="modes">
         {["Solo", "Duel", "2v2", "Bots"].map((m) => (
-          <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>
+          <button
+            key={m}
+            aria-pressed={mode === m}
+            onClick={() => {
+              if (m === "Solo")
+                setSeats(
+                  seats.map((s) =>
+                    s.rune && requirement(profile, s.hero, s.rune)
+                      ? { ...s, rune: undefined }
+                      : s,
+                  ),
+                );
+              setMode(m);
+            }}
+          >
             {m}
           </button>
         ))}
@@ -69,6 +95,7 @@ export function Setup({
       <div className="loadouts">
         {players.map((s, i) => {
           const hero = catalog.heroes[s.hero];
+          const rune = catalog.runes.find((r) => r.id === s.rune);
           function change(edit: Partial<Loadout>) {
             setSeats(
               seats.map((old, j) => (j === i ? { ...old, ...edit } : old)),
@@ -85,7 +112,9 @@ export function Setup({
               <select
                 aria-label={"Seat " + (i + 1) + " Hero"}
                 value={s.hero}
-                onChange={(e) => change({ hero: Number(e.target.value) })}
+                onChange={(e) =>
+                  change({ hero: Number(e.target.value), rune: undefined })
+                }
               >
                 {catalog.heroes.map((h, k) => (
                   <option value={k} key={h.name}>
@@ -108,7 +137,11 @@ export function Setup({
                   setSeats(
                     seats.map((old, j) =>
                       j === i
-                        ? { hero: old.hero, deck: Number(e.target.value) }
+                        ? {
+                            hero: old.hero,
+                            rune: old.rune,
+                            deck: Number(e.target.value),
+                          }
                         : old,
                     ),
                   )
@@ -120,6 +153,24 @@ export function Setup({
                   </option>
                 ))}
               </select>
+              <select
+                aria-label={"Seat " + (i + 1) + " Rune"}
+                value={s.rune ?? ""}
+                onChange={(e) => change({ rune: e.target.value || undefined })}
+              >
+                <option value="">Steady · No Rune</option>
+                {catalog.runes.map((r) => {
+                  const reason = locked(s, r.id);
+                  return (
+                    <option value={r.id} key={r.id} disabled={!!reason}>
+                      {r.id} · {reason || runeText(r)}
+                    </option>
+                  );
+                })}
+              </select>
+              <small className="rune-note">
+                {rune ? runeText(rune) : "Standard Mana and AP"}
+              </small>
               <button onClick={() => edit(i)}>
                 {s.counts ? "Edit custom deck" : "Inspect deck"}
               </button>
@@ -139,9 +190,20 @@ export function Setup({
           );
         })}
       </div>
+      <small className="goal">
+        {mode === "Solo"
+          ? catalog.heroes[seats[0].hero].name +
+            " · Mastery " +
+            progress(profile, seats[0].hero).level +
+            " · " +
+            goals[seats[0].hero].text
+          : "Practice · All Runes available · No XP"}
+      </small>
       <button
         className="primary"
-        disabled={watch && !valid}
+        disabled={
+          (watch && !valid) || players.some((s) => s.rune && locked(s, s.rune))
+        }
         onClick={() =>
           start(players, mode === "Solo", watch ? Number(seed) : undefined)
         }

@@ -173,6 +173,13 @@ impl Game {
         })
     }
     fn duel(&mut self, i: usize, t: usize) {
+        if self.pieces[i].unit.is_none() {
+            let stats = &mut self.players[self.pieces[i].owner].stats;
+            stats.hero_attacks += 1;
+            if self.pieces[i].pos.distance(self.pieces[t].pos) == 2 {
+                stats.distant_hits += 1;
+            }
+        }
         let counter = self.reaches(t, self.pieces[i].pos);
         self.damage(t, self.pieces[i].attack);
         if counter {
@@ -184,6 +191,9 @@ impl Game {
                 && !self.alive(victim)
             {
                 let p = &mut self.players[self.pieces[source].owner];
+                if source == i {
+                    p.stats.unit_kills += 1;
+                }
                 let h = heroes(self.version)[p.hero];
                 if source == i || h.counter_reward {
                     p.mana += h.kill_mana;
@@ -305,6 +315,19 @@ impl Game {
                         self.cast(i, t, e, range);
                         success = true
                     }
+                }
+            }
+        }
+        if success {
+            let stats = &mut self.players[p.owner].stats;
+            if !self.stack.is_empty() {
+                stats.responses += 1;
+            }
+            if let Some(c) = p.card {
+                match self.cards[c].kind {
+                    Kind::Spell { .. } => stats.spells += 1,
+                    Kind::Building { .. } => stats.buildings += 1,
+                    _ => {}
                 }
             }
         }

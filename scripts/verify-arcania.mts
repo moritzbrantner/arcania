@@ -61,6 +61,12 @@ try {
   );
   const game = page.frameLocator("iframe");
   await expect(game.getByText(/Temporary match/)).toBeVisible();
+  await game.getByRole("button", { name: /Profile · Traveler/ }).click();
+  await game.getByLabel("Display name").fill("Traveler Two");
+  await game.getByRole("button", { name: "Rename" }).click();
+  await game.getByText("Back up or restore").click();
+  await expect(game.getByLabel("Profile backup")).toHaveValue(/Traveler Two/);
+  await game.getByRole("button", { name: "Close" }).click();
   await game.getByRole("button", { name: "Start match" }).click();
   await game.getByRole("button", { name: "Keep hand" }).click();
   await expect(

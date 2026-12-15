@@ -18,6 +18,7 @@ fn setup(n: usize) -> Setup {
                 hero: i,
                 deck: i,
                 counts: None,
+                rune: None,
             })
             .collect(),
     }
@@ -819,4 +820,73 @@ fn a_response_can_break_the_muster_clearance_before_the_order_resolves() {
     assert_eq!(g.at(Hex(0, 1)), Some(2));
     assert_eq!(g.players[0].discard, vec![card("skybreaker")]);
     assert_eq!(g.players[0].mana, 0);
+}
+
+#[test]
+fn each_rune_exchanges_one_point_and_preserves_every_hero_budget() {
+    for h in 0..8 {
+        for rune in RUNES {
+            let mut s = setup(2);
+            s.seats[0].hero = h;
+            s.seats[0].rune = Some(rune.id.into());
+            let mut g = Game::new(&s).unwrap();
+            let base = g.pieces[0].budget;
+            let mut changes = vec![];
+            for _ in 1..=4 {
+                g.start();
+                changes.push((g.players[0].mana - MANA, g.pieces[0].ap - base));
+                assert!(g.pieces[0].ap >= 1);
+                assert_eq!(g.players[0].stats.well_mana, 0);
+            }
+            assert_eq!(changes.iter().map(|(m, _)| m).sum::<i32>(), 0);
+            assert_eq!(changes.iter().map(|(_, a)| a).sum::<i32>(), 0);
+            assert_eq!(changes.iter().filter(|&&c| c != (0, 0)).count(), 2);
+            assert_eq!(changes[3], (0, 0));
+            s.version = 5;
+            assert!(Game::new(&s).is_err());
+        }
+    }
+}
+
+#[test]
+fn rune_and_match_facts_survive_replay_without_changing_unit_ap() {
+    let mut s = setup(2);
+    s.seats[0].rune = Some("Stride".into());
+    let data =
+        serde_json::json!({"id":"test","setup":s,"commands":[cmd(Keep(0),O),cmd(Keep(0),O)]});
+    let session = Session::restore(&data.to_string()).unwrap();
+    let mut g = session.game.clone();
+    assert_eq!(g.pieces[0].ap, 4);
+    play(&mut g, "ember-squire", Hex(0, 2));
+    g.start();
+    assert_eq!((g.pieces[0].ap, g.pieces[2].ap), (2, 2));
+    assert_eq!(g.players[0].stats.summons, 1);
+    let restored = Session::restore(&session.save()).unwrap().view();
+    assert_eq!(restored["seats"][0]["rune"]["id"], "Stride");
+    assert_eq!(restored["id"], "test");
+    assert_eq!(session.view(), restored);
+    s.seats[0].rune = Some("unpublished".into());
+    assert!(Game::new(&s).is_err());
+}
+
+#[test]
+fn restored_duel_reconstructs_mastery_facts_from_accepted_commands() {
+    let mut s = setup(2);
+    s.solo = true;
+    s.seed = 42;
+    let data = serde_json::json!({"setup":s,"commands":[]});
+    let mut session = Session::restore(&data.to_string()).unwrap();
+    for _ in 0..600 {
+        if session.winner().is_some() {
+            break;
+        }
+        session.submit(session.bot_choice().unwrap()).unwrap();
+    }
+    let view = session.view();
+    assert!(session.winner().is_some());
+    assert!(session.game.players[0].stats.summons > 0);
+    assert_eq!(
+        view["stats"],
+        Session::restore(&session.save()).unwrap().view()["stats"]
+    );
 }

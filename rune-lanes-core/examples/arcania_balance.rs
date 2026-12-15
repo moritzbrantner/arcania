@@ -60,23 +60,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .checked_add(seeds.saturating_sub(1))
         .ok_or("Seed range exceeds u32")?;
     if seeds == 0
-        || !matches!(axis.as_str(), "decks" | "heroes" | "coverage")
+        || !matches!(axis.as_str(), "decks" | "heroes" | "coverage" | "runes")
         || args.next().is_some()
     {
         return Err(
-            "Usage: arcania_balance [decks|heroes|coverage] [seed count > 0] [fixed index] [version] [first seed]".into(),
+            "Usage: arcania_balance [decks|heroes|coverage|runes] [seed count > 0] [fixed index] [version] [first seed]".into(),
         );
     }
     let catalog = Session::catalog_for(version);
-    let entries = if axis == "coverage" {
-        if version != 5 {
-            return Err("Coverage decks require version 5".into());
+    let entries = if axis == "runes" {
+        if version < 6 {
+            return Err("Runes require version 6".into());
+        }
+        let mut rows = vec![json!({"name":"Steady","id":null})];
+        rows.extend(
+            catalog["runes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| json!({"name":r["id"],"id":r["id"]})),
+        );
+        rows
+    } else if axis == "coverage" {
+        if version < 5 {
+            return Err("Coverage decks require version 5 or later".into());
         }
         coverage_decks(catalog["cards"].as_array().unwrap())?
     } else {
         catalog[&axis].as_array().unwrap().clone()
     };
     let loadout = |id: usize| {
+        if axis == "runes" {
+            return json!({"hero":fixed,"deck":0,"rune":entries[id]["id"]});
+        }
         if axis == "coverage" {
             return json!({"hero":fixed,"deck":0,"counts":entries[id]["counts"]});
         }
