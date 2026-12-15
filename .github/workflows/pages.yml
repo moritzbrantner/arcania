@@ -152,6 +152,7 @@ jobs:
         env:
           ARCANIA_PAGES_URL: ${{ needs.deploy.outputs.page_url }}
           ARCANIA_PAGES_REVISION: ${{ github.sha }}
+          ARCANIA_LIVE_DUEL: "1"
         run: bun run test:pages
 
       - name: Preserve live screenshots and failure traces

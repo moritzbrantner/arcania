@@ -107,6 +107,7 @@ export type View = {
 type Runtime = {
   save(): string;
   view(): string;
+  duel_view(seat: number): string;
   submit(i: number): void;
   free(): void;
 };
@@ -177,6 +178,20 @@ export async function connect() {
     },
     storage,
     validate: (counts: number[]) => Arcania.validate(Uint32Array.from(counts)),
+    // A peer Duel is ephemeral. It must never replace a local match journal.
+    duel(seats: Loadout[], seed: number, seat: number) {
+      const match = new Arcania(
+        JSON.stringify({
+          setup: { version: catalog.version, seats, solo: false, seed },
+          commands: [],
+        }),
+      );
+      return {
+        view: (): View => JSON.parse(match.duel_view(seat)),
+        submit: (index: number) => match.submit(index),
+        close: () => match.free(),
+      };
+    },
     resume() {
       const saved = storage?.getItem(key);
       return saved ? replace(saved, false) : null;

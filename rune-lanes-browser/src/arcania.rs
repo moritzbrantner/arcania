@@ -19,6 +19,9 @@ impl Arcania {
     pub fn view(&self) -> String {
         self.0.view().to_string()
     }
+    pub fn duel_view(&self, seat: usize) -> Result<String, JsValue> {
+        Ok(self.0.duel_view(seat)?.to_string())
+    }
     pub fn save(&self) -> String {
         self.0.save()
     }

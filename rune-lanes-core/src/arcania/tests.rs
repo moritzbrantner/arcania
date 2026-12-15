@@ -890,3 +890,25 @@ fn restored_duel_reconstructs_mastery_facts_from_accepted_commands() {
         Session::restore(&session.save()).unwrap().view()["stats"]
     );
 }
+
+#[test]
+fn duel_views_keep_hands_private_and_expose_only_the_current_seats_choices() {
+    let data = serde_json::json!({"setup":setup(2),"commands":[]});
+    let mut session = Session::restore(&data.to_string()).unwrap();
+    let first = session.duel_view(0).unwrap();
+    let second = session.duel_view(1).unwrap();
+    assert!(session.duel_view(2).is_err());
+    assert_eq!(second["choices"], serde_json::json!([]));
+    assert_ne!(first["hand"], second["hand"]);
+    let keep = session
+        .choices
+        .iter()
+        .position(|c| c.intent == Keep(0))
+        .unwrap();
+    session.submit(keep).unwrap();
+    let waiting = session.duel_view(0).unwrap();
+    assert_eq!(waiting["hand"][0]["card"], first["hand"][0]["card"]);
+    assert_eq!(waiting["auto"], serde_json::Value::Null);
+    assert_eq!(waiting["choices"], serde_json::json!([]));
+    assert_eq!(session.duel_view(1).unwrap(), session.view());
+}

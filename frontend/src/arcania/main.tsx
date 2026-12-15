@@ -12,6 +12,9 @@ import { Setup } from "./Setup";
 import "./arena.css";
 function App({ engine }: { engine: Engine }) {
   const [view, setView] = useState<View | null>(null);
+  const [invite] = useState(
+    () => new URLSearchParams(location.hash.slice(1)).get("duel") ?? "",
+  );
   const [setup, configure] = useState(false);
   const [delay, pace] = useState(0);
   const [locked, lock] = useState(true);
@@ -56,6 +59,10 @@ function App({ engine }: { engine: Engine }) {
   }
   useEffect(() => {
     apply(engine.resume);
+    if (invite) {
+      configure(true);
+      history.replaceState(null, "", location.pathname + location.search);
+    }
   }, [engine]);
   function submit(index: number) {
     apply(() => engine.submit(index));
@@ -97,6 +104,8 @@ function App({ engine }: { engine: Engine }) {
   if (!view || setup) {
     return (
       <Setup
+        engine={engine}
+        invite={invite}
         career={career}
         temporary={!engine.storage}
         validate={engine.validate}

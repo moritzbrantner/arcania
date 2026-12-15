@@ -1,5 +1,7 @@
 # Arcania
 
+[Play on GitHub Pages](https://moritzbrantner.github.io/arcania/). Choose **Solo** to face a bot, **Bots** to watch two bots, or **Online** to play a friend. In Online, choose a Hero, deck and Rune, then **Create Duel**. Share the link or code. Your friend chooses a loadout and presses **Join Duel**. Keep both tabs open. [Online Duels](docs/adr/0037-arcania-online-duels.md) are for trusted players because both browsers simulate the match and can reconstruct both hands.
+
 Run `bun install --frozen-lockfile`, install the Rust `wasm32-unknown-unknown` target and wasm-bindgen-cli 0.2.130, then run `bun run arcania`. Arcania opens at `/`. The Pages build serves it at `/arcania/`. The previous `arcania.html` bookmark redirects to the same game.
 
 Build a self-contained offline copy with `bun run build:arcania`. Open `target/Arcania.html` in Chromium. Run `heavy --gpu bun run test:arcania` to verify offline opening and reload. Storage for a local file depends on the browser and its path. Sandboxed viewers that block storage can play the standalone file with scripts enabled. Temporary matches last until the viewer reloads or closes.

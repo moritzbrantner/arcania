@@ -304,18 +304,32 @@ impl Session {
         Some((actor, &self.game.cards[self.game.players[actor].hand[j]].id))
     }
     pub fn view(&self) -> Value {
+        self.project(None)
+    }
+    /// A connected player keeps their own hand while priority changes.
+    pub fn duel_view(&self, seat: usize) -> Check<Value> {
+        if self.journal.watch || self.journal.setup.solo || self.game.players.len() != 2 || seat > 1
+        {
+            return Err("Invalid Duel seat");
+        }
+        Ok(self.project(Some(seat)))
+    }
+    fn project(&self, seat: Option<usize>) -> Value {
         let g = &self.game;
         let solo = self.journal.setup.solo;
         let watch = self.journal.watch;
         let bot = watch || (solo && g.actor != 0);
-        let auto = if bot {
+        let waiting = seat.is_some_and(|s| s != g.actor);
+        let auto = if waiting {
+            None
+        } else if bot {
             self.bot_choice()
         } else if self.choices.len() == 1 && self.choices[0].intent == Pass {
             Some(0)
         } else {
             None
         };
-        let viewer = if solo || watch { 0 } else { g.actor };
+        let viewer = seat.unwrap_or(if solo || watch { 0 } else { g.actor });
         let seats: Vec<_> = g
             .players
             .iter()
@@ -353,7 +367,7 @@ impl Session {
             .hand
             .iter()
             .enumerate()
-            .map(|(j, c)| json!({"card":c,"reason":if bot{"Opponent deciding"}else{g.reason(j)}}))
+            .map(|(j, c)| json!({"card":c,"reason":if waiting{"Waiting for opponent"}else if bot{"Opponent deciding"}else{g.reason(j)}}))
             .collect();
         json!({
          "id":self.journal.id, "stats":g.players[viewer].stats,
@@ -362,7 +376,7 @@ impl Session {
          "hexes":g.hexes(),"radius":g.radius,"seats":seats,"pieces":pieces,
          "sites":g.sites,"buildings":g.buildings,"drops":g.drops,"stack":stack,"winner":g.winner,
          "recap":g.recap,"hand":hand,"auto":auto,
-         "choices":if bot{&[][..]}else{&self.choices[..]}
+         "choices":if bot || waiting{&[][..]}else{&self.choices[..]}
         })
     }
 }

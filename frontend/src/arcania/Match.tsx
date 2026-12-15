@@ -9,6 +9,7 @@ import { Arena, Art, same } from "./Arena";
 import type { Catalog, Hex, Intent, View } from "./engine";
 type Pick = { card: number; target?: Hex } | { pos: Hex; activation?: Intent };
 type Props = {
+  online?: boolean;
   career: Career;
   catalog: Catalog;
   storage: Storage | undefined;
@@ -20,6 +21,7 @@ type Props = {
 };
 const equal = (a: Intent, b: Intent) => JSON.stringify(a) === JSON.stringify(b);
 export function Match({
+  online,
   career,
   catalog,
   v,
@@ -52,6 +54,7 @@ export function Match({
   }
   const find = (action: Intent) =>
     v.choices.findIndex((c) => equal(c.intent, action));
+  const waiting = online && v.viewer !== v.actor;
   const opening = v.phase === "Mulligan";
 
   const index =
@@ -174,6 +177,7 @@ export function Match({
     }
     if (v.watch)
       return `Seed ${v.seed} · Action ${v.commands} · ${delay ? "Playing" : "Paused"}`;
+    if (waiting) return "Waiting for your opponent…";
     if (v.auto !== null) {
       return top ? "Resolving priority…" : "Opponent deciding…";
     }
@@ -229,7 +233,7 @@ export function Match({
         <button onClick={() => guide(true)} aria-label="How to play">
           <BookOpen size={18} />
         </button>
-        <button onClick={setup}>New match</button>
+        <button onClick={setup}>{online ? "Leave Duel" : "New match"}</button>
       </header>
       {[false, true].map((friendly) => (
         <aside
@@ -249,11 +253,15 @@ export function Match({
                   <div>
                     <h3>{catalog.heroes[s.hero].name}</h3>
                     <small>
-                      {v.watch
-                        ? "Bot " + (i + 1)
-                        : v.solo
-                          ? ["You", "Opponent"][i]
-                          : "Seat " + (i + 1)}{" "}
+                      {online
+                        ? i === v.viewer
+                          ? "You"
+                          : "Opponent"
+                        : v.watch
+                          ? "Bot " + (i + 1)
+                          : v.solo
+                            ? ["You", "Opponent"][i]
+                            : "Seat " + (i + 1)}{" "}
                       · {s.piece.hp > 0 ? s.count + " Cards" : "Knockout"}
                     </small>
                     <div className="stats">
@@ -308,11 +316,15 @@ export function Match({
         {v.winner !== null ? (
           <>
             <h2>
-              {v.watch
-                ? "Bot " + (v.winner + 1) + " wins"
-                : v.solo
-                  ? ["Victory", "Defeat"][v.winner]
-                  : "Team " + (v.winner + 1) + " wins"}
+              {online
+                ? v.viewer === v.winner
+                  ? "Victory"
+                  : "Defeat"
+                : v.watch
+                  ? "Bot " + (v.winner + 1) + " wins"
+                  : v.solo
+                    ? ["Victory", "Defeat"][v.winner]
+                    : "Team " + (v.winner + 1) + " wins"}
             </h2>
             <Rewards career={career} catalog={catalog} v={v} />
             {v.watch && (
@@ -332,11 +344,15 @@ export function Match({
             ) : (
               <>
                 <small>
-                  {v.watch
-                    ? "Bot " + (v.actor + 1) + " to act"
-                    : v.solo
-                      ? ["Your turn", "Opponent’s turn"][v.active]
-                      : "Seat " + (v.actor + 1) + " to act"}
+                  {online
+                    ? waiting
+                      ? "Opponent to act"
+                      : "You to act"
+                    : v.watch
+                      ? "Bot " + (v.actor + 1) + " to act"
+                      : v.solo
+                        ? ["Your turn", "Opponent’s turn"][v.active]
+                        : "Seat " + (v.actor + 1) + " to act"}
                 </small>
                 <h2>{v.phase}</h2>
               </>
@@ -470,7 +486,7 @@ export function Match({
                 </button>
               </div>
             )}
-            {!v.watch && v.auto === null && advance()}
+            {!waiting && !v.watch && v.auto === null && advance()}
             {v.recap && <small className="recap">{v.recap}</small>}
           </>
         )}

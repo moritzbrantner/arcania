@@ -800,3 +800,28 @@ dialog p {
   top: 20%;
   color: var(--warm);
 }
+.connect-duel {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.connect-duel input,
+.setup .invite {
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  background: var(--ink);
+  color: var(--gold);
+  width: 12em;
+  text-align: center;
+}
+.setup .invite {
+  width: min(90vw, 450px);
+}
+.connect-duel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

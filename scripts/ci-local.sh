@@ -22,6 +22,10 @@ echo "==> Running Storybook story tests"
 bun run --cwd frontend test:stories
 
 echo "==> Running Playwright e2e tests"
-bun run test:e2e
+if command -v heavy >/dev/null 2>&1; then
+  heavy --gpu bun run test:e2e
+else
+  bun run test:e2e
+fi
 
 echo "==> Local CI checks passed"

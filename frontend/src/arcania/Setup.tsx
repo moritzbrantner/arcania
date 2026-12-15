@@ -1,10 +1,13 @@
+import { Online } from "./Online";
 import { ProfileButton, type Career } from "./Profile";
 import { progress, goals, requirement, runeText } from "./progression";
 import { useState } from "react";
 import { killBonus } from "./brief";
 import { Art } from "./Arena";
-import type { Catalog, Loadout } from "./engine";
+import type { Catalog, Loadout, Engine } from "./engine";
 export function Setup({
+  engine,
+  invite,
   career,
   catalog,
   temporary,
@@ -12,6 +15,8 @@ export function Setup({
   cancel,
   validate,
 }: {
+  engine: Engine;
+  invite: string;
   career: Career;
   catalog: Catalog;
   temporary: boolean;
@@ -19,7 +24,10 @@ export function Setup({
   start: (seats: Loadout[], solo: boolean, botSeed?: number) => void;
   cancel?: () => void;
 }) {
-  const [mode, setMode] = useState("Solo");
+  const [mode, setMode] = useState(invite ? "Online" : "Solo");
+  const online = mode === "Online";
+  const [code, setCode] = useState(invite);
+  const [request, connect] = useState<{ loadout: Loadout; code?: string }>();
   const watch = mode === "Bots";
   const [seed, setSeed] = useState("42");
   const valid = /^\d+$/.test(seed) && Number(seed) <= 0xffffffff;
@@ -27,10 +35,19 @@ export function Setup({
   const [seats, setSeats] = useState<Loadout[]>(
     [0, 1, 6, 3].map((hero) => ({ hero, deck: hero })),
   );
-  const players = seats.slice(0, mode === "2v2" ? 4 : 2);
+  const players = seats.slice(0, online ? 1 : mode === "2v2" ? 4 : 2);
   const { profile } = career;
   const locked = (seat: Loadout, id: string) =>
     mode === "Solo" ? requirement(profile, seat.hero, id) : "";
+  if (request)
+    return (
+      <Online
+        request={request}
+        engine={engine}
+        career={career}
+        leave={() => connect(undefined)}
+      />
+    );
   return (
     <main className="setup">
       <h1>Arcania</h1>
@@ -40,7 +57,17 @@ export function Setup({
         initial={seats[0].hero}
       />
       <div className="modes">
-        {["Solo", "Duel", "2v2", "Bots"].map((m) => (
+        {[
+          "Solo",
+          ...(location.protocol === "https:" ||
+          location.hostname === "127.0.0.1" ||
+          location.hostname === "localhost"
+            ? ["Online"]
+            : []),
+          "Duel",
+          "2v2",
+          "Bots",
+        ].map((m) => (
           <button
             key={m}
             aria-pressed={mode === m}
@@ -60,7 +87,14 @@ export function Setup({
           </button>
         ))}
       </div>
-      {watch ? (
+      {online ? (
+        <p>
+          Choose your loadout, then invite a friend or join with their code.
+          <br />
+          Both browsers run the Duel. Play with someone you trust. Leaving ends
+          the match.
+        </p>
+      ) : watch ? (
         <label className="seed">
           Bot Duel · Seed{" "}
           <input
@@ -104,9 +138,11 @@ export function Setup({
           return (
             <section className={"team" + (i % 2)} key={i}>
               <strong>
-                {mode === "Solo"
-                  ? ["You", "Opponent"][i]
-                  : (watch ? "Bot " : "Seat ") + (i + 1)}
+                {online
+                  ? "You"
+                  : mode === "Solo"
+                    ? ["You", "Opponent"][i]
+                    : (watch ? "Bot " : "Seat ") + (i + 1)}
               </strong>
               <Art index={s.hero} />
               <select
@@ -199,17 +235,47 @@ export function Setup({
             goals[seats[0].hero].text
           : "Practice · All Runes available · No XP"}
       </small>
-      <button
-        className="primary"
-        disabled={
-          (watch && !valid) || players.some((s) => s.rune && locked(s, s.rune))
-        }
-        onClick={() =>
-          start(players, mode === "Solo", watch ? Number(seed) : undefined)
-        }
-      >
-        {cancel ? "Replace saved match" : watch ? "Watch Duel" : "Start match"}
-      </button>
+      {online ? (
+        <div className="connect-duel">
+          <button
+            className="primary"
+            onClick={() => connect({ loadout: seats[0] })}
+          >
+            Create Duel
+          </button>
+          <input
+            aria-label="Invite code"
+            autoComplete="off"
+            maxLength={14}
+            placeholder="XXXX-XXXX-XXXX"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase().trim())}
+          />
+          <button
+            disabled={!/^[A-Z0-9]{4}-?[A-Z0-9]{4}-?[A-Z0-9]{4}$/i.test(code)}
+            onClick={() => connect({ loadout: seats[0], code })}
+          >
+            Join Duel
+          </button>
+        </div>
+      ) : (
+        <button
+          className="primary"
+          disabled={
+            (watch && !valid) ||
+            players.some((s) => s.rune && locked(s, s.rune))
+          }
+          onClick={() =>
+            start(players, mode === "Solo", watch ? Number(seed) : undefined)
+          }
+        >
+          {cancel
+            ? "Replace saved match"
+            : watch
+              ? "Watch Duel"
+              : "Start match"}
+        </button>
+      )}
       {cancel && <button onClick={cancel}>Resume match</button>}
     </main>
   );
