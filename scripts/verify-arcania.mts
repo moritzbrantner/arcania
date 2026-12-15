@@ -1,6 +1,10 @@
 import { chromium, expect } from "@playwright/test";
 import { pathToFileURL } from "node:url";
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  args: process.env.ARCANIA_SOFTWARE_RENDERING === "1"
+    ? ["--disable-gpu", "--use-angle=swiftshader"]
+    : [],
+});
 try {
   const page = await browser.newPage({ offline: true });
   const errors: string[] = [];

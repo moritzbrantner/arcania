@@ -711,7 +711,7 @@ dialog p {
   padding: 4px 8px;
   font-size: 0.85rem;
 }
-.target-menu {
+.target-menu[open] {
   position: fixed;
   margin: 0;
   display: grid;

@@ -12,6 +12,7 @@
     "dev:frontend": "cd frontend && bun run dev --host 0.0.0.0",
     "arcania": "bun run build:browser-engine && bun run --cwd frontend dev --open /arcania.html",
     "build:arcania": "bun run build:browser-engine && bun scripts/package-arcania.ts",
+    "test:arcania:ui": "playwright test --config playwright.pages.config.mts arcania.spec.ts arcania-interactions.spec.ts",
     "test:arcania": "node scripts/verify-arcania.mts",
     "build": "cargo build --workspace && bun run --cwd frontend build",
     "test": "cargo test --workspace && bun run --cwd frontend typecheck && bun run --cwd frontend test:unit",

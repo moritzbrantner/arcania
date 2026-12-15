@@ -6,7 +6,13 @@ Build a self-contained offline copy with `bun run build:arcania`. Open `target/A
 
 Choose Solo for a computer opponent or pass the device between two or four players. Select a Hero and inspect or edit each deck before play. Pick up to three Cards to replace. Click a Card to see its options, or drag it to a gold Hex. Release outside a legal target to cancel. If several plays share a target, choose one from the menu. Select a piece and choose a gold Hex to move or attack. The board fits the available space automatically. Switch between 3D and 2D in the upper right. The archive icon beside each draw pile opens its discard pile. Hover over a Card, focus it with Tab, or press and hold to lift it out of the fan and read its full wording. Scroll or swipe across a wide hand. Use the book button for turn and combat help. A local command journal restores the match on reload. The handoff screen is for trusted players sharing a device. Anyone with access to local storage can inspect the save.
 
-[Gameplay decisions](docs/specs/gameplay-decisions.md) and [version 1 interpretations](docs/adr/0030-arcania.md) define this ruleset. Run `cargo test -p rune-lanes-core --lib arcania` for headless coverage. For desktop and mobile, build with `bun run build:pages` and run `heavy --gpu bun run test:pages arcania.spec.ts` on machines with the GPU lock.
+## Arcania interaction checks
+
+Run `bun run build:pages` first, then `ARCANIA_SOFTWARE_RENDERING=1 heavy --gpu bun run test:arcania:ui` on a workstation with the GPU lock. Without the lock utility, use `ARCANIA_SOFTWARE_RENDERING=1 bun run test:arcania:ui`. This uses Chromium with SwiftShader for WebGL. Omit the environment variable to use the browser default. The same switch works for `bun run test:arcania` after building the offline file.
+
+The Pages suite runs the interaction checks on desktop and emulated mobile. It checks Hex hit areas and panel overlap across viewport sizes, keyboard and touch play, cancellation, and saved commands. The multi-option test supplies a second projected option because the current rules generate one play per Card and Hex. On failure, inspect the screenshot and open the trace with `bunx --no-install playwright show-trace <path-to-trace.zip>` under `test-results-pages/`. The Pages build retains failure artifacts for seven days.
+
+[Gameplay decisions](docs/specs/gameplay-decisions.md) and [version 1 interpretations](docs/adr/0030-arcania.md) define this ruleset. Run `cargo test -p rune-lanes-core --lib arcania` for headless coverage.
 
 ## Hosted Rune Lanes and earlier browser matches
 

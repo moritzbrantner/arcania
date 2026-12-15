@@ -391,7 +391,7 @@ export function Match({ catalog, v, submit, setup }: Props) {
         <dialog
           className="target-menu"
           aria-label="Choose an action"
-          onCancel={() => set({ card: index })}
+          onClose={() => set({ card: index })}
           ref={(node) => {
             if (!node || node.open) return;
             node.showModal();
@@ -420,7 +420,9 @@ export function Match({ catalog, v, submit, setup }: Props) {
               {label ?? "Play option " + (j + 1)}
             </button>
           ))}
-          <button onClick={() => set({ card: index })}>Cancel</button>
+          <button onClick={(e) => e.currentTarget.closest("dialog")?.close()}>
+            Cancel
+          </button>
         </dialog>
       )}
       <Hand
@@ -443,17 +445,12 @@ export function Match({ catalog, v, submit, setup }: Props) {
               d.showModal();
             }
           }}
-          onCancel={() => {
+          onClose={() => {
             inspect(undefined);
             guide(false);
           }}
         >
-          <button
-            onClick={() => {
-              inspect(undefined);
-              guide(false);
-            }}
-          >
+          <button onClick={(e) => e.currentTarget.closest("dialog")?.close()}>
             Close
           </button>
           {pile !== undefined ? (

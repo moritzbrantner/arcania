@@ -1,10 +1,9 @@
-import { test, expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { deal, journal, movement, test } from "./arcania-fixture";
 
 test("deal, move, summon, spend entry AP and restore the board", async ({
   page,
 }, info) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
   await deal(page);
   const hand = page.getByRole("region", { name: "Your hand" });
   const arena = page.getByRole("region", { name: "Hex arena" });
@@ -53,15 +52,21 @@ test("deal, move, summon, spend entry AP and restore the board", async ({
   for (const index of [1, 0, 3]) {
     const slots = hand.getByRole("button");
     await slots.nth(index).hover();
-    await expect
-      .poll(() =>
-        slots.nth(index).evaluate((slot) => {
-          const preview = slot.querySelector(".face")!.getBoundingClientRect();
-          const next = slot.nextElementSibling!.querySelector(".face")!;
-          return next.getBoundingClientRect().left - preview.right;
-        }),
-      )
-      .toBeGreaterThan(0);
+    await expect(slots.nth(index)).toHaveClass(/raised/);
+    // Measure the settled fan. A passing frame halfway through the lift
+    // can otherwise hide an overlap or excessive spacing at rest.
+    const gap = await slots.nth(index).evaluate(async (slot) => {
+      const fan = slot.parentElement!;
+      await Promise.allSettled(
+        fan.getAnimations({ subtree: true }).map((a) => a.finished),
+      );
+      const preview = slot.querySelector(".face")!.getBoundingClientRect();
+      const next = slot.nextElementSibling!.querySelector(".face")!;
+      return next.getBoundingClientRect().left - preview.right;
+    });
+    expect(gap).toBeGreaterThan(0);
+    // A horizontally scrolled hand may clamp its preview against the right edge.
+    if (info.project.name === "desktop") expect(gap).toBeLessThan(28);
   }
   await page.mouse.move(1, 1);
   await expect(wording).toHaveCount(0);
@@ -110,7 +115,6 @@ test("deal, move, summon, spend entry AP and restore the board", async ({
   await page.getByRole("button", { name: "Start attacks" }).click();
   await page.getByRole("button", { name: "End turn" }).click();
   await expect(page.getByText("Opponent’s turn")).toBeAttached();
-  expect(errors).toEqual([]);
 });
 
 test("local Duel validates a recipe and hides hands between Participants", async ({
@@ -243,29 +247,6 @@ test("fit the board and keep all opening titles accessible on resize", async ({
   await expect(buttons.nth(1).locator(".face")).toBeInViewport({ ratio: 1 });
 });
 
-async function deal(page: Page) {
-  await page.addInitScript(() => {
-    if (!localStorage.getItem("arcania.match")) {
-      localStorage.setItem(
-        "arcania.match",
-        JSON.stringify({
-          setup: {
-            version: 1,
-            seed: 42,
-            seats: [
-              { hero: 0, deck: 0, counts: null },
-              { hero: 1, deck: 1, counts: null },
-            ],
-            solo: true,
-          },
-          commands: [],
-        }),
-      );
-    }
-  });
-  await page.goto("arcania.html");
-}
-
 for (const multiple of [false, true]) {
   test(
     multiple
@@ -296,17 +277,14 @@ for (const multiple of [false, true]) {
           });
         });
       }
-      await deal(page);
-      await page.getByRole("button", { name: "Keep hand" }).click();
-      await expect(
-        page.getByRole("button", { name: "Start attacks" }),
-      ).toBeVisible();
+      await movement(page);
       if (multiple)
         await page.getByRole("button", { name: "Switch to 2D" }).click();
       const card = page.locator(".slot").first();
       const saved = () =>
         page.evaluate(() => localStorage.getItem("arcania.match"));
       const before = await saved();
+      const history = await journal(page);
       const touch =
         info.project.name === "mobile"
           ? await page.context().newCDPSession(page)
@@ -356,7 +334,10 @@ for (const multiple of [false, true]) {
       await expect(page.locator(".hex.legal")).toHaveCount(0);
       expect(await saved()).toEqual(before);
       await lift();
-      const target = page.locator(".hex.legal").first();
+      const target = page.getByRole("button", {
+        name: "Target Hex 0, 2",
+        exact: true,
+      });
       const box = await target.boundingBox();
       if (!box) throw new Error("Missing drop target");
       await move(box.x + box.width / 2, box.y + box.height / 2);
@@ -367,10 +348,32 @@ for (const multiple of [false, true]) {
         const menu = page.getByRole("dialog", { name: "Choose an action" });
         await expect(menu.getByText("Second option")).toBeVisible();
         expect(await saved()).toEqual(before);
+        await page.keyboard.press("Escape");
+        await expect(menu).toHaveCount(0);
+        await expect(card).toHaveAttribute("aria-pressed", "true");
+        expect(await saved()).toEqual(before);
+        await target.click();
+        await menu.getByRole("button", { name: "Cancel" }).click();
+        await expect(menu).toHaveCount(0);
+        await expect(target).toBeFocused();
+        expect(await saved()).toEqual(before);
+        await target.press("Enter");
         await menu.getByText("First option").click();
         await expect(menu).toHaveCount(0);
       }
-      await expect.poll(saved).not.toEqual(before);
+      await expect
+        .poll(async () =>
+          (await journal(page))
+            .slice(history.length)
+            .filter(
+              (c) =>
+                typeof c.intent === "object" && c.intent && "Play" in c.intent,
+            ),
+        )
+        .toEqual([{ intent: { Play: 0 }, to: [0, 2] }]);
+      await expect(
+        page.getByRole("region", { name: "Your hand" }).getByRole("button"),
+      ).toHaveCount(6);
       await expect(page.locator(".slot[aria-pressed=true]")).toHaveCount(0);
     },
   );

@@ -1,0 +1,204 @@
+import { expect } from "@playwright/test";
+import { deal, journal, movement, test } from "./arcania-fixture";
+
+test("opening replacements cap at three and toggling a Card frees a slot", async ({
+  page,
+}) => {
+  await deal(page);
+  const hand = page.getByRole("region", { name: "Your hand" });
+  const cards = hand.getByRole("button");
+  const selected = hand.getByRole("button", { pressed: true });
+  for (const i of [0, 1, 2, 3]) await cards.nth(i).click();
+  await expect(selected).toHaveCount(3);
+  await expect(cards.nth(3)).toHaveAttribute("aria-pressed", "false");
+  await cards.nth(1).click();
+  await cards.nth(3).click();
+  await expect(selected).toHaveCount(3);
+  expect(await journal(page)).toEqual([]);
+  await page.getByRole("button", { name: "Replace selected" }).click();
+  await expect(
+    page.getByRole("button", { name: "Start attacks" }),
+  ).toBeVisible();
+  expect((await journal(page))[0]).toEqual({
+    intent: { Keep: 13 },
+    to: [0, 0],
+  });
+  await expect(selected).toHaveCount(0);
+});
+
+test("reduced motion, keyboard play and the corner options agree with board targets", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await movement(page);
+  await expect(page.locator("canvas")).toHaveCount(0);
+  const hand = page.getByRole("region", { name: "Your hand" });
+  const card = hand.getByRole("button", { name: /Rune Bruiser/ });
+  const before = await journal(page);
+  await card.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(card).toBeFocused();
+  await expect(card.locator(".face")).toBeInViewport({ ratio: 1 });
+  expect(
+    await hand.evaluate((el) => el.getAnimations({ subtree: true }).length),
+  ).toBe(0);
+  await page.keyboard.press("Enter");
+  const options = page
+    .getByRole("group", { name: "Play options" })
+    .getByRole("button");
+  await expect(options).toHaveText(["Hex 0, 2", "Hex 1, 2", "Hex -1, 3"]);
+  const targets = page.getByRole("button", { name: /^Target / });
+  expect(
+    await targets.evaluateAll((nodes) =>
+      nodes.map((el) => el.getAttribute("aria-label")),
+    ),
+  ).toEqual((await options.allTextContents()).map((name) => "Target " + name));
+  await page.getByRole("button", { name: "Clear selection" }).click();
+  await expect(targets).toHaveCount(0);
+  await expect(options).toHaveCount(0);
+  expect(await journal(page)).toEqual(before);
+  await card.press("Space");
+  await options.nth(1).press("Enter");
+  expect((await journal(page))[before.length]).toEqual({
+    intent: { Play: 0 },
+    to: [1, 2],
+  });
+  await expect(hand.getByRole("button", { pressed: true })).toHaveCount(0);
+});
+
+test("inspection and view changes preserve selection without spending a Card", async ({
+  page,
+}) => {
+  await movement(page);
+  const before = await journal(page);
+  const card = page.getByRole("button", { name: /Rune Bruiser/ });
+  await card.click();
+  const targets = page.getByRole("button", { name: /^Target / });
+  await expect(targets).toHaveCount(3);
+  for (const name of ["How to play", /Inspect discard pile for Seat 1/]) {
+    const opener = page.getByRole("button", { name });
+    await opener.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    if (typeof name === "string") await page.keyboard.press("Escape");
+    else await page.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  }
+  await page.getByRole("button", { name: "Switch to 2D" }).click();
+  await expect(page.locator("canvas")).toHaveCount(0);
+  await expect(targets).toHaveCount(3);
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Switch to 3D" }),
+  ).toBeVisible();
+  await expect(targets).toHaveCount(0);
+  await expect(card).toHaveAttribute("aria-pressed", "false");
+  expect(await journal(page)).toEqual(before);
+});
+
+test("corner panels stay separate and every Hex center accepts input across breakpoints", async ({
+  page,
+}, info) => {
+  await movement(page);
+  await page.mouse.move(1, 1);
+  const sizes =
+    info.project.name === "mobile"
+      ? [
+          [360, 740],
+          [390, 844],
+          [768, 1024],
+        ]
+      : [
+          [1024, 768],
+          [1210, 720],
+          [1211, 720],
+          [1440, 900],
+        ];
+  for (const mode of ["3D", "2D"]) {
+    if (mode === "2D")
+      await page.getByRole("button", { name: "Switch to 2D" }).click();
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const issues: string[] = [];
+              const panels = Array.from(
+                document.querySelectorAll("header,.roster,.actions"),
+              );
+              const rects = panels.map((el) => el.getBoundingClientRect());
+              if (rects.length !== 4) issues.push("missing corner");
+              for (const [i, r] of rects.entries()) {
+                if (
+                  r.left < 0 ||
+                  r.right > innerWidth + 1 ||
+                  r.top < 0 ||
+                  r.bottom > innerHeight + 1
+                )
+                  issues.push("clipped panel " + i);
+                if (
+                  rects
+                    .slice(i + 1)
+                    .some(
+                      (b) =>
+                        b.left < r.right &&
+                        b.right > r.left &&
+                        b.top < r.bottom &&
+                        b.bottom > r.top,
+                    )
+                )
+                  issues.push("overlap " + i);
+              }
+              const hexes = document.querySelectorAll("[data-hex]");
+              if (hexes.length !== 37) issues.push("missing Hexes");
+              for (const tile of hexes) {
+                const box = tile.getBoundingClientRect();
+                const hit = document.elementFromPoint(
+                  box.x + box.width / 2,
+                  box.y + box.height / 2,
+                );
+                if (hit?.closest("[data-hex]") !== tile)
+                  issues.push(
+                    tile.getAttribute("aria-label") + " hit " + hit?.className,
+                  );
+              }
+              return issues;
+            }),
+          { message: mode + " " + width + "×" + height, timeout: 3000 },
+        )
+        .toEqual([]);
+    }
+  }
+});
+
+test("a stale tab cannot overwrite another tab's move and reload recovers it", async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await movement(page);
+  const stale = await context.newPage();
+  await stale.goto("arcania.html");
+  await expect(
+    stale.getByRole("button", { name: "Start attacks" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Runekeeper Seat 1/ }).click();
+  await page
+    .getByRole("button", { name: "Target Hex 0, 2", exact: true })
+    .click();
+  const afterMove = await journal(page);
+  expect(afterMove.at(-1)).toEqual({ intent: { Move: 0 }, to: [0, 2] });
+  await stale.getByRole("button", { name: "Start attacks" }).click();
+  await expect(stale.getByRole("alert")).toContainText(
+    "Match changed in another tab",
+  );
+  expect(await journal(stale)).toEqual(afterMove);
+  await stale.getByRole("button", { name: "Reload" }).click();
+  await expect(
+    stale.getByRole("button", { name: /Runekeeper Seat 1 Hex 0, 2/ }),
+  ).toBeVisible();
+  await stale.close();
+});
