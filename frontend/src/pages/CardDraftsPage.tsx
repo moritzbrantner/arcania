@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiRequestError, createCardDraft, loadCardDraft, loadCardDrafts, loadCardRevisionTransfer, loadCatalog, updateCardDraft } from "../api";
 import type { AccountProps } from "../appTypes";
 import { TopNav } from "../components/common";
@@ -154,7 +154,8 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
   const selectedId = selected?.id ?? null;
   const hasUnsaved = Object.keys(edits).length > 0;
   const latest = useRef({ hasUnsaved, sourceProblem: false });
-  useEffect(() => {
+  // Layout effect: the guard must see the committed state before any later back/forward step.
+  useLayoutEffect(() => {
     latest.current = { hasUnsaved, sourceProblem: sourceProblem !== null };
   });
 

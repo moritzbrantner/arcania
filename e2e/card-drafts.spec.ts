@@ -581,7 +581,8 @@ test("the Card Workshop URL restores the selected Draft and editor tab, follows 
   await details.getByRole("tab", { name: "Source (JSON)" }).click();
   await expect(page).toHaveURL(/\/workshop\/cards\?draft=12&view=source$/);
   await details.getByLabel("Card definition JSON").fill("{ not json");
-  await expect(details.getByRole("alert").filter({ hasText: "JSON syntax error" })).toBeVisible();
+  // The page (not just the source editor) has registered the problem once it disables the Form tab.
+  await expect(details.getByRole("tab", { name: "Form" })).toBeDisabled();
   page.once("dialog", (dialog) => void dialog.dismiss());
   await page.goBack();
   await expect(page).toHaveURL(/\/workshop\/cards\?draft=12&view=source$/);
