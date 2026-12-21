@@ -1,4 +1,4 @@
-import type { BuffTargetPolicy, CardKind, Rarity, SpellEffect } from "../types";
+import type { BuffTargetPolicy, CardKind, ItemActiveEffect, Rarity, SpellEffect } from "../types";
 import type { CardDefinition } from "../types/cardWorkshop";
 
 const RARITIES: { value: Rarity; label: string }[] = [
@@ -11,6 +11,10 @@ const TARGET_POLICIES: { value: BuffTargetPolicy; label: string }[] = [
 
 const SPELL_EFFECT_LABELS: Record<SpellEffect["type"], string> = {
   heal: "Heal", buff: "Buff", statBuff: "Stat buff", damage: "Damage", draw: "Draw", areaDamage: "Area damage", lineDamage: "Line damage",
+};
+
+const ITEM_ACTIVE_LABELS: Record<ItemActiveEffect["type"], string> = {
+  healCarrier: "Heal carrier", damageTarget: "Damage target", draw: "Draw", statMarker: "Stat marker",
 };
 
 // Ranges the Draft API can represent (core u8/i8/i32 fields). Card validity stays with rune-lanes-core.
@@ -40,7 +44,40 @@ function kindFields(definition: CardDefinition): NumericField[] {
       { label: "Spell priority", value: kind.priority, range: U8, set: (priority) => withKind({ ...kind, priority }) },
       ...spellEffectFields(kind.effect, (effect) => withKind({ ...kind, effect })),
     ];
+    case "item": {
+      const { passive } = kind;
+      const withPassive = (next: typeof passive) => withKind({ ...kind, passive: next });
+      return [
+        { label: "Item range", value: kind.range, range: U8, set: (range) => withKind({ ...kind, range }) },
+        { label: "Passive attack", value: passive.attack, range: I32, set: (attack) => withPassive({ ...passive, attack }) },
+        { label: "Passive armor", value: passive.armor, range: I32, set: (armor) => withPassive({ ...passive, armor }) },
+        { label: "Passive AP", value: passive.maxAp, range: I8, set: (maxAp) => withPassive({ ...passive, maxAp }) },
+        ...(kind.active ? itemActiveFields(kind.active, (active) => withKind({ ...kind, active })) : []),
+      ];
+    }
     default: return [];
+  }
+}
+
+function itemActiveFields(active: ItemActiveEffect, withActive: (active: ItemActiveEffect) => CardDefinition): NumericField[] {
+  // Stored definitions may omit priority (the core defaults it to 0); it is only written once edited.
+  const priority: NumericField = { label: "Active priority", value: active.priority ?? 0, range: U8, set: (priority) => withActive({ ...active, priority }) };
+  switch (active.type) {
+    case "healCarrier": return [
+      { label: "Active amount", value: active.amount, range: I32, set: (amount) => withActive({ ...active, amount }) }, priority,
+    ];
+    case "damageTarget": return [
+      { label: "Active amount", value: active.amount, range: I32, set: (amount) => withActive({ ...active, amount }) },
+      { label: "Active range", value: active.range, range: U8, set: (range) => withActive({ ...active, range }) }, priority,
+    ];
+    case "draw": return [
+      { label: "Active amount", value: active.amount, range: U8, set: (amount) => withActive({ ...active, amount }) }, priority,
+    ];
+    case "statMarker": return [
+      { label: "Active attack", value: active.attack, range: I32, set: (attack) => withActive({ ...active, attack }) },
+      { label: "Active armor", value: active.armor, range: I32, set: (armor) => withActive({ ...active, armor }) },
+      { label: "Active AP", value: active.maxAp, range: I8, set: (maxAp) => withActive({ ...active, maxAp }) }, priority,
+    ];
   }
 }
 
@@ -87,9 +124,11 @@ export function CardDraftEditor({ definition, disabled, onChange }: {
       {metadataFields(definition).map((field) => <IntegerField key={field.label} field={field} disabled={disabled} onChange={onChange} />)}
     </div>
     {kind.type === "spell" ? <p>Spell effect: <strong>{SPELL_EFFECT_LABELS[kind.effect.type]}</strong></p> : null}
+    {kind.type === "item" ? <p>Item active: <strong>{kind.active ? ITEM_ACTIVE_LABELS[kind.active.type] : "None"}</strong></p> : null}
     {mechanics.length > 0 ? <div className="workshop-fields">
       {mechanics.map((field) => <IntegerField key={field.label} field={field} disabled={disabled} onChange={onChange} />)}
       {kind.type === "spell" && kind.effect.type === "statBuff" ? <TargetPolicyField label="Effect targets" value={kind.effect.targets} disabled={disabled} onChange={(targets) => onChange(withSpellTargets(definition, targets))} /> : null}
+      {kind.type === "item" ? <TargetPolicyField label="Item targets" value={kind.targets ?? "unitsOnly"} disabled={disabled} onChange={(targets) => onChange({ ...definition, kind: { ...kind, targets } })} /> : null}
     </div> : null}
   </div>;
 }
