@@ -31,7 +31,7 @@ import type {
   UpdatePreferencesRequest,
 } from "../types";
 import { clearAuthToken, getAuthToken } from "../session";
-import type { CardDefinition, CardDefinitionPreview, CardDraft, CardRevisionTransfer } from "../types/cardWorkshop";
+import type { CardDefinition, CardDefinitionPreview, CardDraft, CardRevisionHistory, CardRevisionTransfer } from "../types/cardWorkshop";
 import type { CardRevisionId } from "../types";
 
 type ApiError = {
@@ -366,6 +366,11 @@ export function updateCardDraft(draftId: number, version: number, definition: Ca
     method: "PATCH",
     body: JSON.stringify({ version, definition }),
   });
+}
+
+/** Published revisions of the Account Card with this local Card ID, newest first. */
+export function loadCardRevisionHistory(cardId: string) {
+  return request<CardRevisionHistory>(`/api/card-revisions/${encodeURIComponent(cardId)}`);
 }
 
 export function loadCardRevisionTransfer(id: CardRevisionId) {

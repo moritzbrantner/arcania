@@ -7,6 +7,7 @@ import type { AuthUser, CardKind, CatalogCard } from "../types";
 import type { CardDefinition, CardDraft } from "../types/cardWorkshop";
 import { CardDraftEditor, CardDraftSourceEditor } from "./CardDraftEditor";
 import { CardDraftPreview, DraftCheckSummary, KIND_LABELS, useDraftCheck } from "./CardDraftPreview";
+import { CardRevisionComparison } from "./CardRevisionComparison";
 import { CARD_WORKSHOP_PATH, cardWorkshopPath, parseCardWorkshopRoute, type CardWorkshopRoute, type CardWorkshopView } from "./cardWorkshopRoute";
 import { routeFromPath, type NavigationGuard } from "../routes";
 // Core-owned starting definitions (validated by rune-lanes-core tests); React only copies them.
@@ -232,6 +233,7 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
             {selectedFeedback?.status === "saved" ? <p role="status">{selectedFeedback.message}</p> : null}
             {selectedFeedback?.status === "error" ? <p role="alert">Draft was not saved: {selectedFeedback.message} Your unsaved edits are kept.</p> : null}
             {selectedFeedback?.status === "conflict" ? <div role="alert"><p>This Draft changed elsewhere: {selectedFeedback.message} Your unsaved edits are kept.</p><button className="secondary-link" disabled={saving} onClick={() => void loadLatest(selected)}>Load latest saved version</button></div> : null}
+            <CardRevisionComparison cardId={selected.definition.id} definition={editing} dirty={dirty} draftRulesText={check.status === "checked" && check.validationErrors.length === 0 ? check.mechanicalText : null} sourceRevision={selected.sourceRevision} />
           </> : <MissingDraftMessage route={routeDraft} hasDrafts={drafts.length > 0} />}
         </section>
       </div> : null}

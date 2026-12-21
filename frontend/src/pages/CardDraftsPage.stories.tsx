@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState, type ComponentProps } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { storyAccount, withMockApi } from "../storybook/fixtures";
-import { storyCardDrafts } from "./CardDraftsPage.fixtures";
+import { storyCardDrafts, storyCardRevisionHistories } from "./CardDraftsPage.fixtures";
 import { CardDraftsPage } from "./CardDraftsPage";
 
 /** Stands in for the App router: navigation within the Card Workshop updates the page's route query. */
@@ -15,6 +15,8 @@ function RoutedCardDraftsPage({ search: initialSearch = "", onNavigate, ...props
   }} />;
 }
 
+const revisionHistoryResponses = Object.fromEntries(Object.entries(storyCardRevisionHistories).map(([cardId, history]) => [`/api/card-revisions/${cardId}`, history]));
+
 const meta = {
   title: "Pages/CardDraftsPage", component: CardDraftsPage,
   args: { currentUser: storyAccount, onNavigate: fn(), onSignOut: fn() },
@@ -24,7 +26,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Ready: Story = {
-  decorators: [withMockApi({ "/api/card-drafts": { drafts: storyCardDrafts } })],
+  decorators: [withMockApi({ "/api/card-drafts": { drafts: storyCardDrafts }, ...revisionHistoryResponses })],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("button", { name: "Select Granite Draft" }));
@@ -39,7 +41,7 @@ export const Empty: Story = {
 };
 
 export const MissingDraftLink: Story = {
-  decorators: [withMockApi({ "/api/card-drafts": { drafts: storyCardDrafts } })],
+  decorators: [withMockApi({ "/api/card-drafts": { drafts: storyCardDrafts }, ...revisionHistoryResponses })],
   args: { search: "?draft=404" },
   play: async ({ canvasElement }) => {
     const details = within(await within(canvasElement).findByRole("region", { name: "Draft details" }));

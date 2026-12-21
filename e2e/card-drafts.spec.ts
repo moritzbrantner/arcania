@@ -161,6 +161,23 @@ test("saving shows stored validation diagnostics and keeps edits through request
   await expect(details.getByRole("status")).toHaveCount(0);
 });
 
+test("compares the edited Draft with a picked published revision", async ({ page }) => {
+  const state = await mockDraftApi(page);
+  const published = (revision: number, definition: Record<string, unknown>) => ({ createdAt: 1_765_000_000 + revision, revision: { id: { cardId: "custom-existing", revision }, definition: { ...existingDraft.definition, id: "custom-existing", ...definition } } });
+  state.revisions["custom-local"] = [published(2, {}), published(1, { cost: 3, taxonomy: { ...officialDefinition.taxonomy, traits: ["armored", "veteran"] } })];
+  await page.goto("/workshop/cards?draft=10");
+  const comparison = page.getByRole("region", { name: "Compare with a published revision" });
+  await expect(comparison.getByText("The Draft matches revision 2.")).toBeVisible();
+  await expect(comparison.getByRole("row", { name: /^Rules text/ })).toContainText("Unchanged");
+  await comparison.getByLabel("Published revision").selectOption("1");
+  await expect(comparison.getByText("2 fields differ from revision 1.")).toBeVisible();
+  await expect(comparison.getByRole("row", { name: /^Mana cost/ })).toHaveText(/Mana cost\s*5\s*3\s*Changed/);
+  await expect(comparison.getByRole("row", { name: /^Traits/ })).toHaveText(/armored\s*armored, veteran\s*Changed/);
+  await page.getByRole("region", { name: "Draft details" }).getByLabel("Mana cost").fill("3");
+  await expect(comparison.getByRole("table", { name: "Stats" }).getByRole("columnheader", { name: "Draft (unsaved edits)" })).toBeVisible();
+  await expect(comparison.getByText("1 field differs from revision 1.")).toBeVisible();
+});
+
 test("saving metadata of a Spell Draft preserves its untouched mechanics and taxonomy", async ({ page }) => {
   const spellDefinition = {
     id: "custom-spell", name: "Ember Volley", rarity: "advanced", cost: 3, text: "Burns a target.",
@@ -625,6 +642,8 @@ async function mockDraftApi(page: Page) {
     drafts: [structuredClone(existingDraft)] as (typeof existingDraft)[], created, updates,
     accountId: 1, failLoad: false, failSource: false, failCreate: false, failUpdate: false,
     previews: [] as Record<string, unknown>[],
+    /** Published revisions by local Card ID, newest first. */
+    revisions: {} as Record<string, { revision: { id: { cardId: string; revision: number }; definition: Record<string, unknown> }; createdAt: number }[]>,
   };
   await page.addInitScript(() => {
     if (!localStorage.getItem("rune-lanes-auth-token")) localStorage.setItem("rune-lanes-auth-token", "draft-owner");
@@ -655,6 +674,9 @@ async function mockDraftApi(page: Page) {
       state.previews.push(definition);
       const validationErrors = standInValidationErrors(definition);
       await route.fulfill({ json: { validationErrors, mechanicalText: validationErrors.length === 0 ? standInMechanicalText(definition) : null } });
+    } else if (path.startsWith("/api/card-revisions/")) {
+      const cardId = decodeURIComponent(path.slice("/api/card-revisions/".length));
+      await route.fulfill({ json: { cardId, revisions: state.revisions[cardId] ?? [] } });
     } else if (/^\/api\/card-drafts\/\d+$/.test(path)) {
       expect(request.headers().authorization).toBe("Bearer draft-owner");
       const draft = state.drafts.find((entry) => entry.id === Number(path.split("/").pop()));

@@ -32,3 +32,11 @@
 .card-draft-preview .card-draft-preview-rules { margin: 0; font-size: 0.9rem; }
 .card-draft-preview .card-draft-preview-blocked { color: #ffb4a8; font-weight: 600; }
 .card-draft-preview .card-draft-preview-flavor { margin: 0; font-size: 0.85rem; font-style: italic; color: rgba(255, 250, 240, 0.72); }
+.card-revision-comparison { display: grid; gap: 12px; margin-top: 24px; }
+.card-revision-comparison h3 { margin: 0; }
+.card-revision-comparison-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.card-revision-comparison-table caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
+.card-revision-comparison-table th, .card-revision-comparison-table td { padding: 6px 8px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.card-revision-comparison-table thead th { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+.card-revision-comparison-table tr.changed { background: var(--panel-strong); }
+.card-revision-comparison-table tr.changed td:last-child { color: var(--gold); font-weight: 600; }

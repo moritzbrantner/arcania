@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "storybook/test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { catalogCards } from "../components/board.fixtures";
 import { renderStory } from "../storybook/renderStory";
 import meta, { Ready } from "./CardDraftsPage.stories";
-import { storyCardDrafts } from "./CardDraftsPage.fixtures";
+import { storyCardDrafts, storyCardRevisionHistories } from "./CardDraftsPage.fixtures";
 import type { CardDefinition, CardDefinitionPreview, CardDraft } from "../types/cardWorkshop";
 
 beforeEach(() => {
@@ -14,6 +14,10 @@ beforeEach(() => {
     if (input === "/api/card-drafts") return Response.json({ drafts: storyCardDrafts });
     if (input === "/api/catalog/cards") return Response.json({ cards: catalogCards });
     if (input === "/api/card-definitions/preview") return Response.json(standInPreview(JSON.parse(String(init?.body)).definition));
+    if (typeof input === "string" && input.startsWith("/api/card-revisions/")) {
+      const cardId = decodeURIComponent(input.slice("/api/card-revisions/".length));
+      return Response.json(storyCardRevisionHistories[cardId] ?? { cardId, revisions: [] });
+    }
     return Response.json({ message: "Unexpected request" }, { status: 404 });
   }));
 });
@@ -107,6 +111,31 @@ it("previews Spell, Item and Building Drafts from their own mechanics", async ()
     expect(await within(preview).findByText(text)).toBeVisible();
     expect(preview).toHaveTextContent(name);
   }
+});
+
+it("compares the Draft with a picked published revision and marks changed and unchanged fields", async () => {
+  const user = userEvent.setup();
+  renderStory(meta, Ready);
+  const comparison = within(await screen.findByRole("region", { name: "Compare with a published revision" }));
+  expect(await comparison.findByText("The Draft matches revision 2.")).toBeVisible();
+  await waitFor(() => expect(comparison.getByRole("row", { name: /^Rules text/ })).toHaveTextContent("Unchanged"));
+
+  await user.selectOptions(comparison.getByLabelText("Published revision"), "1");
+  await waitFor(() => expect(comparison.getByRole("row", { name: /^Rules text/ })).toHaveTextContent("1 attack / 2 armor / 2 AP.1 attack / 1 armor / 2 AP.Changed"));
+  expect(comparison.getByRole("row", { name: /^Mana cost/ })).toHaveTextContent("Mana cost12Changed");
+  expect(comparison.getByRole("row", { name: /^Unit armor/ })).toHaveTextContent("Unit armor21Changed");
+  expect(comparison.getByRole("row", { name: /^Unit attack/ })).toHaveTextContent("Unit attack11Unchanged");
+  expect(comparison.getByRole("row", { name: /^Traits/ })).toHaveTextContent("TraitsNonewarriorChanged");
+  expect(comparison.getByText("5 fields differ from revision 1.")).toBeVisible();
+
+  const details = within(screen.getByRole("region", { name: "Draft details" }));
+  await user.clear(details.getByLabelText("Mana cost"));
+  await user.type(details.getByLabelText("Mana cost"), "2");
+  expect(comparison.getAllByRole("columnheader", { name: "Draft (unsaved edits)" })[0]).toBeVisible();
+  expect(comparison.getByRole("row", { name: /^Mana cost/ })).toHaveTextContent("Mana cost22Unchanged");
+
+  await user.click(screen.getByRole("button", { name: "Select Granite Draft" }));
+  expect(await within(screen.getByRole("region", { name: "Compare with a published revision" })).findByText("This Card has no published revisions yet.")).toBeVisible();
 });
 
 it("addresses the selected Draft and editor tab through the route query", async () => {
