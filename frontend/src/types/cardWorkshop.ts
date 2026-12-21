@@ -11,6 +11,12 @@ export type CardDefinitionValidationError =
   | { code: "negativeValue" | "nonPositiveValue"; field: string; value: number }
   | { code: "zeroValue" | "emptyStatChange"; field: string };
 
+/** Core check of an unsaved definition; mechanical text is present only for a valid (executable) definition. */
+export type CardDefinitionPreview = {
+  validationErrors: CardDefinitionValidationError[];
+  mechanicalText: string | null;
+};
+
 export type CardDraft = {
   id: number;
   version: number;

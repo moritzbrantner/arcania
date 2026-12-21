@@ -7,11 +7,13 @@ import { catalogCards } from "../components/board.fixtures";
 import { renderStory } from "../storybook/renderStory";
 import meta, { Ready } from "./CardDraftsPage.stories";
 import { storyCardDrafts } from "./CardDraftsPage.fixtures";
+import type { CardDefinition, CardDefinitionPreview, CardDraft } from "../types/cardWorkshop";
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (input === "/api/card-drafts") return Response.json({ drafts: storyCardDrafts });
     if (input === "/api/catalog/cards") return Response.json({ cards: catalogCards });
+    if (input === "/api/card-definitions/preview") return Response.json(standInPreview(JSON.parse(String(init?.body)).definition));
     return Response.json({ message: "Unexpected request" }, { status: 404 });
   }));
 });
@@ -24,7 +26,7 @@ it("shows saved Draft details and the core's validation diagnostics in the Ready
   const details = within(screen.getByRole("region", { name: "Draft details" }));
   expect(details.getByRole("heading", { name: "Granite Draft" })).toBeVisible();
   expect(details.getByText("7 Mana", { exact: true })).toBeVisible();
-  expect(details.getByRole("alert")).toHaveTextContent("armor cannot be negative (saved value: -1)");
+  expect(details.getByRole("alert")).toHaveTextContent("armor cannot be negative (value: -1)");
 });
 
 it("leaving the Draft browser before source loading completes prevents a later create request", async () => {
@@ -56,10 +58,64 @@ it("keeps unsaved edits per Draft and blocks saving values the Draft API cannot 
   await user.clear(cost);
   await user.type(cost, "256");
   expect(screen.getByRole("button", { name: "Select Ember Draft" })).toHaveTextContent("Unsaved changes");
-  await user.click(details.getByRole("button", { name: "Save Draft" }));
+  expect(details.getByRole("button", { name: "Save Draft" })).toBeDisabled();
   expect(details.getByRole("alert")).toHaveTextContent("Mana cost must be a whole number from 0 to 255.");
+  expect(details.getByRole("figure", { name: "Card preview" })).toHaveTextContent("Not playable");
   await user.click(screen.getByRole("button", { name: "Select Granite Draft" }));
   await user.click(screen.getByRole("button", { name: "Select Ember Draft" }));
   expect(within(screen.getByRole("region", { name: "Draft details" })).getByLabelText("Mana cost")).toHaveValue(256);
   expect(vi.mocked(window.fetch).mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
 });
+
+it("previews unsaved edits with the core's rules text and authored text before saving", async () => {
+  const user = userEvent.setup();
+  renderStory(meta, Ready);
+  const details = within(await screen.findByRole("region", { name: "Draft details" }));
+  const preview = details.getByRole("figure", { name: "Card preview" });
+  expect(await within(preview).findByText("1 attack / 2 armor / 2 AP.")).toBeVisible();
+  expect(preview).toHaveTextContent("A saved Unit Draft.");
+
+  await user.clear(details.getByLabelText("Unit attack"));
+  await user.type(details.getByLabelText("Unit attack"), "4");
+  await user.clear(details.getByLabelText(/Card text/));
+  await user.type(details.getByLabelText(/Card text/), "Hums with heat.");
+  expect(await within(preview).findByText("4 attack / 2 armor / 2 AP.")).toBeVisible();
+  expect(preview).toHaveTextContent("Hums with heat.");
+  expect(details.getByText("Draft validation passed.")).toBeVisible();
+
+  await user.clear(details.getByLabelText("Unit armor"));
+  await user.type(details.getByLabelText("Unit armor"), "0");
+  expect(await details.findByRole("alert")).toHaveTextContent("armor must be positive (value: 0)");
+  expect(preview).toHaveTextContent("Not playable");
+  expect(preview).not.toHaveTextContent("attack /");
+  expect(vi.mocked(window.fetch).mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+});
+
+it("previews Spell, Item and Building Drafts from their own mechanics", async () => {
+  const drafts: CardDraft[] = [
+    { ...storyCardDrafts[0], id: 7, definition: { id: "custom-bolt", name: "Ember Bolt", rarity: "advanced", cost: 2, text: "", kind: { type: "spell", range: 3, priority: 2, effect: { type: "damage", amount: 2 } } } },
+    { ...storyCardDrafts[0], id: 8, definition: { id: "custom-band", name: "Iron Band", rarity: "basic", cost: 1, text: "", kind: { type: "item", range: 1, targets: "unitsOnly", passive: { type: "statBonus", attack: 0, armor: 1, maxAp: 0 } } } },
+    { ...storyCardDrafts[0], id: 9, definition: { id: "custom-well", name: "Deep Well", rarity: "rare", cost: 3, text: "", kind: { type: "building", effect: { type: "turnStartMana", amount: 2 } } } },
+  ];
+  vi.mocked(window.fetch).mockImplementationOnce(async () => Response.json({ drafts }));
+  const user = userEvent.setup();
+  renderStory(meta, Ready);
+  const expected = { "Ember Bolt": "spell rules: range 3", "Iron Band": "item rules: range 1", "Deep Well": "building rules: turnStartMana" };
+  for (const [name, text] of Object.entries(expected)) {
+    await user.click(await screen.findByRole("button", { name: `Select ${name}` }));
+    const preview = within(screen.getByRole("region", { name: "Draft details" })).getByRole("figure", { name: "Card preview" });
+    expect(await within(preview).findByText(text)).toBeVisible();
+    expect(preview).toHaveTextContent(name);
+  }
+});
+
+/** Stands in for rune-lanes-core; the real validation and mechanical text are covered by Rust tests. */
+function standInPreview(definition: CardDefinition): CardDefinitionPreview {
+  const kind = definition.kind;
+  if (kind.type === "unit") {
+    const validationErrors: CardDefinitionPreview["validationErrors"] = kind.armor <= 0 ? [{ code: "nonPositiveValue", field: "kind.armor", value: kind.armor }] : [];
+    return { validationErrors, mechanicalText: validationErrors.length ? null : `${kind.attack} attack / ${kind.armor} armor / ${kind.maxAp} AP.` };
+  }
+  if (kind.type === "building") return { validationErrors: [], mechanicalText: `building rules: ${kind.effect.type}` };
+  return { validationErrors: [], mechanicalText: `${kind.type} rules: range ${"range" in kind ? kind.range : 0}` };
+}

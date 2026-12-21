@@ -31,7 +31,7 @@ import type {
   UpdatePreferencesRequest,
 } from "../types";
 import { clearAuthToken, getAuthToken } from "../session";
-import type { CardDefinition, CardDraft, CardRevisionTransfer } from "../types/cardWorkshop";
+import type { CardDefinition, CardDefinitionPreview, CardDraft, CardRevisionTransfer } from "../types/cardWorkshop";
 import type { CardRevisionId } from "../types";
 
 type ApiError = {
@@ -345,6 +345,13 @@ export function loadCardDrafts() {
 
 export function createCardDraft(definition: CardDefinition) {
   return request<CardDraft>("/api/card-drafts", {
+    method: "POST",
+    body: JSON.stringify({ definition }),
+  });
+}
+
+export function previewCardDefinition(definition: CardDefinition) {
+  return request<CardDefinitionPreview>("/api/card-definitions/preview", {
     method: "POST",
     body: JSON.stringify({ definition }),
   });

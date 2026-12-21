@@ -145,6 +145,7 @@ export function CardDraftEditor({ definition, disabled, onChange }: {
   const mechanics = kindFields(definition);
   return <div className="card-draft-editor">
     <label className="workshop-field"><span>Card name</span><input disabled={disabled} value={definition.name} onChange={(event) => onChange({ ...definition, name: event.target.value })} /></label>
+    <label className="workshop-field"><span>Card text (flavor, shown with the rules text)</span><textarea disabled={disabled} rows={2} value={definition.text} onChange={(event) => onChange({ ...definition, text: event.target.value })} /></label>
     <div className="workshop-fields">
       <label className="workshop-field"><span>Rarity</span><select disabled={disabled} value={definition.rarity} onChange={(event) => onChange({ ...definition, rarity: event.target.value as Rarity })}>{RARITIES.map((rarity) => <option key={rarity.value} value={rarity.value}>{rarity.label}</option>)}</select></label>
       {metadataFields(definition).map((field) => <IntegerField key={field.label} field={field} disabled={disabled} onChange={onChange} />)}

@@ -19,7 +19,7 @@ export const Ready: Story = {
     await userEvent.click(await canvas.findByRole("button", { name: "Select Granite Draft" }));
     const details = within(canvas.getByRole("region", { name: "Draft details" }));
     await expect(details.getByText("7 Mana", { exact: true })).toBeVisible();
-    await expect(details.getByRole("alert")).toHaveTextContent("armor cannot be negative (saved value: -1)");
+    await expect(details.getByRole("alert")).toHaveTextContent("armor cannot be negative (value: -1)");
   },
 };
 

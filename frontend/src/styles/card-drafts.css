@@ -22,3 +22,13 @@
 .card-draft-views { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .card-draft-views button[aria-selected="true"] { border-color: var(--gold); background: var(--panel-strong); }
 .card-draft-source { min-height: 320px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; white-space: pre; overflow-x: auto; }
+.card-draft-preview { position: relative; display: grid; align-content: start; gap: 8px; width: min(100%, 240px); min-height: 220px; margin: 16px 0; padding: 16px 14px 14px; border: 1px solid rgba(217, 184, 79, 0.3); border-radius: 8px; color: #fffaf0; background: linear-gradient(160deg, rgba(88, 183, 161, 0.15), transparent 48%), #222827; overflow-wrap: anywhere; }
+.card-draft-preview.advanced { border-color: rgba(122, 167, 217, 0.42); }
+.card-draft-preview.rare { border-color: rgba(217, 184, 79, 0.62); }
+.card-draft-preview.not-playable { border-style: dashed; filter: saturate(0.6); }
+.card-draft-preview-cost { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; min-width: 28px; height: 28px; padding: 0 4px; border-radius: 14px; color: var(--ink); background: var(--gold); font-weight: 900; }
+.card-draft-preview-name { padding-right: 40px; font-size: 1rem; }
+.card-draft-preview-type { font-size: 0.8rem; color: rgba(255, 250, 240, 0.72); }
+.card-draft-preview .card-draft-preview-rules { margin: 0; font-size: 0.9rem; }
+.card-draft-preview .card-draft-preview-blocked { color: #ffb4a8; font-weight: 600; }
+.card-draft-preview .card-draft-preview-flavor { margin: 0; font-size: 0.85rem; font-style: italic; color: rgba(255, 250, 240, 0.72); }

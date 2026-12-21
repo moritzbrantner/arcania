@@ -125,11 +125,11 @@ test("saving shows stored validation diagnostics and keeps edits through request
 
   await details.getByLabel("Unit armor").fill("0");
   await details.getByRole("button", { name: "Save Draft" }).click();
-  await expect(details.getByRole("alert")).toContainText("armor must be positive (saved value: 0)");
+  await expect(details.getByRole("alert")).toContainText("armor must be positive (value: 0)");
   await expect(details.getByLabel("Unit armor")).toHaveValue("0");
 
   await details.getByLabel("Unit armor").fill("");
-  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("button", { name: "Save Draft" })).toBeDisabled();
   await expect(details.getByRole("alert").filter({ hasText: "Unit armor must be a whole number" })).toBeVisible();
   expect(state.updates).toHaveLength(1);
 
@@ -232,7 +232,7 @@ test("editing an area-damage Spell keeps its effect shape and unsaved values thr
   await expect(details.getByLabel("Effect attack")).toHaveCount(0);
 
   await details.getByLabel("Effect radius").fill("256");
-  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("button", { name: "Save Draft" })).toBeDisabled();
   await expect(details.getByRole("alert").filter({ hasText: "Effect radius must be a whole number from 0 to 255." })).toBeVisible();
   expect(state.updates).toHaveLength(0);
   await expect(details.getByLabel("Effect radius")).toHaveValue("256");
@@ -240,7 +240,7 @@ test("editing an area-damage Spell keeps its effect shape and unsaved values thr
   await details.getByLabel("Effect radius").fill("4");
   await details.getByLabel("Effect amount").fill("0");
   await details.getByRole("button", { name: "Save Draft" }).click();
-  await expect(details.getByRole("alert").filter({ hasText: "effect amount must be positive (saved value: 0)" })).toBeVisible();
+  await expect(details.getByRole("alert").filter({ hasText: "effect amount must be positive (value: 0)" })).toBeVisible();
   await expect(details.getByLabel("Effect amount")).toHaveValue("0");
   await expect(details.getByLabel("Effect radius")).toHaveValue("4");
 
@@ -321,7 +321,7 @@ test("editing an active Item's effect keeps its shape, omitted priority and unsa
   expect(state.updates).toEqual([{ draftId: 12, version: 2, definition: ranged }]);
 
   await details.getByLabel("Active priority").fill("256");
-  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("button", { name: "Save Draft" })).toBeDisabled();
   await expect(details.getByRole("alert").filter({ hasText: "Active priority must be a whole number from 0 to 255." })).toBeVisible();
   expect(state.updates).toHaveLength(1);
   await expect(details.getByLabel("Active priority")).toHaveValue("256");
@@ -329,7 +329,7 @@ test("editing an active Item's effect keeps its shape, omitted priority and unsa
   await details.getByLabel("Active priority").fill("9");
   await details.getByLabel("Active amount").fill("0");
   await details.getByRole("button", { name: "Save Draft" }).click();
-  await expect(details.getByRole("alert").filter({ hasText: "active amount must be positive (saved value: 0)" })).toBeVisible();
+  await expect(details.getByRole("alert").filter({ hasText: "active amount must be positive (value: 0)" })).toBeVisible();
   await expect(details.getByLabel("Active amount")).toHaveValue("0");
   await expect(details.getByLabel("Active priority")).toHaveValue("9");
 
@@ -399,14 +399,14 @@ test("editing an activated Building keeps its shape, target policy and unsaved v
   await expect(details.getByLabel("Effect targets")).toHaveValue("heroesOnly");
 
   await details.getByLabel("Effect range").fill("256");
-  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("button", { name: "Save Draft" })).toBeDisabled();
   await expect(details.getByRole("alert").filter({ hasText: "Effect range must be a whole number from 0 to 255." })).toBeVisible();
   expect(state.updates).toHaveLength(0);
 
   await details.getByLabel("Effect range").fill("4");
   await details.getByLabel("Effect amount").fill("0");
   await details.getByRole("button", { name: "Save Draft" }).click();
-  await expect(details.getByRole("alert").filter({ hasText: "effect amount must be positive (saved value: 0)" })).toBeVisible();
+  await expect(details.getByRole("alert").filter({ hasText: "effect amount must be positive (value: 0)" })).toBeVisible();
   await expect(details.getByLabel("Effect amount")).toHaveValue("0");
   await expect(details.getByLabel("Effect range")).toHaveValue("4");
 
@@ -511,8 +511,54 @@ test("JSON source and form edit the same Draft definition, survive save and relo
   await expect(details.getByRole("button", { name: "Save Draft" })).toBeDisabled();
 });
 
+test("the live Card preview follows unsaved edits and never shows rules text for an invalid Spell", async ({ page }) => {
+  const spellDefinition = {
+    id: "custom-bolt", name: "Ember Bolt", rarity: "advanced", cost: 2, text: "Smells of ash.",
+    kind: { type: "spell", range: 3, priority: 2, effect: { type: "damage", amount: 2 } },
+  };
+  const state = await mockDraftApi(page);
+  state.drafts.push({ ...structuredClone(existingDraft), id: 12, definition: spellDefinition as never });
+  await page.goto("/workshop/cards");
+  await page.getByRole("button", { name: "Select Ember Bolt" }).click();
+  const details = page.getByRole("region", { name: "Draft details" });
+  const preview = details.getByRole("figure", { name: "Card preview" });
+  await expect(preview).toContainText("Priority 2. Range 3. Deal 2 damage.");
+  await expect(preview).toContainText("Smells of ash.");
+
+  await details.getByLabel("Effect amount").fill("5");
+  await details.getByLabel("Card name").fill("Ember Lance");
+  await details.getByLabel("Card text").fill("Burns twice as hot.");
+  await expect(preview).toContainText("Priority 2. Range 3. Deal 5 damage.");
+  await expect(preview).toContainText("Ember Lance");
+  await expect(preview).toContainText("Burns twice as hot.");
+  expect(state.updates).toHaveLength(0);
+
+  await details.getByLabel("Effect amount").fill("0");
+  await expect(details.getByRole("alert")).toContainText("effect amount must be positive (value: 0)");
+  await expect(preview).toContainText("Not playable");
+  await expect(preview).not.toContainText("Deal");
+  expect(state.updates).toHaveLength(0);
+});
+
 function definitionText(definition: unknown) {
   return JSON.stringify(definition, null, 2);
+}
+
+// Stands in for the core's diagnostics and mechanical text; the real ones are covered by rune-lanes-core and backend tests.
+type StandInDefinition = { kind: any };
+
+function standInValidationErrors({ kind }: StandInDefinition) {
+  if (kind.type === "unit" && kind.armor <= 0) return [{ code: "nonPositiveValue", field: "kind.armor", value: kind.armor }];
+  if (kind.type === "spell" && "amount" in kind.effect && kind.effect.amount <= 0) return [{ code: "nonPositiveValue", field: "kind.effect.amount", value: kind.effect.amount }];
+  if (kind.type === "item" && kind.active && "amount" in kind.active && kind.active.amount <= 0) return [{ code: "nonPositiveValue", field: "kind.active.amount", value: kind.active.amount }];
+  if (kind.type === "building" && "amount" in kind.effect && kind.effect.amount <= 0) return [{ code: "nonPositiveValue", field: "kind.effect.amount", value: kind.effect.amount }];
+  return [];
+}
+
+function standInMechanicalText({ kind }: StandInDefinition) {
+  if (kind.type === "unit") return `${kind.attack} attack / ${kind.armor} armor / ${kind.maxAp} AP.`;
+  if (kind.type === "spell") return `Priority ${kind.priority}. Range ${kind.range}. ${"amount" in kind.effect ? `Deal ${kind.effect.amount} damage.` : "Stand-in effect."}`;
+  return `Stand-in ${kind.type} rules text.`;
 }
 
 async function mockDraftApi(page: Page) {
@@ -521,6 +567,7 @@ async function mockDraftApi(page: Page) {
   const state = {
     drafts: [structuredClone(existingDraft)] as (typeof existingDraft)[], created, updates,
     accountId: 1, failLoad: false, failSource: false, failCreate: false, failUpdate: false,
+    previews: [] as Record<string, unknown>[],
   };
   await page.addInitScript(() => {
     if (!localStorage.getItem("rune-lanes-auth-token")) localStorage.setItem("rune-lanes-auth-token", "draft-owner");
@@ -546,6 +593,11 @@ async function mockDraftApi(page: Page) {
         return;
       }
       await route.fulfill({ json: { schemaVersion: 1, revision: { id: { cardId: "stoneguard", revision: 1 }, definition: officialDefinition } } });
+    } else if (path === "/api/card-definitions/preview") {
+      const { definition } = request.postDataJSON();
+      state.previews.push(definition);
+      const validationErrors = standInValidationErrors(definition);
+      await route.fulfill({ json: { validationErrors, mechanicalText: validationErrors.length === 0 ? standInMechanicalText(definition) : null } });
     } else if (/^\/api\/card-drafts\/\d+$/.test(path)) {
       expect(request.headers().authorization).toBe("Bearer draft-owner");
       const draft = state.drafts.find((entry) => entry.id === Number(path.split("/").pop()));
@@ -559,15 +611,7 @@ async function mockDraftApi(page: Page) {
         } else if (version !== draft.version) {
           await route.fulfill({ status: 409, json: { message: `Card draft changed since version ${version}; current version is ${draft.version}.` } });
         } else {
-          // Stands in for the core's stored diagnostics; the backend's real validation is covered in Rust.
-          const validationErrors = definition.kind.type === "unit" && definition.kind.armor <= 0
-            ? [{ code: "nonPositiveValue", field: "kind.armor", value: definition.kind.armor }]
-            : definition.kind.type === "spell" && "amount" in definition.kind.effect && definition.kind.effect.amount <= 0
-              ? [{ code: "nonPositiveValue", field: "kind.effect.amount", value: definition.kind.effect.amount }]
-              : definition.kind.type === "item" && definition.kind.active && "amount" in definition.kind.active && definition.kind.active.amount <= 0
-                ? [{ code: "nonPositiveValue", field: "kind.active.amount", value: definition.kind.active.amount }]
-                : definition.kind.type === "building" && "amount" in definition.kind.effect && definition.kind.effect.amount <= 0
-                  ? [{ code: "nonPositiveValue", field: "kind.effect.amount", value: definition.kind.effect.amount }] : [];
+          const validationErrors = standInValidationErrors(definition);
           Object.assign(draft, { version: draft.version + 1, definition, validationErrors, updatedAt: draft.updatedAt + 1 });
           await route.fulfill({ json: draft });
         }
