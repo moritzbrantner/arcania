@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { ApiRequestError, createCardDraft, loadCardDraft, loadCardDrafts, loadCardRevisionTransfer, loadCatalog, updateCardDraft } from "../api";
 import type { AccountProps } from "../appTypes";
 import { TopNav } from "../components/common";
+import { CardDraftLibrarySearch } from "./CardDraftLibrarySearch";
+import { matchesCardSearch, parseCardSearch } from "./cardDraftSearch";
 import { rarityLabel } from "../deckHelpers";
 import type { AuthUser, CardKind, CatalogCard } from "../types";
 import type { CardDefinition, CardDraft } from "../types/cardWorkshop";
@@ -36,6 +38,8 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
 }) {
   const route = parseCardWorkshopRoute(search);
   const view = route.view;
+  // The Library search reads the saved definitions; an invalid search is reported and leaves the list unfiltered.
+  const librarySearch = parseCardSearch(route.query);
   const [state, setState] = useState<DraftBrowserState>({ status: "loading" });
   const [reload, setReload] = useState(0);
   const [officialId, setOfficialId] = useState("");
@@ -81,7 +85,7 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
       const draft = await createCardDraft({ ...structuredClone(source), id: `custom-${crypto.randomUUID()}` });
       if (!mounted.current) return;
       setState((current) => current.status === "ready" ? { ...current, drafts: [...current.drafts, draft] } : current);
-      onNavigate(cardWorkshopPath(draft.id, view));
+      onNavigate(cardWorkshopPath(draft.id, view, route.query));
     } catch (error) {
       if (mounted.current) setError(error instanceof Error ? error.message : failure);
     } finally {
@@ -150,6 +154,7 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
   }
 
   const drafts = state.status === "ready" ? state.drafts : [];
+  const listedDrafts = librarySearch.status === "valid" ? drafts.filter((draft) => matchesCardSearch(draft.definition, librarySearch.terms)) : drafts;
   const routeDraft = route.draft;
   const selected = routeDraft.status === "default" ? drafts[0] : routeDraft.status === "id" ? drafts.find((draft) => draft.id === routeDraft.id) : undefined;
   const selectedId = selected?.id ?? null;
@@ -181,7 +186,7 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
   }, [hasUnsaved]);
 
   function showEditor(draftId: number | null, nextView: CardWorkshopView) {
-    if (draftId !== selectedId || nextView !== view) onNavigate(cardWorkshopPath(draftId, nextView));
+    if (draftId !== selectedId || nextView !== view) onNavigate(cardWorkshopPath(draftId, nextView, route.query));
   }
 
   const editing = selected ? edits[selected.id] ?? selected.definition : undefined;
@@ -202,7 +207,10 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
       {state.status === "ready" ? <div className="card-drafts-layout">
         <section aria-label="Account Drafts" className="card-drafts-library">
           <h2>Your Drafts</h2>
-          {state.drafts.length === 0 ? <p>No Card Drafts yet. Start a new Card or duplicate an official Card to get started.</p> : <ul className="card-drafts-list">{state.drafts.map((draft) => <li key={draft.id}><button className="secondary-link" aria-label={`Select ${draft.definition.name || "Unnamed Draft"}`} aria-pressed={selectedId === draft.id} onClick={() => showEditor(draft.id, view)}>{draft.definition.name || "Unnamed Draft"}<span>{draft.definition.cost} Mana · {KIND_LABELS[draft.definition.kind.type]}{draft.id in edits ? " · Unsaved changes" : ""}</span></button></li>)}</ul>}
+          {state.drafts.length === 0 ? <p>No Card Drafts yet. Start a new Card or duplicate an official Card to get started.</p> : <>
+            <CardDraftLibrarySearch key={route.query} query={route.query} search={librarySearch} shown={listedDrafts.length} total={state.drafts.length} onSearch={(query) => onNavigate(cardWorkshopPath(selectedId, view, query))} />
+            <ul className="card-drafts-list">{listedDrafts.map((draft) => <li key={draft.id}><button className="secondary-link" aria-label={`Select ${draft.definition.name || "Unnamed Draft"}`} aria-pressed={selectedId === draft.id} onClick={() => showEditor(draft.id, view)}>{draft.definition.name || "Unnamed Draft"}<span>{draft.definition.cost} Mana · {KIND_LABELS[draft.definition.kind.type]}{draft.id in edits ? " · Unsaved changes" : ""}</span></button></li>)}</ul>
+          </>}
           <h2>Start a new Card</h2>
           <label className="workshop-field"><span>Card kind</span><select disabled={busy !== null} value={templateKind} onChange={(event) => setTemplateKind(event.target.value as CardKind["type"])}>{NEW_CARD_TEMPLATES.map((template) => <option key={template.kind.type} value={template.kind.type}>{KIND_LABELS[template.kind.type]}</option>)}</select></label>
           <button className="primary-button" disabled={busy !== null} onClick={createFromTemplate}>{busy === "template" ? "Creating…" : "Create new Card"}</button>
