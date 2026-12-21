@@ -1,0 +1,39 @@
+[
+  {
+    "id": "custom-new-unit",
+    "name": "New Unit",
+    "rarity": "basic",
+    "cost": 2,
+    "text": "2 attack / 3 armor / 2 AP.",
+    "kind": { "type": "unit", "attack": 2, "armor": 3, "maxAp": 2 }
+  },
+  {
+    "id": "custom-new-spell",
+    "name": "New Spell",
+    "rarity": "basic",
+    "cost": 2,
+    "text": "Priority 2. Range 2. Deal 2 damage to an enemy unit or hero.",
+    "kind": { "type": "spell", "range": 2, "priority": 2, "effect": { "type": "damage", "amount": 2 } }
+  },
+  {
+    "id": "custom-new-item",
+    "name": "New Item",
+    "rarity": "basic",
+    "cost": 1,
+    "text": "Range 2. Equip to an allied unit. Passive: +1 attack. Drops when the unit dies.",
+    "kind": {
+      "type": "item",
+      "range": 2,
+      "targets": "unitsOnly",
+      "passive": { "type": "statBonus", "attack": 1, "armor": 0, "maxAp": 0 }
+    }
+  },
+  {
+    "id": "custom-new-building",
+    "name": "New Building",
+    "rarity": "basic",
+    "cost": 2,
+    "text": "Build on an adjacent empty hex. Occupying side gains +1 mana at the start of its turn.",
+    "kind": { "type": "building", "effect": { "type": "turnStartMana", "amount": 1 } }
+  }
+]
