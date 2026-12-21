@@ -416,11 +416,15 @@ A public client-side interactive demonstration embedded in a Wiki topic to illus
 _Avoid_: match scenario, dev scenario, sandbox match
 
 **Card workshop**:
-The surface for authoring custom Cards. Its Account authoring flow browses owned persisted Drafts, duplicates official Cards into new Drafts and edits Draft metadata and Unit stats. Its browser-local flow edits Rule presets and custom Cards for Solo experiments without changing hosted content or progression.
+The surface for authoring custom Cards. Its Account authoring flow browses owned persisted Drafts, starts new Drafts from New-card templates, duplicates official Cards into new Drafts and edits Draft metadata and Unit stats. Its browser-local flow edits Rule presets and custom Cards for Solo experiments without changing hosted content or progression.
 
 **Card Draft**:
 An Account-owned editable complete Card definition with a version for concurrent-update detection and a stable catalog identity for publication and experiments. A Draft may contain validation errors; publication requires a valid definition.
 _Avoid_: mutable published Card, latest Card revision
+
+**New-card template**:
+A core-owned starting Card definition for one buildable Card kind (Unit, Spell, Item, Building) that the Card workshop copies into a new Draft with a fresh custom ID. It adds no gameplay semantics and is unrelated to the catalog card template a Deck recipe counts.
+_Avoid_: card template, blank card
 
 **Card taxonomy**:
 Descriptive faction, element, trait and Card family tags attached to an authored Card revision for discovery. Card taxonomy does not grant inherited behavior or change Card interactions.

@@ -804,3 +804,44 @@ async fn invalid_taxonomy_is_saved_for_editing_and_rejected_on_publication() {
     );
     let _ = fs::remove_file(path);
 }
+
+#[tokio::test]
+async fn new_card_templates_save_and_reload_every_kind_exactly() {
+    let path = test_db_path("card-workshop-new-templates");
+    let app = create_app(SqliteMatchStore::new(&path).expect("store should open"));
+    let token = register_test_account(app.clone(), "templates@example.com").await;
+    for (index, template) in rune_lanes_core::workshop::new_card_templates()
+        .into_iter()
+        .enumerate()
+    {
+        let mut definition = serde_json::to_value(&template).unwrap();
+        definition["id"] = format!("custom-template-{index}").into();
+        let (status, created) = json_request(
+            app.clone(),
+            Request::builder()
+                .method("POST")
+                .uri("/api/card-drafts")
+                .header("authorization", format!("Bearer {token}"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::json!({ "definition": definition }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{}", template.name);
+        assert_eq!(created["validationErrors"], serde_json::json!([]));
+        let (status, loaded) = json_request(
+            app.clone(),
+            Request::builder()
+                .uri(format!("/api/card-drafts/{}", created["id"]))
+                .header("authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(loaded["definition"], definition);
+    }
+    let _ = fs::remove_file(path);
+}

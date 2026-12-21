@@ -6,6 +6,10 @@ import { rarityLabel } from "../deckHelpers";
 import type { AuthUser, CardKind, CatalogCard } from "../types";
 import type { CardDefinition, CardDraft, CardDefinitionValidationError } from "../types/cardWorkshop";
 import { CardDraftEditor, draftInputProblems } from "./CardDraftEditor";
+// Core-owned starting definitions (validated by rune-lanes-core tests); React only copies them.
+import newCardTemplatesJson from "../../../rune-lanes-core/src/workshop/new-card-templates.json";
+
+const NEW_CARD_TEMPLATES = newCardTemplatesJson as CardDefinition[];
 
 type DraftBrowserState =
   | { status: "loading" }
@@ -25,7 +29,8 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
   const [reload, setReload] = useState(0);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [officialId, setOfficialId] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [templateKind, setTemplateKind] = useState<CardKind["type"]>(NEW_CARD_TEMPLATES[0].kind.type);
+  const [busy, setBusy] = useState<"template" | "duplicate" | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Unsaved edits per Draft survive selection changes, failed saves and conflict recovery.
   const [edits, setEdits] = useState<Record<number, CardDefinition>>({});
@@ -54,22 +59,32 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
     return () => { cancelled = true; };
   }, [reload]);
 
-  async function duplicate() {
-    if (state.status !== "ready" || !officialId || busy) return;
-    setBusy(true);
+  async function createDraftFrom(action: "template" | "duplicate", loadSource: () => Promise<CardDefinition>, failure: string) {
+    if (state.status !== "ready" || busy) return;
+    setBusy(action);
     setError(null);
     try {
-      const source = await loadCardRevisionTransfer({ cardId: officialId, revision: 1 });
+      const source = await loadSource();
       if (!mounted.current) return;
-      const draft = await createCardDraft({ ...source.revision.definition, id: `custom-${crypto.randomUUID()}` });
+      const draft = await createCardDraft({ ...structuredClone(source), id: `custom-${crypto.randomUUID()}` });
       if (!mounted.current) return;
       setState((current) => current.status === "ready" ? { ...current, drafts: [...current.drafts, draft] } : current);
       setSelectedId(draft.id);
     } catch (error) {
-      if (mounted.current) setError(error instanceof Error ? error.message : "Could not duplicate the Card.");
+      if (mounted.current) setError(error instanceof Error ? error.message : failure);
     } finally {
-      if (mounted.current) setBusy(false);
+      if (mounted.current) setBusy(null);
     }
+  }
+
+  function duplicate() {
+    if (!officialId) return;
+    void createDraftFrom("duplicate", async () => (await loadCardRevisionTransfer({ cardId: officialId, revision: 1 })).revision.definition, "Could not duplicate the Card.");
+  }
+
+  function createFromTemplate() {
+    const template = NEW_CARD_TEMPLATES.find((candidate) => candidate.kind.type === templateKind);
+    if (template) void createDraftFrom("template", async () => template, "Could not create the Card.");
   }
 
   function replaceDraft(draft: CardDraft) {
@@ -140,10 +155,13 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
       {state.status === "ready" ? <div className="card-drafts-layout">
         <section aria-label="Account Drafts" className="card-drafts-library">
           <h2>Your Drafts</h2>
-          {state.drafts.length === 0 ? <p>No Card Drafts yet. Duplicate an official Card to get started.</p> : <ul className="card-drafts-list">{state.drafts.map((draft) => <li key={draft.id}><button className="secondary-link" aria-label={`Select ${draft.definition.name || "Unnamed Draft"}`} aria-pressed={selectedId === draft.id} onClick={() => setSelectedId(draft.id)}>{draft.definition.name || "Unnamed Draft"}<span>{draft.definition.cost} Mana · {KIND_LABELS[draft.definition.kind.type]}{draft.id in edits ? " · Unsaved changes" : ""}</span></button></li>)}</ul>}
+          {state.drafts.length === 0 ? <p>No Card Drafts yet. Start a new Card or duplicate an official Card to get started.</p> : <ul className="card-drafts-list">{state.drafts.map((draft) => <li key={draft.id}><button className="secondary-link" aria-label={`Select ${draft.definition.name || "Unnamed Draft"}`} aria-pressed={selectedId === draft.id} onClick={() => setSelectedId(draft.id)}>{draft.definition.name || "Unnamed Draft"}<span>{draft.definition.cost} Mana · {KIND_LABELS[draft.definition.kind.type]}{draft.id in edits ? " · Unsaved changes" : ""}</span></button></li>)}</ul>}
+          <h2>Start a new Card</h2>
+          <label className="workshop-field"><span>Card kind</span><select disabled={busy !== null} value={templateKind} onChange={(event) => setTemplateKind(event.target.value as CardKind["type"])}>{NEW_CARD_TEMPLATES.map((template) => <option key={template.kind.type} value={template.kind.type}>{KIND_LABELS[template.kind.type]}</option>)}</select></label>
+          <button className="primary-button" disabled={busy !== null} onClick={createFromTemplate}>{busy === "template" ? "Creating…" : "Create new Card"}</button>
           <h2>Duplicate an official Card</h2>
-          <label className="workshop-field"><span>Official Card</span><select disabled={busy} value={officialId} onChange={(event) => setOfficialId(event.target.value)}>{state.officialCards.map((card) => <option key={card.templateId} value={card.templateId}>{card.name}</option>)}</select></label>
-          <button className="primary-button" disabled={busy || !officialId} onClick={() => void duplicate()}>{busy ? "Duplicating…" : "Duplicate into Draft"}</button>
+          <label className="workshop-field"><span>Official Card</span><select disabled={busy !== null} value={officialId} onChange={(event) => setOfficialId(event.target.value)}>{state.officialCards.map((card) => <option key={card.templateId} value={card.templateId}>{card.name}</option>)}</select></label>
+          <button className="primary-button" disabled={busy !== null || !officialId} onClick={duplicate}>{busy === "duplicate" ? "Duplicating…" : "Duplicate into Draft"}</button>
           {error ? <p role="alert">{error}</p> : null}
         </section>
         <section aria-label="Draft details" className="card-drafts-details">

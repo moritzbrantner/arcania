@@ -80,7 +80,7 @@ test("opening Drafts as another Account clears the previous Account content", as
   state.accountId = 2;
   await page.evaluate(() => localStorage.setItem("rune-lanes-auth-token", "draft-other"));
   await page.reload();
-  await expect(page.getByText("No Card Drafts yet. Duplicate an official Card to get started.")).toBeVisible();
+  await expect(page.getByText("No Card Drafts yet. Start a new Card or duplicate an official Card to get started.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Select Existing Guardian" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Draft details" })).toContainText("Select a Draft");
 });
@@ -180,6 +180,37 @@ test("saving metadata of a Spell Draft preserves its untouched mechanics and tax
   expect(state.updates).toEqual([{ draftId: 12, version: 2, definition: { ...spellDefinition, name: "Ember Storm", cost: 4 } }]);
 });
 
+test("new-card templates create, save and reload a Unit, Spell, Item and Building Draft", async ({ page }) => {
+  const state = await mockDraftApi(page);
+  await page.goto("/workshop/cards");
+  const details = page.getByRole("region", { name: "Draft details" });
+  for (const [kind, name] of [["Unit", "New Unit"], ["Spell", "New Spell"], ["Item", "New Item"], ["Building", "New Building"]]) {
+    await page.getByLabel("Card kind").selectOption({ label: kind });
+    await page.getByRole("button", { name: "Create new Card" }).click();
+    await expect(details.getByRole("heading", { name, exact: true })).toBeVisible();
+    await expect(details.locator("dl").getByText(kind, { exact: true })).toBeVisible();
+  }
+  expect(state.created.map((definition) => definition.kind.type)).toEqual(["unit", "spell", "item", "building"]);
+  for (const definition of state.created) expect(definition.id).toMatch(/^custom-[a-f0-9-]+$/);
+  expect(state.created[2].kind).toEqual({ type: "item", range: 2, targets: "unitsOnly", passive: { type: "statBonus", attack: 1, armor: 0, maxAp: 0 } });
+
+  // Precise edits on a template-created Unit survive save and reload.
+  await page.getByRole("button", { name: "Select New Unit" }).click();
+  await details.getByLabel("Card name").fill("Template Warden");
+  await details.getByLabel("Unit armor").fill("17");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("status")).toHaveText("Draft saved (version 2).");
+  expect(state.updates).toEqual([{ draftId: 11, version: 1, definition: { ...state.created[0], name: "Template Warden", kind: { ...state.created[0].kind, armor: 17 } } }]);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Select Template Warden" }).click();
+  await expect(details.getByLabel("Unit armor")).toHaveValue("17");
+  for (const [kind, name] of [["Spell", "New Spell"], ["Item", "New Item"], ["Building", "New Building"]]) {
+    await page.getByRole("button", { name: `Select ${name}` }).click();
+    await expect(details.locator("dl").getByText(kind, { exact: true })).toBeVisible();
+  }
+});
+
 async function mockDraftApi(page: Page) {
   const created: typeof officialDefinition[] = [];
   const updates: { draftId: number; version: number; definition: Record<string, unknown> }[] = [];
@@ -242,7 +273,7 @@ async function mockDraftApi(page: Page) {
         }
         const { definition } = request.postDataJSON();
         state.created.push(definition);
-        const draft = { ...structuredClone(existingDraft), id: 11, version: 1, catalogId: "custom-duplicated", definition };
+        const draft = { ...structuredClone(existingDraft), id: 10 + created.length, version: 1, catalogId: definition.id, definition };
         state.drafts.push(draft);
         await route.fulfill({ json: draft });
       } else {

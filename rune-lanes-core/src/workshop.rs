@@ -4,6 +4,9 @@ use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
 
 pub mod card_scenarios;
+mod new_card_templates;
+
+pub use new_card_templates::{NEW_CARD_TEMPLATES_JSON, new_card_templates};
 
 use crate::{
     CardDefinition, HeroType, MatchState, Side,
