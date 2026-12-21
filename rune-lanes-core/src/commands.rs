@@ -53,6 +53,122 @@ pub struct CommandOutcome {
     pub replay_frames: Vec<RecordedReplayFrame>,
 }
 
+/// Stable identity of the tabletop rule a rejected [`GameCommand`] broke.
+///
+/// Identifiers name the physical rule rather than the legacy error, so rules
+/// that [`MatchError`] conflates stay distinct: moving to a non-adjacent Hex
+/// breaks [`RuleId::MovementAdjacency`] while attacking out of reach breaks
+/// [`RuleId::AttackRange`], although both surface as `MatchError::NotAdjacent`.
+/// Serialized names are part of the query contract.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "camelCase")]
+pub enum RuleId {
+    MatchInProgress,
+    ActiveSideActs,
+    PrioritySideResponds,
+    CardInHand,
+    ManaCost,
+    ActionPointCost,
+    ArenaHex,
+    UnoccupiedHex,
+    LegalTarget,
+    PieceExists,
+    PieceOwnership,
+    MovementAdjacency,
+    AttackRange,
+    OneAttackPerTurn,
+    ItemExists,
+    ItemReady,
+    BuildingExists,
+    BuildingReady,
+    StackResolvedFirst,
+    StackNotEmpty,
+    PriorityRank,
+    PhaseAllowsCommand,
+    AiAvailable,
+}
+
+impl RuleId {
+    /// The legacy error this rule reports through at the service boundary.
+    #[must_use]
+    pub fn legacy_error(self) -> MatchError {
+        match self {
+            Self::MatchInProgress => MatchError::MatchOver,
+            Self::ActiveSideActs => MatchError::NotActiveSide,
+            Self::PrioritySideResponds => MatchError::NotPrioritySide,
+            Self::CardInHand => MatchError::CardNotFound,
+            Self::ManaCost => MatchError::NotEnoughMana,
+            Self::ActionPointCost => MatchError::NoActionPoints,
+            Self::ArenaHex => MatchError::InvalidHex,
+            Self::UnoccupiedHex => MatchError::OccupiedHex,
+            Self::LegalTarget => MatchError::InvalidTarget,
+            Self::PieceExists => MatchError::PieceNotFound,
+            Self::PieceOwnership => MatchError::NotYourPiece,
+            Self::MovementAdjacency | Self::AttackRange => MatchError::NotAdjacent,
+            Self::OneAttackPerTurn => MatchError::AlreadyAttacked,
+            Self::ItemExists => MatchError::ItemNotFound,
+            Self::ItemReady => MatchError::ItemExhausted,
+            Self::BuildingExists => MatchError::BuildingNotFound,
+            Self::BuildingReady => MatchError::BuildingExhausted,
+            Self::StackResolvedFirst => MatchError::StackPending,
+            Self::StackNotEmpty => MatchError::EmptyStack,
+            Self::PriorityRank => MatchError::PriorityTooLow,
+            Self::PhaseAllowsCommand => MatchError::WrongPhase,
+            Self::AiAvailable => MatchError::AiUnavailable,
+        }
+    }
+}
+
+/// A command rejection naming the rule it broke. Converts back into the
+/// legacy [`MatchError`] for existing callers.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleViolation {
+    pub rule: RuleId,
+}
+
+impl RuleViolation {
+    /// Classifies a legacy rejection of `command` by the rule it broke. The
+    /// command disambiguates errors the legacy surface shares between rules.
+    #[must_use]
+    pub fn for_command(command: &GameCommand, error: MatchError) -> Self {
+        let rule = match error {
+            MatchError::MatchOver => RuleId::MatchInProgress,
+            MatchError::NotActiveSide => RuleId::ActiveSideActs,
+            MatchError::NotPrioritySide => RuleId::PrioritySideResponds,
+            MatchError::CardNotFound => RuleId::CardInHand,
+            MatchError::NotEnoughMana => RuleId::ManaCost,
+            MatchError::NoActionPoints => RuleId::ActionPointCost,
+            MatchError::InvalidHex => RuleId::ArenaHex,
+            MatchError::OccupiedHex => RuleId::UnoccupiedHex,
+            MatchError::InvalidTarget => RuleId::LegalTarget,
+            MatchError::PieceNotFound => RuleId::PieceExists,
+            MatchError::NotYourPiece => RuleId::PieceOwnership,
+            MatchError::NotAdjacent => match command {
+                GameCommand::Attack { .. } => RuleId::AttackRange,
+                _ => RuleId::MovementAdjacency,
+            },
+            MatchError::AlreadyAttacked => RuleId::OneAttackPerTurn,
+            MatchError::ItemNotFound => RuleId::ItemExists,
+            MatchError::ItemExhausted => RuleId::ItemReady,
+            MatchError::BuildingNotFound => RuleId::BuildingExists,
+            MatchError::BuildingExhausted => RuleId::BuildingReady,
+            MatchError::StackPending => RuleId::StackResolvedFirst,
+            MatchError::EmptyStack => RuleId::StackNotEmpty,
+            MatchError::PriorityTooLow => RuleId::PriorityRank,
+            MatchError::WrongPhase => RuleId::PhaseAllowsCommand,
+            MatchError::AiUnavailable => RuleId::AiAvailable,
+        };
+        Self { rule }
+    }
+}
+
+impl From<RuleViolation> for MatchError {
+    fn from(violation: RuleViolation) -> Self {
+        violation.rule.legacy_error()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CommandConversionError {
     AdvanceAiIsApplicationOrchestration,
@@ -70,6 +186,16 @@ impl GameCommand {
         self.clone()
             .execute_compatibility(&mut candidate, context)
             .map(|_| ())
+    }
+
+    /// [`Self::check`], reporting a rejection as the [`RuleViolation`] it is.
+    pub fn validate(
+        &self,
+        state: &MatchState,
+        context: CommandContext,
+    ) -> Result<(), RuleViolation> {
+        self.check(state, context)
+            .map_err(|error| RuleViolation::for_command(self, error))
     }
 
     /// Compatibility execution while the aggregate is migrated to
@@ -200,6 +326,94 @@ mod tests {
             )
             .unwrap();
 
+        assert_eq!(state.to_snapshot_json().unwrap(), before);
+    }
+
+    const ALL_MATCH_ERRORS: [MatchError; 22] = [
+        MatchError::MatchOver,
+        MatchError::NotActiveSide,
+        MatchError::NotPrioritySide,
+        MatchError::CardNotFound,
+        MatchError::NotEnoughMana,
+        MatchError::NoActionPoints,
+        MatchError::InvalidHex,
+        MatchError::OccupiedHex,
+        MatchError::InvalidTarget,
+        MatchError::PieceNotFound,
+        MatchError::NotYourPiece,
+        MatchError::NotAdjacent,
+        MatchError::AlreadyAttacked,
+        MatchError::ItemNotFound,
+        MatchError::ItemExhausted,
+        MatchError::BuildingNotFound,
+        MatchError::BuildingExhausted,
+        MatchError::StackPending,
+        MatchError::EmptyStack,
+        MatchError::PriorityTooLow,
+        MatchError::WrongPhase,
+        MatchError::AiUnavailable,
+    ];
+
+    fn move_command() -> GameCommand {
+        GameCommand::MovePiece {
+            piece_id: "unit-1".to_string(),
+            to: HexCoord { q: 3, r: 0 },
+        }
+    }
+
+    fn attack_command() -> GameCommand {
+        GameCommand::Attack {
+            attacker_id: "unit-1".to_string(),
+            target_id: "unit-2".to_string(),
+        }
+    }
+
+    #[test]
+    fn rule_violations_convert_back_to_the_legacy_error() {
+        for command in [move_command(), attack_command(), GameCommand::EndTurn] {
+            for error in ALL_MATCH_ERRORS {
+                let violation = RuleViolation::for_command(&command, error.clone());
+                assert_eq!(MatchError::from(violation), error, "{command:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn movement_adjacency_and_attack_range_are_distinct_rules() {
+        let movement = RuleViolation::for_command(&move_command(), MatchError::NotAdjacent);
+        let attack = RuleViolation::for_command(&attack_command(), MatchError::NotAdjacent);
+
+        assert_eq!(movement.rule, RuleId::MovementAdjacency);
+        assert_eq!(attack.rule, RuleId::AttackRange);
+    }
+
+    #[test]
+    fn rule_violations_serialize_with_stable_rule_names() {
+        assert_eq!(
+            serde_json::to_value(RuleViolation {
+                rule: RuleId::AttackRange
+            })
+            .unwrap(),
+            serde_json::json!({ "rule": "attackRange" })
+        );
+    }
+
+    #[test]
+    fn validate_reports_the_broken_rule_without_mutation() {
+        let state = MatchState::new_with_seed(7);
+        let before = state.to_snapshot_json().unwrap();
+
+        let violation = GameCommand::StartAttackPhase
+            .validate(
+                &state,
+                CommandContext {
+                    side: Side::Opponent,
+                    action_index: 0,
+                },
+            )
+            .unwrap_err();
+
+        assert_eq!(violation.rule, RuleId::ActiveSideActs);
         assert_eq!(state.to_snapshot_json().unwrap(), before);
     }
 }
