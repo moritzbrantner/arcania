@@ -257,6 +257,96 @@ test("editing an area-damage Spell keeps its effect shape and unsaved values thr
   await expect(details.getByLabel("Spell priority")).toHaveValue("2");
 });
 
+test("editing a passive-only Item's range, targets and bonuses saves and reloads exact values without adding an active effect", async ({ page }) => {
+  const itemDefinition = {
+    id: "custom-band", name: "Iron Band", rarity: "basic", cost: 2, text: "A sturdy ring.",
+    kind: { type: "item", range: 1, passive: { type: "statBonus", attack: 0, armor: 1, maxAp: 0 } },
+    taxonomy: { element: "earth", traits: ["armored"], families: ["rings"] },
+  };
+  const state = await mockDraftApi(page);
+  state.drafts.push({ ...structuredClone(existingDraft), id: 12, definition: itemDefinition as never });
+  await page.goto("/workshop/cards");
+  await page.getByRole("button", { name: "Select Iron Band" }).click();
+  const details = page.getByRole("region", { name: "Draft details" });
+  await expect(details.getByText("Item active: None")).toBeVisible();
+  await expect(details.getByLabel("Active priority")).toHaveCount(0);
+  await expect(details.getByLabel("Item targets")).toHaveValue("unitsOnly");
+  await details.getByLabel("Item range").fill("255");
+  await details.getByLabel("Passive attack").fill("-7");
+  await details.getByLabel("Passive armor").fill("2147483647");
+  await details.getByLabel("Passive AP").fill("-128");
+  await details.getByLabel("Item targets").selectOption("heroesOnly");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("status")).toHaveText("Draft saved (version 3).");
+  const expected = {
+    ...itemDefinition,
+    kind: { type: "item", range: 255, targets: "heroesOnly", passive: { type: "statBonus", attack: -7, armor: 2147483647, maxAp: -128 } },
+  };
+  expect(state.updates).toEqual([{ draftId: 12, version: 2, definition: expected }]);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Select Iron Band" }).click();
+  await expect(details.getByLabel("Item range")).toHaveValue("255");
+  await expect(details.getByLabel("Passive attack")).toHaveValue("-7");
+  await expect(details.getByLabel("Passive armor")).toHaveValue("2147483647");
+  await expect(details.getByLabel("Passive AP")).toHaveValue("-128");
+  await expect(details.getByLabel("Item targets")).toHaveValue("heroesOnly");
+  await expect(details.getByRole("button", { name: "Save Draft" })).toBeDisabled();
+});
+
+test("editing an active Item's effect keeps its shape, omitted priority and unsaved values through validation feedback", async ({ page }) => {
+  const itemDefinition = {
+    id: "custom-lance", name: "Ember Lance", rarity: "rare", cost: 4, text: "Strikes from afar.",
+    kind: {
+      type: "item", range: 2, targets: "unitsAndHeroes",
+      passive: { type: "statBonus", attack: 1, armor: 0, maxAp: 0 },
+      active: { type: "damageTarget", amount: 2, range: 3 },
+    },
+    taxonomy: { element: "fire" },
+  };
+  const state = await mockDraftApi(page);
+  state.drafts.push({ ...structuredClone(existingDraft), id: 12, definition: itemDefinition as never });
+  await page.goto("/workshop/cards");
+  await page.getByRole("button", { name: "Select Ember Lance" }).click();
+  const details = page.getByRole("region", { name: "Draft details" });
+  await expect(details.getByText("Item active: Damage target")).toBeVisible();
+  await expect(details.getByLabel("Active attack")).toHaveCount(0);
+  await expect(details.getByLabel("Active priority")).toHaveValue("0");
+
+  // Untouched optional priority stays absent from the saved definition.
+  await details.getByLabel("Active range").fill("5");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("status")).toHaveText("Draft saved (version 3).");
+  const ranged = { ...itemDefinition, kind: { ...itemDefinition.kind, active: { type: "damageTarget", amount: 2, range: 5 } } };
+  expect(state.updates).toEqual([{ draftId: 12, version: 2, definition: ranged }]);
+
+  await details.getByLabel("Active priority").fill("256");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("alert").filter({ hasText: "Active priority must be a whole number from 0 to 255." })).toBeVisible();
+  expect(state.updates).toHaveLength(1);
+  await expect(details.getByLabel("Active priority")).toHaveValue("256");
+
+  await details.getByLabel("Active priority").fill("9");
+  await details.getByLabel("Active amount").fill("0");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("alert").filter({ hasText: "active amount must be positive (saved value: 0)" })).toBeVisible();
+  await expect(details.getByLabel("Active amount")).toHaveValue("0");
+  await expect(details.getByLabel("Active priority")).toHaveValue("9");
+
+  await details.getByLabel("Active amount").fill("6");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByText("Draft validation passed.")).toBeVisible();
+  const expected = { ...itemDefinition, kind: { ...itemDefinition.kind, active: { type: "damageTarget", amount: 6, range: 5, priority: 9 } } };
+  expect(state.updates.at(-1)).toEqual({ draftId: 12, version: 4, definition: expected });
+  await page.reload();
+  await page.getByRole("button", { name: "Select Ember Lance" }).click();
+  await expect(details.getByLabel("Active amount")).toHaveValue("6");
+  await expect(details.getByLabel("Active range")).toHaveValue("5");
+  await expect(details.getByLabel("Active priority")).toHaveValue("9");
+  await expect(details.getByLabel("Item range")).toHaveValue("2");
+  await expect(details.getByLabel("Item targets")).toHaveValue("unitsAndHeroes");
+});
+
 test("new-card templates create, save and reload a Unit, Spell, Item and Building Draft", async ({ page }) => {
   const state = await mockDraftApi(page);
   await page.goto("/workshop/cards");
@@ -336,7 +426,9 @@ async function mockDraftApi(page: Page) {
           const validationErrors = definition.kind.type === "unit" && definition.kind.armor <= 0
             ? [{ code: "nonPositiveValue", field: "kind.armor", value: definition.kind.armor }]
             : definition.kind.type === "spell" && "amount" in definition.kind.effect && definition.kind.effect.amount <= 0
-              ? [{ code: "nonPositiveValue", field: "kind.effect.amount", value: definition.kind.effect.amount }] : [];
+              ? [{ code: "nonPositiveValue", field: "kind.effect.amount", value: definition.kind.effect.amount }]
+              : definition.kind.type === "item" && definition.kind.active && "amount" in definition.kind.active && definition.kind.active.amount <= 0
+                ? [{ code: "nonPositiveValue", field: "kind.active.amount", value: definition.kind.active.amount }] : [];
           Object.assign(draft, { version: draft.version + 1, definition, validationErrors, updatedAt: draft.updatedAt + 1 });
           await route.fulfill({ json: draft });
         }

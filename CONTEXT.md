@@ -416,7 +416,7 @@ A public client-side interactive demonstration embedded in a Wiki topic to illus
 _Avoid_: match scenario, dev scenario, sandbox match
 
 **Card workshop**:
-The surface for authoring custom Cards. Its Account authoring flow browses owned persisted Drafts, starts new Drafts from New-card templates, duplicates official Cards into new Drafts and edits Draft metadata, Unit stats and Spell mechanics. Its browser-local flow edits Rule presets and custom Cards for Solo experiments without changing hosted content or progression.
+The surface for authoring custom Cards. Its Account authoring flow browses owned persisted Drafts, starts new Drafts from New-card templates, duplicates official Cards into new Drafts and edits Draft metadata, Unit stats, Spell mechanics and Item mechanics. Its browser-local flow edits Rule presets and custom Cards for Solo experiments without changing hosted content or progression.
 
 **Card Draft**:
 An Account-owned editable complete Card definition with a version for concurrent-update detection and a stable catalog identity for publication and experiments. A Draft may contain validation errors; publication requires a valid definition.
