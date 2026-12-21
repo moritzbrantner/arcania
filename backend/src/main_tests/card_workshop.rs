@@ -74,6 +74,36 @@ async fn card_workshop_requires_an_account() {
 }
 
 #[tokio::test]
+async fn definition_preview_returns_core_text_only_for_valid_definitions() {
+    let path = test_db_path("card-workshop-definition-preview");
+    let app = create_app(SqliteMatchStore::new(&path).expect("store should open"));
+    let token = register_test_account(app.clone(), "workshop-preview@example.com").await;
+    let preview = |body: String| {
+        Request::builder()
+            .method("POST")
+            .uri("/api/card-definitions/preview")
+            .header("authorization", format!("Bearer {token}"))
+            .header("content-type", "application/json")
+            .body(Body::from(body))
+            .expect("request should build")
+    };
+
+    let (status, valid) =
+        json_request(app.clone(), preview(draft_request_json("Duelist", 4, 3))).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(valid["mechanicalText"], "4 attack / 3 armor / 2 AP.");
+    assert_eq!(valid["validationErrors"], serde_json::json!([]));
+
+    let (status, invalid) = json_request(app, preview(draft_request_json("Duelist", 4, 0))).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(invalid["mechanicalText"].is_null());
+    assert_eq!(invalid["validationErrors"][0]["code"], "nonPositiveValue");
+    assert_eq!(invalid["validationErrors"][0]["field"], "kind.armor");
+
+    let _ = fs::remove_file(path);
+}
+
+#[tokio::test]
 async fn invalid_drafts_are_editable_but_cannot_be_published() {
     let path = test_db_path("card-workshop-invalid-draft");
     let app = create_app(SqliteMatchStore::new(&path).expect("store should open"));

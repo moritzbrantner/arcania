@@ -539,6 +539,10 @@ function postResponseFor(path: string) {
     return storyMatchResponse;
   }
 
+  if (path === "/api/card-definitions/preview") {
+    return { validationErrors: [], mechanicalText: "Rules text from rune-lanes-core." };
+  }
+
   return { message: "Story action accepted" };
 }
 

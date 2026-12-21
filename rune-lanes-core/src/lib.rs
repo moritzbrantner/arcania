@@ -3,6 +3,7 @@ mod card_catalog;
 mod card_definitions;
 mod card_pack_transfers;
 mod card_packs;
+mod card_text;
 mod card_transfers;
 pub mod deck_library;
 mod match_session;
@@ -31,6 +32,7 @@ pub use card_packs::{
     CARD_PACK_MANIFEST_SCHEMA_VERSION, CardPackCatalog, CardPackCompatibility, CardPackManifest,
     CardPackRevisionId, CardPackValidationError,
 };
+pub use card_text::{CardDefinitionPreview, mechanical_text};
 pub use card_transfers::{
     CARD_REVISION_TRANSFER_SCHEMA_VERSION, CardRevisionImport, CardRevisionImportStatus,
     CardRevisionTransfer, CardTransferError,

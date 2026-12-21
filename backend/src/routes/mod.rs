@@ -70,6 +70,10 @@ pub fn create_app(store: SqliteMatchStore) -> Router {
             "/api/card-drafts/{draft_id}/scenarios/run",
             post(run_card_draft_scenario),
         )
+        .route(
+            "/api/card-definitions/preview",
+            post(preview_card_definition),
+        )
         .route("/api/card-revisions/{card_id}", get(card_revision_history))
         .route("/api/card-evidence/run", post(run_card_evidence))
         .route(
@@ -215,6 +219,24 @@ async fn create_card_draft(
         }
     };
     Json(draft).into_response()
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CardDefinitionPreviewRequest {
+    definition: rune_lanes_core::CardDefinition,
+}
+
+/// Read-only: core validation and mechanical text for an unsaved definition.
+async fn preview_card_definition(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(request): Json<CardDefinitionPreviewRequest>,
+) -> impl IntoResponse {
+    if let Err(response) = required_profile_from_headers(&state, &headers) {
+        return response;
+    }
+    Json(request.definition.preview()).into_response()
 }
 
 async fn load_card_draft(

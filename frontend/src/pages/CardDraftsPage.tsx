@@ -4,8 +4,9 @@ import type { AccountProps } from "../appTypes";
 import { TopNav } from "../components/common";
 import { rarityLabel } from "../deckHelpers";
 import type { AuthUser, CardKind, CatalogCard } from "../types";
-import type { CardDefinition, CardDraft, CardDefinitionValidationError } from "../types/cardWorkshop";
-import { CardDraftEditor, CardDraftSourceEditor, draftInputProblems } from "./CardDraftEditor";
+import type { CardDefinition, CardDraft } from "../types/cardWorkshop";
+import { CardDraftEditor, CardDraftSourceEditor } from "./CardDraftEditor";
+import { CardDraftPreview, DraftCheckSummary, KIND_LABELS, useDraftCheck } from "./CardDraftPreview";
 // Core-owned starting definitions (validated by rune-lanes-core tests); React only copies them.
 import newCardTemplatesJson from "../../../rune-lanes-core/src/workshop/new-card-templates.json";
 
@@ -19,10 +20,6 @@ type DraftBrowserState =
 type SaveFeedback =
   | { draftId: number; status: "saved" | "error"; message: string }
   | { draftId: number; status: "conflict"; message: string };
-
-const KIND_LABELS: Record<CardKind["type"], string> = {
-  unit: "Unit", spell: "Spell", item: "Item", building: "Building", manaSource: "Mana source",
-};
 
 export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountProps & { currentUser: AuthUser }) {
   const [state, setState] = useState<DraftBrowserState>({ status: "loading" });
@@ -102,12 +99,7 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
 
   async function save(draft: CardDraft) {
     const definition = edits[draft.id];
-    if (!definition || saving) return;
-    const problems = draftInputProblems(definition);
-    if (problems.length > 0) {
-      setFeedback({ draftId: draft.id, status: "error", message: problems.join(" ") });
-      return;
-    }
+    if (!definition || saving || check.status === "blocked") return;
     setSaving(true);
     setFeedback(null);
     try {
@@ -150,6 +142,7 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
   const editing = selected ? edits[selected.id] ?? selected.definition : undefined;
   const dirty = selected ? selected.id in edits : false;
   const selectedFeedback = selected && feedback?.draftId === selected.id ? feedback : null;
+  const check = useDraftCheck(editing, { dirty, validationErrors: selected?.validationErrors ?? [] });
   function editDefinition(definition: CardDefinition) {
     if (!selected) return;
     setEdits((current) => ({ ...current, [selected.id]: definition }));
@@ -177,8 +170,8 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
           {selected && editing ? <>
             <h2>{selected.definition.name || "Unnamed Draft"}</h2>
             <dl className="card-drafts-stats"><div><dt>Cost</dt><dd>{selected.definition.cost} Mana</dd></div><div><dt>Rarity</dt><dd>{rarityLabel(selected.definition.rarity)}</dd></div><div><dt>Kind</dt><dd>{KIND_LABELS[selected.definition.kind.type]}</dd></div></dl>
-            <p>{selected.definition.text}</p>
-            {selected.validationErrors.length === 0 ? <p>Draft validation passed.</p> : <div role="alert"><p>This Draft has validation errors:</p><ul>{selected.validationErrors.map((error, index) => <li key={index}>{diagnosticMessage(error)}</li>)}</ul></div>}
+            <CardDraftPreview definition={editing} check={check} />
+            <DraftCheckSummary check={check} />
             <h3>Edit Draft</h3>
             <div className="card-draft-views" role="tablist" aria-label="Draft editor view">
               <button type="button" role="tab" className="secondary-link" aria-selected={view === "form"} disabled={view !== "form" && sourceProblem !== null} onClick={() => setView("form")}>Form</button>
@@ -188,7 +181,7 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
               ? <CardDraftEditor definition={editing} disabled={saving} onChange={editDefinition} />
               : <CardDraftSourceEditor key={selected.id} definition={editing} disabled={saving} onChange={editDefinition} onProblem={reportSourceProblem} />}
             <div className="card-draft-actions">
-              <button className="primary-button" disabled={!dirty || saving || (view === "source" && sourceProblem !== null)} onClick={() => void save(selected)}>{saving ? "Saving…" : "Save Draft"}</button>
+              <button className="primary-button" disabled={!dirty || saving || check.status === "blocked" || (view === "source" && sourceProblem !== null)} onClick={() => void save(selected)}>{saving ? "Saving…" : "Save Draft"}</button>
               {dirty ? <button className="secondary-link" disabled={saving} onClick={() => discardEdits(selected.id)}>Discard unsaved changes</button> : null}
             </div>
             {selectedFeedback?.status === "saved" ? <p role="status">{selectedFeedback.message}</p> : null}
@@ -219,18 +212,4 @@ function rebaseEdits(base: unknown, local: unknown, latest: unknown): unknown {
     if (value !== undefined) merged[key] = value;
   }
   return merged;
-}
-
-function diagnosticMessage(error: CardDefinitionValidationError): string {
-  if (error.code === "invalidId") return `Card ID contains unsupported characters: ${error.value}.`;
-  if (error.code === "blankName") return "Card name is required.";
-  const field = error.field.replace(/^(kind|taxonomy)\./, "").replaceAll(".", " ").replace(/([a-z])([A-Z])/g, "$1 $2");
-  switch (error.code) {
-    case "invalidTaxonomyTag": return `${field}: invalid tag ${error.value}.`;
-    case "duplicateTaxonomyTag": return `${field}: duplicate tag ${error.value}.`;
-    case "negativeValue": return `${field} cannot be negative (saved value: ${error.value}).`;
-    case "nonPositiveValue": return `${field} must be positive (saved value: ${error.value}).`;
-    case "zeroValue": return `${field} cannot be zero.`;
-    case "emptyStatChange": return `${field} has no effective stat change.`;
-  }
 }
