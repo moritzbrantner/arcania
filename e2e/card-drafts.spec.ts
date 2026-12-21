@@ -347,6 +347,81 @@ test("editing an active Item's effect keeps its shape, omitted priority and unsa
   await expect(details.getByLabel("Item targets")).toHaveValue("unitsAndHeroes");
 });
 
+test("editing an aura Building's numbers and target policy saves and reloads exact values with its effect shape", async ({ page }) => {
+  const buildingDefinition = {
+    id: "custom-banner", name: "War Banner", rarity: "advanced", cost: 3, text: "Nearby allies fight harder.",
+    kind: { type: "building", effect: { type: "auraStatBonus", range: 1, targets: "unitsOnly", attack: 1, armor: 0, maxAp: 0 } },
+    taxonomy: { element: "fire", traits: ["banner"], families: ["structures"] },
+  };
+  const state = await mockDraftApi(page);
+  state.drafts.push({ ...structuredClone(existingDraft), id: 12, definition: buildingDefinition as never });
+  await page.goto("/workshop/cards");
+  await page.getByRole("button", { name: "Select War Banner" }).click();
+  const details = page.getByRole("region", { name: "Draft details" });
+  await expect(details.getByText("Building effect: Aura stat bonus")).toBeVisible();
+  await expect(details.getByLabel("Effect amount")).toHaveCount(0);
+  await details.getByLabel("Effect range").fill("255");
+  await details.getByLabel("Effect attack").fill("-2147483648");
+  await details.getByLabel("Effect armor").fill("3");
+  await details.getByLabel("Effect AP").fill("127");
+  await details.getByLabel("Effect targets").selectOption("unitsAndHeroes");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("status")).toHaveText("Draft saved (version 3).");
+  const expected = {
+    ...buildingDefinition,
+    kind: { type: "building", effect: { type: "auraStatBonus", range: 255, targets: "unitsAndHeroes", attack: -2147483648, armor: 3, maxAp: 127 } },
+  };
+  expect(state.updates).toEqual([{ draftId: 12, version: 2, definition: expected }]);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Select War Banner" }).click();
+  await expect(details.getByLabel("Effect range")).toHaveValue("255");
+  await expect(details.getByLabel("Effect attack")).toHaveValue("-2147483648");
+  await expect(details.getByLabel("Effect armor")).toHaveValue("3");
+  await expect(details.getByLabel("Effect AP")).toHaveValue("127");
+  await expect(details.getByLabel("Effect targets")).toHaveValue("unitsAndHeroes");
+  await expect(details.getByRole("button", { name: "Save Draft" })).toBeDisabled();
+});
+
+test("editing an activated Building keeps its shape, target policy and unsaved values through validation feedback", async ({ page }) => {
+  const buildingDefinition = {
+    id: "custom-shrine", name: "Mending Shrine", rarity: "rare", cost: 4, text: "Heals a nearby ally.",
+    kind: { type: "building", effect: { type: "activatedHeal", range: 2, amount: 3, targets: "heroesOnly" } },
+    taxonomy: { element: "water" },
+  };
+  const state = await mockDraftApi(page);
+  state.drafts.push({ ...structuredClone(existingDraft), id: 12, definition: buildingDefinition as never });
+  await page.goto("/workshop/cards");
+  await page.getByRole("button", { name: "Select Mending Shrine" }).click();
+  const details = page.getByRole("region", { name: "Draft details" });
+  await expect(details.getByText("Building effect: Activated heal")).toBeVisible();
+  await expect(details.getByLabel("Effect attack")).toHaveCount(0);
+  await expect(details.getByLabel("Effect targets")).toHaveValue("heroesOnly");
+
+  await details.getByLabel("Effect range").fill("256");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("alert").filter({ hasText: "Effect range must be a whole number from 0 to 255." })).toBeVisible();
+  expect(state.updates).toHaveLength(0);
+
+  await details.getByLabel("Effect range").fill("4");
+  await details.getByLabel("Effect amount").fill("0");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("alert").filter({ hasText: "effect amount must be positive (saved value: 0)" })).toBeVisible();
+  await expect(details.getByLabel("Effect amount")).toHaveValue("0");
+  await expect(details.getByLabel("Effect range")).toHaveValue("4");
+
+  await details.getByLabel("Effect amount").fill("5");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByText("Draft validation passed.")).toBeVisible();
+  const expected = { ...buildingDefinition, kind: { type: "building", effect: { type: "activatedHeal", range: 4, amount: 5, targets: "heroesOnly" } } };
+  expect(state.updates.at(-1)).toEqual({ draftId: 12, version: 3, definition: expected });
+  await page.reload();
+  await page.getByRole("button", { name: "Select Mending Shrine" }).click();
+  await expect(details.getByLabel("Effect range")).toHaveValue("4");
+  await expect(details.getByLabel("Effect amount")).toHaveValue("5");
+  await expect(details.getByLabel("Effect targets")).toHaveValue("heroesOnly");
+});
+
 test("new-card templates create, save and reload a Unit, Spell, Item and Building Draft", async ({ page }) => {
   const state = await mockDraftApi(page);
   await page.goto("/workshop/cards");
@@ -428,7 +503,9 @@ async function mockDraftApi(page: Page) {
             : definition.kind.type === "spell" && "amount" in definition.kind.effect && definition.kind.effect.amount <= 0
               ? [{ code: "nonPositiveValue", field: "kind.effect.amount", value: definition.kind.effect.amount }]
               : definition.kind.type === "item" && definition.kind.active && "amount" in definition.kind.active && definition.kind.active.amount <= 0
-                ? [{ code: "nonPositiveValue", field: "kind.active.amount", value: definition.kind.active.amount }] : [];
+                ? [{ code: "nonPositiveValue", field: "kind.active.amount", value: definition.kind.active.amount }]
+                : definition.kind.type === "building" && "amount" in definition.kind.effect && definition.kind.effect.amount <= 0
+                  ? [{ code: "nonPositiveValue", field: "kind.effect.amount", value: definition.kind.effect.amount }] : [];
           Object.assign(draft, { version: draft.version + 1, definition, validationErrors, updatedAt: draft.updatedAt + 1 });
           await route.fulfill({ json: draft });
         }
