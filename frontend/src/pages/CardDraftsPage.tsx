@@ -7,6 +7,8 @@ import type { AuthUser, CardKind, CatalogCard } from "../types";
 import type { CardDefinition, CardDraft } from "../types/cardWorkshop";
 import { CardDraftEditor, CardDraftSourceEditor } from "./CardDraftEditor";
 import { CardDraftPreview, DraftCheckSummary, KIND_LABELS, useDraftCheck } from "./CardDraftPreview";
+import { CARD_WORKSHOP_PATH, cardWorkshopPath, parseCardWorkshopRoute, type CardWorkshopRoute, type CardWorkshopView } from "./cardWorkshopRoute";
+import { routeFromPath, type NavigationGuard } from "../routes";
 // Core-owned starting definitions (validated by rune-lanes-core tests); React only copies them.
 import newCardTemplatesJson from "../../../rune-lanes-core/src/workshop/new-card-templates.json";
 
@@ -21,10 +23,20 @@ type SaveFeedback =
   | { draftId: number; status: "saved" | "error"; message: string }
   | { draftId: number; status: "conflict"; message: string };
 
-export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountProps & { currentUser: AuthUser }) {
+const LEAVE_WITH_UNSAVED = "You have unsaved Card Draft changes. Leave the Card Workshop and discard them?";
+const DISCARD_SOURCE = "The JSON source does not parse and will be discarded. Continue?";
+
+/** The selected Draft and editor tab live in the URL (`search`); unsaved edits stay in page state. */
+export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigationGuard, onSignOut }: AccountProps & {
+  currentUser: AuthUser;
+  search?: string;
+  /** Registers the check the App router runs before leaving the current route (back/forward included). */
+  onNavigationGuard?: (guard: NavigationGuard | null) => void;
+}) {
+  const route = parseCardWorkshopRoute(search);
+  const view = route.view;
   const [state, setState] = useState<DraftBrowserState>({ status: "loading" });
   const [reload, setReload] = useState(0);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [officialId, setOfficialId] = useState("");
   const [templateKind, setTemplateKind] = useState<CardKind["type"]>(NEW_CARD_TEMPLATES[0].kind.type);
   const [busy, setBusy] = useState<"template" | "duplicate" | null>(null);
@@ -34,7 +46,6 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<SaveFeedback | null>(null);
   // Form and JSON source edit the same definition; source text that does not parse blocks leaving the tab and saving.
-  const [view, setView] = useState<"form" | "source">("form");
   const [sourceProblem, setSourceProblem] = useState<string | null>(null);
   const reportSourceProblem = useCallback((problem: string | null) => setSourceProblem(problem), []);
   const mounted = useRef(true);
@@ -51,7 +62,6 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
       .then(([response, catalog]) => {
         if (cancelled) return;
         setState({ status: "ready", drafts: response.drafts, officialCards: catalog.cards });
-        setSelectedId(response.drafts[0]?.id ?? null);
         setOfficialId(catalog.cards[0]?.templateId ?? "");
       })
       .catch((error: unknown) => {
@@ -70,7 +80,7 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
       const draft = await createCardDraft({ ...structuredClone(source), id: `custom-${crypto.randomUUID()}` });
       if (!mounted.current) return;
       setState((current) => current.status === "ready" ? { ...current, drafts: [...current.drafts, draft] } : current);
-      setSelectedId(draft.id);
+      onNavigate(cardWorkshopPath(draft.id, view));
     } catch (error) {
       if (mounted.current) setError(error instanceof Error ? error.message : failure);
     } finally {
@@ -138,7 +148,40 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
     }
   }
 
-  const selected = state.status === "ready" ? state.drafts.find((draft) => draft.id === selectedId) : undefined;
+  const drafts = state.status === "ready" ? state.drafts : [];
+  const routeDraft = route.draft;
+  const selected = routeDraft.status === "default" ? drafts[0] : routeDraft.status === "id" ? drafts.find((draft) => draft.id === routeDraft.id) : undefined;
+  const selectedId = selected?.id ?? null;
+  const hasUnsaved = Object.keys(edits).length > 0;
+  const latest = useRef({ hasUnsaved, sourceProblem: false });
+  useEffect(() => {
+    latest.current = { hasUnsaved, sourceProblem: sourceProblem !== null };
+  });
+
+  // The App router asks before every in-app navigation and back/forward step, so unsaved edits
+  // and unparsed JSON source are never discarded silently.
+  useEffect(() => {
+    if (!onNavigationGuard) return;
+    onNavigationGuard((nextPath) => {
+      const { hasUnsaved, sourceProblem } = latest.current;
+      const leaving = routeFromPath(nextPath).pathname.replace(/\/+$/, "") !== CARD_WORKSHOP_PATH;
+      const message = leaving ? (hasUnsaved ? LEAVE_WITH_UNSAVED : null) : sourceProblem ? DISCARD_SOURCE : null;
+      return message === null || window.confirm(message);
+    });
+    return () => onNavigationGuard(null);
+  }, [onNavigationGuard]);
+
+  useEffect(() => {
+    if (!hasUnsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsaved]);
+
+  function showEditor(draftId: number | null, nextView: CardWorkshopView) {
+    if (draftId !== selectedId || nextView !== view) onNavigate(cardWorkshopPath(draftId, nextView));
+  }
+
   const editing = selected ? edits[selected.id] ?? selected.definition : undefined;
   const dirty = selected ? selected.id in edits : false;
   const selectedFeedback = selected && feedback?.draftId === selected.id ? feedback : null;
@@ -157,7 +200,7 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
       {state.status === "ready" ? <div className="card-drafts-layout">
         <section aria-label="Account Drafts" className="card-drafts-library">
           <h2>Your Drafts</h2>
-          {state.drafts.length === 0 ? <p>No Card Drafts yet. Start a new Card or duplicate an official Card to get started.</p> : <ul className="card-drafts-list">{state.drafts.map((draft) => <li key={draft.id}><button className="secondary-link" aria-label={`Select ${draft.definition.name || "Unnamed Draft"}`} aria-pressed={selectedId === draft.id} onClick={() => setSelectedId(draft.id)}>{draft.definition.name || "Unnamed Draft"}<span>{draft.definition.cost} Mana · {KIND_LABELS[draft.definition.kind.type]}{draft.id in edits ? " · Unsaved changes" : ""}</span></button></li>)}</ul>}
+          {state.drafts.length === 0 ? <p>No Card Drafts yet. Start a new Card or duplicate an official Card to get started.</p> : <ul className="card-drafts-list">{state.drafts.map((draft) => <li key={draft.id}><button className="secondary-link" aria-label={`Select ${draft.definition.name || "Unnamed Draft"}`} aria-pressed={selectedId === draft.id} onClick={() => showEditor(draft.id, view)}>{draft.definition.name || "Unnamed Draft"}<span>{draft.definition.cost} Mana · {KIND_LABELS[draft.definition.kind.type]}{draft.id in edits ? " · Unsaved changes" : ""}</span></button></li>)}</ul>}
           <h2>Start a new Card</h2>
           <label className="workshop-field"><span>Card kind</span><select disabled={busy !== null} value={templateKind} onChange={(event) => setTemplateKind(event.target.value as CardKind["type"])}>{NEW_CARD_TEMPLATES.map((template) => <option key={template.kind.type} value={template.kind.type}>{KIND_LABELS[template.kind.type]}</option>)}</select></label>
           <button className="primary-button" disabled={busy !== null} onClick={createFromTemplate}>{busy === "template" ? "Creating…" : "Create new Card"}</button>
@@ -173,9 +216,10 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
             <CardDraftPreview definition={editing} check={check} />
             <DraftCheckSummary check={check} />
             <h3>Edit Draft</h3>
+            {route.unknownView !== null ? <p role="note">This link names an unknown editor view (“{route.unknownView}”), so the Form is shown.</p> : null}
             <div className="card-draft-views" role="tablist" aria-label="Draft editor view">
-              <button type="button" role="tab" className="secondary-link" aria-selected={view === "form"} disabled={view !== "form" && sourceProblem !== null} onClick={() => setView("form")}>Form</button>
-              <button type="button" role="tab" className="secondary-link" aria-selected={view === "source"} onClick={() => setView("source")}>Source (JSON)</button>
+              <button type="button" role="tab" className="secondary-link" aria-selected={view === "form"} disabled={view !== "form" && sourceProblem !== null} onClick={() => showEditor(selected.id, "form")}>Form</button>
+              <button type="button" role="tab" className="secondary-link" aria-selected={view === "source"} onClick={() => showEditor(selected.id, "source")}>Source (JSON)</button>
             </div>
             {view === "form"
               ? <CardDraftEditor definition={editing} disabled={saving} onChange={editDefinition} />
@@ -187,11 +231,18 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
             {selectedFeedback?.status === "saved" ? <p role="status">{selectedFeedback.message}</p> : null}
             {selectedFeedback?.status === "error" ? <p role="alert">Draft was not saved: {selectedFeedback.message} Your unsaved edits are kept.</p> : null}
             {selectedFeedback?.status === "conflict" ? <div role="alert"><p>This Draft changed elsewhere: {selectedFeedback.message} Your unsaved edits are kept.</p><button className="secondary-link" disabled={saving} onClick={() => void loadLatest(selected)}>Load latest saved version</button></div> : null}
-          </> : <p>Select a Draft to see its saved details.</p>}
+          </> : <MissingDraftMessage route={routeDraft} hasDrafts={drafts.length > 0} />}
         </section>
       </div> : null}
     </main>
   );
+}
+
+function MissingDraftMessage({ route, hasDrafts }: { route: CardWorkshopRoute["draft"]; hasDrafts: boolean }) {
+  const next = hasDrafts ? "Select one of your Drafts instead." : "Start a new Card or duplicate an official Card instead.";
+  if (route.status === "malformed") return <div role="alert"><p>This Card Workshop link names an invalid Draft (“{route.raw}”).</p><p>{next}</p></div>;
+  if (route.status === "id") return <div role="alert"><p>Draft {route.id} is not one of your Drafts. It may have been deleted or belong to another Account.</p><p>{next}</p></div>;
+  return <p>Select a Draft to see its saved details.</p>;
 }
 
 function sameJson(left: unknown, right: unknown) {

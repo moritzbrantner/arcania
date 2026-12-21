@@ -540,6 +540,62 @@ test("the live Card preview follows unsaved edits and never shows rules text for
   expect(state.updates).toHaveLength(0);
 });
 
+test("the Card Workshop URL restores the selected Draft and editor tab, follows back/forward and guards unsaved edits", async ({ page }) => {
+  const state = await mockDraftApi(page);
+  state.drafts.push({ ...structuredClone(existingDraft), id: 12, definition: { ...existingDraft.definition, id: "custom-second", name: "Second Guardian", cost: 3 } });
+  const details = page.getByRole("region", { name: "Draft details" });
+
+  // Direct navigation restores selection and tab, and reload keeps them.
+  await page.goto("/workshop/cards?draft=12&view=source");
+  await expect(details.getByRole("heading", { name: "Second Guardian" })).toBeVisible();
+  await expect(details.getByRole("tab", { name: "Source (JSON)" })).toHaveAttribute("aria-selected", "true");
+  await page.reload();
+  await expect(details.getByRole("heading", { name: "Second Guardian" })).toBeVisible();
+  await expect(details.getByLabel("Card definition JSON")).toBeVisible();
+
+  // Selection and tab changes are history entries; back/forward follow them and keep unsaved edits.
+  await details.getByRole("tab", { name: "Form" }).click();
+  await expect(page).toHaveURL(/\/workshop\/cards\?draft=12$/);
+  await details.getByLabel("Card name").fill("Edited Guardian");
+  await page.getByRole("button", { name: "Select Existing Guardian" }).click();
+  await expect(page).toHaveURL(/\/workshop\/cards\?draft=10$/);
+  await expect(details.getByRole("heading", { name: "Existing Guardian" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/workshop\/cards\?draft=12$/);
+  await expect(details.getByLabel("Card name")).toHaveValue("Edited Guardian");
+  await page.goBack();
+  await expect(details.getByRole("tab", { name: "Source (JSON)" })).toHaveAttribute("aria-selected", "true");
+  expect(JSON.parse(await details.getByLabel("Card definition JSON").inputValue()).name).toBe("Edited Guardian");
+  await page.goForward();
+  await expect(details.getByLabel("Card name")).toHaveValue("Edited Guardian");
+
+  // Leaving the Card Workshop with unsaved edits asks first; declining keeps the editor and its URL.
+  page.once("dialog", (dialog) => void dialog.dismiss());
+  await page.getByRole("button", { name: "Decks", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/workshop\/cards\?draft=12$/);
+  await expect(details.getByLabel("Card name")).toHaveValue("Edited Guardian");
+  expect(state.updates).toHaveLength(0);
+  await details.getByRole("button", { name: "Discard unsaved changes" }).click();
+
+  // Back while the JSON source does not parse asks first; declining keeps the unparsed text in place.
+  await details.getByRole("tab", { name: "Source (JSON)" }).click();
+  await expect(page).toHaveURL(/\/workshop\/cards\?draft=12&view=source$/);
+  await details.getByLabel("Card definition JSON").fill("{ not json");
+  await expect(details.getByRole("alert").filter({ hasText: "JSON syntax error" })).toBeVisible();
+  page.once("dialog", (dialog) => void dialog.dismiss());
+  await page.goBack();
+  await expect(page).toHaveURL(/\/workshop\/cards\?draft=12&view=source$/);
+  await expect(details.getByLabel("Card definition JSON")).toHaveValue("{ not json");
+
+  // Missing and malformed links explain themselves without selecting another Draft.
+  await page.goto("/workshop/cards?draft=99");
+  await expect(details.getByRole("alert")).toContainText("Draft 99 is not one of your Drafts.");
+  await page.goto("/workshop/cards?draft=guardian");
+  await expect(details.getByRole("alert")).toContainText("invalid Draft (“guardian”)");
+  await page.getByRole("button", { name: "Select Existing Guardian" }).click();
+  await expect(details.getByRole("heading", { name: "Existing Guardian" })).toBeVisible();
+});
+
 function definitionText(definition: unknown) {
   return JSON.stringify(definition, null, 2);
 }

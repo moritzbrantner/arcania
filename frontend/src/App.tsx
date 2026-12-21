@@ -1,6 +1,6 @@
 import { WorkshopPage } from "./browser/WorkshopPage";
 import { pagesMode } from "./browser/engine";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { loadCurrentAccount, logoutAccount } from "./api";
 import type { AuthSessionResponse } from "./types";
 import type { AuthState } from "./appTypes";
@@ -12,6 +12,7 @@ import { SettingsPage } from "./settings";
 import type { HotkeyHandlers } from "./hotkeyRuntime";
 import {
   currentRoutePath,
+  type NavigationGuard,
   matchSummaryRouteFromPath,
   matchRouteFromPath,
   protectedLoginRoute,
@@ -49,8 +50,22 @@ export function App() {
     !pagesMode && getAuthToken() ? { status: "loading" } : { status: "signedOut" },
   );
 
+  // A page with state that leaving would discard (Card Workshop edits) registers a guard; back/forward
+  // steps it declines are undone by pushing the route that is still shown.
+  const navigationGuard = useRef<NavigationGuard | null>(null);
+  const [setNavigationGuard] = useState(() => (guard: NavigationGuard | null) => { navigationGuard.current = guard; });
+  const shownPath = useRef(path);
+  useEffect(() => { shownPath.current = path; }, [path]);
+
   useEffect(() => {
-    const handlePopState = () => setPath(currentRoutePath());
+    const handlePopState = () => {
+      const next = currentRoutePath();
+      if (next !== shownPath.current && navigationGuard.current && !navigationGuard.current(next)) {
+        window.history.pushState(null, "", shownPath.current);
+        return;
+      }
+      setPath(next);
+    };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
@@ -81,6 +96,7 @@ export function App() {
   }, []);
 
   function navigate(to: string) {
+    if (to !== currentRoutePath() && navigationGuard.current && !navigationGuard.current(to)) return;
     window.history.pushState(null, "", to);
     setPath(currentRoutePath());
   }
@@ -104,6 +120,7 @@ export function App() {
     }
     clearAuthToken();
     setAuthState({ status: "signedOut" });
+    navigationGuard.current = null;
     navigate("/");
   }
 
@@ -141,8 +158,8 @@ export function App() {
   }
 
   if (normalizedPath === "/workshop/cards") {
-    if (!currentUser) return <RouteRedirect to={protectedLoginRoute("/workshop/cards")} onNavigate={replaceRoute} />;
-    return <CardDraftsPage key={currentUser.id} currentUser={currentUser} onNavigate={navigate} onSignOut={handleSignOut} />;
+    if (!currentUser) return <RouteRedirect to={protectedLoginRoute(path)} onNavigate={replaceRoute} />;
+    return <CardDraftsPage key={currentUser.id} currentUser={currentUser} search={searchParams.toString()} onNavigate={navigate} onNavigationGuard={setNavigationGuard} onSignOut={handleSignOut} />;
   }
 
   if (normalizedPath === "/workshop" || (pagesMode && ["", "/play"].includes(normalizedPath))) {
