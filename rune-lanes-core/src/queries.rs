@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::commands::{CommandContext, GameCommand, RuleId, RuleViolation};
+use crate::commands::{CommandContext, GameCommand, RuleId};
 use crate::event_sourcing::EventSourcedMatch;
 #[cfg(test)]
 use crate::rules::CURRENT_RULESET;
@@ -177,7 +177,7 @@ impl MatchQueries<'_> {
 
     #[must_use]
     pub fn command_availability(&self, side: Side, command: &GameCommand) -> CommandAvailability {
-        match command.check(
+        match command.validate(
             self.state,
             CommandContext {
                 side,
@@ -189,10 +189,10 @@ impl MatchQueries<'_> {
                 rejection: None,
                 rule: None,
             },
-            Err(error) => CommandAvailability {
+            Err(violation) => CommandAvailability {
                 allowed: false,
-                rule: Some(RuleViolation::for_command(command, error.clone()).rule),
-                rejection: Some(error),
+                rejection: Some(violation.into()),
+                rule: Some(violation.rule),
             },
         }
     }

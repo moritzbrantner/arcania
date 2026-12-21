@@ -71,7 +71,7 @@ impl MatchState {
         frames: &mut Vec<RecordedReplayFrame>,
         action_index: Option<u32>,
     ) -> Result<(), MatchError> {
-        self.require_phase(Phase::Movement)?;
+        self.start_attack_phase_rules()?;
         self.transition_to_phase(side, Phase::Attack, frames, action_index);
         Ok(())
     }
@@ -82,11 +82,7 @@ impl MatchState {
         frames: &mut Vec<RecordedReplayFrame>,
         action_index: Option<u32>,
     ) -> Result<(), MatchError> {
-        if self.ruleset.turn.movement_card_play {
-            self.require_phase(Phase::Attack)?;
-        } else if self.phase != Phase::Movement && self.phase != Phase::Attack {
-            return Err(MatchError::WrongPhase);
-        }
+        self.start_card_play_rules()?;
         self.transition_to_phase(side, Phase::CardPlay, frames, action_index);
         Ok(())
     }
