@@ -30,6 +30,13 @@ converts back to exactly one `MatchError`, which remains the service-boundary
 error. `GameCommand::validate` and the `CommandAvailability` query report the
 rule; viewer Card projections, snapshots, events, and replay frames do not.
 
+Turn-phase, movement, and attack legality lives in one read-only rule kernel
+(`match_session/turn_rules.rs`) whose checks return `RuleViolation`s directly.
+The action path, the Solo AI, and `GameCommand::validate` all call it, so those
+commands are validated without a trial clone and a rejection never mutates
+state. Card, Carried Item, Building, and priority commands still validate by
+running against a discarded clone until they move behind the kernel too.
+
 Live Solo, Shared, and browser match views expose a viewer-scoped command
 projection from this facade. It combines legal commands, availability and
 rejection reasons for the viewer's Cards, and proactive Card phases from the

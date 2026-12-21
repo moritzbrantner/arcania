@@ -1,7 +1,6 @@
 use super::{
     ActionTarget, BuildingEffect, HexCoord, MatchActionRequest, MatchError, MatchMode, MatchState,
     Phase, RecordedReplayFrame, ReplayEvent, Side, StackAction, card_interactions,
-    piece_can_attack,
 };
 
 impl MatchState {
@@ -54,12 +53,17 @@ impl MatchState {
 
     /// Read-only guards that reject an action before any rule can mutate state.
     /// They run first on the real action path, and a legality check runs them
-    /// before paying for its clone, so both report the same rejection.
+    /// before paying for its clone, so both report the same rejection. Turn,
+    /// movement, and attack commands take their window from the rule kernel
+    /// (`turn_rules.rs`).
     pub(crate) fn check_action_preconditions(
         &self,
         side: Side,
         request: &MatchActionRequest,
     ) -> Result<(), MatchError> {
+        if let Some(window) = self.turn_command_window(side, request) {
+            return window.map_err(MatchError::from);
+        }
         if self.phase == Phase::MatchOver {
             return Err(MatchError::MatchOver);
         }
@@ -68,26 +72,15 @@ impl MatchState {
             MatchActionRequest::PlayCard { card_id, .. } => {
                 self.card_in_play_window(side, card_id).map(|_| ())
             }
-            MatchActionRequest::MovePiece { .. } => {
-                self.require_turn_action_side(side)?;
-                self.require_phase(Phase::Movement)
+            MatchActionRequest::ActivateBuilding { .. } => {
+                self.active_side_acts(side).map_err(MatchError::from)
             }
-            MatchActionRequest::Attack { .. } => {
-                self.require_turn_action_side(side)?;
-                self.require_phase(Phase::Attack)
-            }
-            MatchActionRequest::ActivateBuilding { .. }
+            MatchActionRequest::MovePiece { .. }
+            | MatchActionRequest::Attack { .. }
             | MatchActionRequest::StartAttackPhase
-            | MatchActionRequest::StartCardPlay => self.require_turn_action_side(side),
-            MatchActionRequest::EndTurn => {
-                self.require_turn_action_side(side)?;
-                self.require_phase(Phase::CardPlay)?;
-                if !self.action_stack.is_empty() {
-                    return Err(MatchError::StackPending);
-                }
-                Ok(())
-            }
-            MatchActionRequest::ActivateItem { .. }
+            | MatchActionRequest::StartCardPlay
+            | MatchActionRequest::EndTurn
+            | MatchActionRequest::ActivateItem { .. }
             | MatchActionRequest::PassPriority
             | MatchActionRequest::AdvanceAi => Ok(()),
         }
@@ -153,24 +146,8 @@ impl MatchState {
         Ok(frames)
     }
 
-    fn require_turn_action_side(&self, side: Side) -> Result<(), MatchError> {
-        if self.player_ref(side).knocked_out {
-            return Err(MatchError::NotActiveSide);
-        }
-        if !self.action_stack.is_empty() {
-            return Err(MatchError::StackPending);
-        }
-        if side != self.active_side {
-            return Err(MatchError::NotActiveSide);
-        }
-        Ok(())
-    }
-
     pub(super) fn require_phase(&self, phase: Phase) -> Result<(), MatchError> {
-        if self.phase != phase {
-            return Err(MatchError::WrongPhase);
-        }
-        Ok(())
+        self.phase_rule(phase).map_err(MatchError::from)
     }
 
     pub(super) fn move_piece_for_side(
@@ -181,22 +158,7 @@ impl MatchState {
         frames: &mut Vec<RecordedReplayFrame>,
         action_index: Option<u32>,
     ) -> Result<(), MatchError> {
-        let piece = self.piece_view(piece_id).ok_or(MatchError::PieceNotFound)?;
-        if piece.side != side {
-            return Err(MatchError::NotYourPiece);
-        }
-        if piece.ap_remaining == 0 {
-            return Err(MatchError::NoActionPoints);
-        }
-        if !self.board.is_valid(to) {
-            return Err(MatchError::InvalidHex);
-        }
-        if !piece.position.is_adjacent(to) {
-            return Err(MatchError::NotAdjacent);
-        }
-        if self.is_occupied(to) {
-            return Err(MatchError::OccupiedHex);
-        }
+        let piece = self.movement_rules(side, piece_id, to)?;
 
         if let Some(hero_side) = self
             .participant_sides()
@@ -239,28 +201,7 @@ impl MatchState {
         frames: &mut Vec<RecordedReplayFrame>,
         action_index: Option<u32>,
     ) -> Result<(), MatchError> {
-        let attacker = self
-            .piece_view(attacker_id)
-            .ok_or(MatchError::PieceNotFound)?;
-        let target = self
-            .piece_view(target_id)
-            .ok_or(MatchError::PieceNotFound)?;
-
-        if attacker.side != side {
-            return Err(MatchError::NotYourPiece);
-        }
-        if target.side.team() == side.team() {
-            return Err(MatchError::InvalidTarget);
-        }
-        if attacker.ap_remaining == 0 {
-            return Err(MatchError::NoActionPoints);
-        }
-        if attacker.has_attacked {
-            return Err(MatchError::AlreadyAttacked);
-        }
-        if !piece_can_attack(&attacker, &target) {
-            return Err(MatchError::NotAdjacent);
-        }
+        self.attack_rules(side, attacker_id, target_id)?;
 
         self.mark_attacker_spent(attacker_id);
         self.log

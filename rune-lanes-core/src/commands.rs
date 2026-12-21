@@ -175,27 +175,38 @@ pub enum CommandConversionError {
 }
 
 impl GameCommand {
-    /// Runs the authoritative command rules against a clone and discards the
-    /// resulting mutation. Query-side legality checks use this exact path so
-    /// presentation code never grows a competing rule implementation. Commands
-    /// rejected by the action path's own read-only guards skip the clone.
+    /// [`Self::validate`], reporting a rejection as the legacy [`MatchError`].
     pub fn check(&self, state: &MatchState, context: CommandContext) -> Result<(), MatchError> {
-        let request = self.clone().into_match_action_request();
-        state.check_action_preconditions(context.side, &request)?;
-        let mut candidate = state.legality_trial_clone();
-        self.clone()
-            .execute_compatibility(&mut candidate, context)
-            .map(|_| ())
+        self.validate(state, context).map_err(MatchError::from)
     }
 
-    /// [`Self::check`], reporting a rejection as the [`RuleViolation`] it is.
+    /// Checks the command against the authoritative rules without mutating
+    /// `state`, naming the rule a rejected command broke. Query-side legality
+    /// checks use this exact path so presentation code never grows a competing
+    /// rule implementation.
+    ///
+    /// Turn, movement, and attack commands are judged by the read-only rule
+    /// kernel the action path itself runs. Other commands still run against a
+    /// clone whose mutation is discarded, unless the action path's read-only
+    /// guards already reject them.
     pub fn validate(
         &self,
         state: &MatchState,
         context: CommandContext,
     ) -> Result<(), RuleViolation> {
-        self.check(state, context)
-            .map_err(|error| RuleViolation::for_command(self, error))
+        let request = self.clone().into_match_action_request();
+        if let Some(verdict) = state.validate_turn_command(context.side, &request) {
+            return verdict;
+        }
+        let classify = |error| RuleViolation::for_command(self, error);
+        state
+            .check_action_preconditions(context.side, &request)
+            .map_err(classify)?;
+        let mut candidate = state.legality_trial_clone();
+        self.clone()
+            .execute_compatibility(&mut candidate, context)
+            .map(|_| ())
+            .map_err(classify)
     }
 
     /// Compatibility execution while the aggregate is migrated to
