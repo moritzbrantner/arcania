@@ -181,3 +181,70 @@ function standInPreview(definition: CardDefinition): CardDefinitionPreview {
   if (kind.type === "building") return { validationErrors: [], mechanicalText: `building rules: ${kind.effect.type}` };
   return { validationErrors: [], mechanicalText: `${kind.type} rules: range ${"range" in kind ? kind.range : 0}` };
 }
+
+it("undoes and redoes multi-step Draft edits exactly, drops redo after a divergent edit and never saves on its own", async () => {
+  const user = userEvent.setup();
+  renderStory(meta, Ready);
+  const details = within(await screen.findByRole("region", { name: "Draft details" }));
+  const undoButton = details.getByRole("button", { name: "Undo" });
+  const redoButton = details.getByRole("button", { name: "Redo" });
+  expect(undoButton).toBeDisabled();
+  expect(redoButton).toBeDisabled();
+
+  await user.clear(details.getByLabelText("Card name"));
+  await user.type(details.getByLabelText("Card name"), "Ember Squire");
+  await user.clear(details.getByLabelText("Unit attack"));
+  await user.type(details.getByLabelText("Unit attack"), "4");
+  await user.click(undoButton);
+  expect(details.getByLabelText("Unit attack")).toHaveValue(1);
+  expect(details.getByLabelText("Card name")).toHaveValue("Ember Squire");
+  await user.click(undoButton);
+  expect(details.getByLabelText("Card name")).toHaveValue("Ember Draft");
+  expect(undoButton).toBeDisabled();
+  // Back at the exact saved definition: nothing is unsaved.
+  expect(screen.getByRole("button", { name: "Select Ember Draft" })).not.toHaveTextContent("Unsaved changes");
+  expect(details.getByRole("button", { name: "Save Draft" })).toBeDisabled();
+
+  await user.click(redoButton);
+  expect(details.getByLabelText("Card name")).toHaveValue("Ember Squire");
+  expect(screen.getByRole("button", { name: "Select Ember Draft" })).toHaveTextContent("Unsaved changes");
+  await user.clear(details.getByLabelText("Mana cost"));
+  await user.type(details.getByLabelText("Mana cost"), "3");
+  expect(redoButton).toBeDisabled();
+  await user.click(undoButton);
+  expect(details.getByLabelText("Mana cost")).toHaveValue(1);
+  expect(details.getByLabelText("Card name")).toHaveValue("Ember Squire");
+  expect(details.getByLabelText("Unit attack")).toHaveValue(1);
+
+  await user.click(details.getByRole("button", { name: "Discard unsaved changes" }));
+  expect(details.getByLabelText("Card name")).toHaveValue("Ember Draft");
+  await user.click(undoButton);
+  expect(details.getByLabelText("Card name")).toHaveValue("Ember Squire");
+  expect(vi.mocked(window.fetch).mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+});
+
+it("keeps history across an explicit save, so undo after saving leaves unsaved changes to save again", async () => {
+  const user = userEvent.setup();
+  const fetch = vi.mocked(window.fetch);
+  const original = fetch.getMockImplementation()!;
+  fetch.mockImplementation(async (input, init) => {
+    if (input === "/api/card-drafts/1" && init?.method === "PATCH") {
+      const { definition } = JSON.parse(String(init.body));
+      return Response.json({ ...storyCardDrafts[0], version: 2, definition });
+    }
+    return original(input, init);
+  });
+  renderStory(meta, Ready);
+  const details = within(await screen.findByRole("region", { name: "Draft details" }));
+  await user.clear(details.getByLabelText("Card name"));
+  await user.type(details.getByLabelText("Card name"), "Ember Squire");
+  await user.click(details.getByRole("button", { name: "Save Draft" }));
+  expect(await details.findByText("Draft saved (version 2).")).toBeVisible();
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1);
+
+  await user.click(details.getByRole("button", { name: "Undo" }));
+  expect(details.getByLabelText("Card name")).toHaveValue("Ember Draft");
+  expect(screen.getByRole("button", { name: "Select Ember Squire" })).toHaveTextContent("Unsaved changes");
+  expect(details.getByRole("button", { name: "Save Draft" })).toBeEnabled();
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1);
+});
