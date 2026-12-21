@@ -1,4 +1,4 @@
-import type { CardDraft } from "../types/cardWorkshop";
+import type { CardDraft, CardRevisionHistory } from "../types/cardWorkshop";
 
 export const storyCardDrafts: CardDraft[] = [
   {
@@ -12,3 +12,23 @@ export const storyCardDrafts: CardDraft[] = [
     validationErrors: [{ code: "negativeValue", field: "kind.armor", value: -1 }],
   },
 ];
+
+const emberDefinition = storyCardDrafts[0].definition;
+
+/** Account revision histories keyed by local Card ID: Ember has an older and a current revision, Granite none. */
+export const storyCardRevisionHistories: Record<string, CardRevisionHistory> = {
+  "ember-draft": {
+    cardId: "ember-draft",
+    revisions: [
+      { createdAt: 1_765_000_000, revision: { id: { cardId: "custom-ember", revision: 2 }, definition: { ...emberDefinition, id: "custom-ember" } } },
+      {
+        createdAt: 1_764_000_000,
+        revision: {
+          id: { cardId: "custom-ember", revision: 1 },
+          definition: { ...emberDefinition, id: "custom-ember", cost: 2, kind: { type: "unit", attack: 1, armor: 1, maxAp: 2 }, taxonomy: { faction: "ember", traits: ["warrior"] } },
+        },
+      },
+    ],
+  },
+  "granite-draft": { cardId: "granite-draft", revisions: [] },
+};

@@ -6,19 +6,19 @@ const RARITIES: { value: Rarity; label: string }[] = [
   { value: "basic", label: "Basic" }, { value: "advanced", label: "Advanced" }, { value: "rare", label: "Rare" },
 ];
 
-const TARGET_POLICIES: { value: BuffTargetPolicy; label: string }[] = [
+export const TARGET_POLICIES: { value: BuffTargetPolicy; label: string }[] = [
   { value: "unitsOnly", label: "Units only" }, { value: "heroesOnly", label: "Heroes only" }, { value: "unitsAndHeroes", label: "Units and Heroes" },
 ];
 
-const SPELL_EFFECT_LABELS: Record<SpellEffect["type"], string> = {
+export const SPELL_EFFECT_LABELS: Record<SpellEffect["type"], string> = {
   heal: "Heal", buff: "Buff", statBuff: "Stat buff", damage: "Damage", draw: "Draw", areaDamage: "Area damage", lineDamage: "Line damage",
 };
 
-const ITEM_ACTIVE_LABELS: Record<ItemActiveEffect["type"], string> = {
+export const ITEM_ACTIVE_LABELS: Record<ItemActiveEffect["type"], string> = {
   healCarrier: "Heal carrier", damageTarget: "Damage target", draw: "Draw", statMarker: "Stat marker",
 };
 
-const BUILDING_EFFECT_LABELS: Record<BuildingEffect["type"], string> = {
+export const BUILDING_EFFECT_LABELS: Record<BuildingEffect["type"], string> = {
   turnStartMana: "Turn-start Mana", auraStatBonus: "Aura stat bonus", activatedDamageLine: "Activated line damage",
   activatedHeal: "Activated heal", activatedStatBonus: "Activated stat bonus",
 };

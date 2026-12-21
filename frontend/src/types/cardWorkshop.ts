@@ -28,6 +28,14 @@ export type CardDraft = {
   updatedAt: number;
 };
 
+/** An immutable published revision of an Account Card; histories list them newest first. */
+export type PublishedCardRevisionRecord = {
+  revision: { id: CardRevisionId; definition: CardDefinition };
+  createdAt: number;
+};
+
+export type CardRevisionHistory = { cardId: string; revisions: PublishedCardRevisionRecord[] };
+
 export type CardRevisionTransfer = {
   schemaVersion: 1;
   revision: { id: CardRevisionId; definition: CardDefinition };
