@@ -453,6 +453,68 @@ test("new-card templates create, save and reload a Unit, Spell, Item and Buildin
   }
 });
 
+test("JSON source and form edit the same Draft definition, survive save and reload, and recover from malformed source", async ({ page }) => {
+  const spellDefinition = {
+    id: "custom-ward", name: "Warding Hymn", rarity: "advanced", cost: 3, text: "Steadies allies.",
+    kind: { type: "spell", range: 2, priority: 1, effect: { type: "statBuff", attack: 1, armor: 2, maxAp: 0, targets: "unitsOnly" } },
+    taxonomy: { element: "light", traits: ["support"], families: ["hymns"] },
+  };
+  const state = await mockDraftApi(page);
+  state.drafts.push({ ...structuredClone(existingDraft), id: 12, definition: spellDefinition as never });
+  await page.goto("/workshop/cards");
+  await page.getByRole("button", { name: "Select Warding Hymn" }).click();
+  const details = page.getByRole("region", { name: "Draft details" });
+  const source = details.getByLabel("Card definition JSON");
+  const sourceDefinition = async () => JSON.parse(await source.inputValue());
+
+  // Form → source: the full definition, including taxonomy and target policy, appears with the form's exact edits.
+  await details.getByLabel("Effect armor").fill("2147483647");
+  await details.getByRole("tab", { name: "Source (JSON)" }).click();
+  const formEdited = { ...spellDefinition, kind: { ...spellDefinition.kind, effect: { ...spellDefinition.kind.effect, armor: 2147483647 } } };
+  expect(await sourceDefinition()).toEqual(formEdited);
+
+  // Malformed source is reported with its position and never replaces the last valid definition.
+  await source.fill(definitionText({ ...formEdited, cost: 9 }).replace('"cost": 9,', '"cost": 9'));
+  await expect(details.getByRole("alert").filter({ hasText: "JSON syntax error" })).toContainText("line");
+  await expect(details.getByRole("button", { name: "Save Draft" })).toBeDisabled();
+  await expect(details.getByRole("tab", { name: "Form" })).toBeDisabled();
+  await details.getByRole("button", { name: "Restore last valid source" }).click();
+  expect(await sourceDefinition()).toEqual(formEdited);
+  // A well-formed object the form cannot show is reported without replacing the definition either.
+  await source.fill(definitionText({ ...formEdited, kind: { ...formEdited.kind, effect: { type: "meteor", amount: 3 } } }));
+  await expect(details.getByRole("alert").filter({ hasText: "must be a supported Spell effect" })).toBeVisible();
+  await details.getByRole("button", { name: "Restore last valid source" }).click();
+
+  // Source → form → save → reload keeps every exact value.
+  const sourceEdited = {
+    ...formEdited, name: "Warding Chorus", cost: 0, rarity: "rare",
+    kind: { type: "spell", range: 255, priority: 0, effect: { type: "statBuff", attack: -2147483648, armor: 2147483647, maxAp: -128, targets: "heroesOnly" } },
+  };
+  await source.fill(definitionText(sourceEdited));
+  await expect(details.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Select Warding Hymn" })).toContainText("Unsaved changes");
+  await details.getByRole("tab", { name: "Form" }).click();
+  await expect(details.getByLabel("Card name")).toHaveValue("Warding Chorus");
+  await expect(details.getByLabel("Spell range")).toHaveValue("255");
+  await expect(details.getByLabel("Effect attack")).toHaveValue("-2147483648");
+  await expect(details.getByLabel("Effect AP")).toHaveValue("-128");
+  await expect(details.getByLabel("Effect targets")).toHaveValue("heroesOnly");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("status")).toHaveText("Draft saved (version 3).");
+  expect(state.updates).toEqual([{ draftId: 12, version: 2, definition: sourceEdited }]);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Select Warding Chorus" }).click();
+  await expect(details.getByLabel("Effect armor")).toHaveValue("2147483647");
+  await details.getByRole("tab", { name: "Source (JSON)" }).click();
+  expect(await sourceDefinition()).toEqual(sourceEdited);
+  await expect(details.getByRole("button", { name: "Save Draft" })).toBeDisabled();
+});
+
+function definitionText(definition: unknown) {
+  return JSON.stringify(definition, null, 2);
+}
+
 async function mockDraftApi(page: Page) {
   const created: typeof officialDefinition[] = [];
   const updates: { draftId: number; version: number; definition: Record<string, unknown> }[] = [];

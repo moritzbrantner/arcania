@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { BuffTargetPolicy, BuildingEffect, CardKind, ItemActiveEffect, Rarity, SpellEffect } from "../types";
 import type { CardDefinition } from "../types/cardWorkshop";
 
@@ -181,4 +182,105 @@ function TargetPolicyField({ label, value, disabled, onChange }: {
   label: string; value: BuffTargetPolicy; disabled: boolean; onChange: (value: BuffTargetPolicy) => void;
 }) {
   return <label className="workshop-field"><span>{label}</span><select disabled={disabled} value={value} onChange={(event) => onChange(event.target.value as BuffTargetPolicy)}>{TARGET_POLICIES.map((policy) => <option key={policy.value} value={policy.value}>{policy.label}</option>)}</select></label>;
+}
+
+const CARD_KINDS: CardKind["type"][] = ["unit", "spell", "item", "building", "manaSource"];
+
+/** Pretty-printed JSON source of a definition, as shown in the source tab. */
+export function definitionSource(definition: CardDefinition): string {
+  return JSON.stringify(definition, null, 2);
+}
+
+/**
+ * Parses source-tab JSON into a definition the form can show. Only syntax and the shape the form needs are checked
+ * here; whether the Card is valid stays with rune-lanes-core when the Draft is saved.
+ */
+export function parseDraftSource(text: string): { definition: CardDefinition } | { problem: string } {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    return { problem: `JSON syntax error: ${syntaxErrorMessage(text, error)}` };
+  }
+  const shapeProblem = definitionShapeProblem(value);
+  return shapeProblem ? { problem: shapeProblem } : { definition: value as CardDefinition };
+}
+
+function syntaxErrorMessage(text: string, error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const position = /position (\d+)/.exec(message);
+  if (!position || /line \d+/.test(message)) return message;
+  const before = text.slice(0, Number(position[1])).split("\n");
+  return `${message} (line ${before.length} column ${before[before.length - 1].length + 1})`;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function oneOf(values: string[]): string {
+  return values.map((value) => `"${value}"`).join(", ");
+}
+
+function definitionShapeProblem(value: unknown): string | null {
+  if (!isObject(value)) return "The source must be one JSON object describing the Card.";
+  for (const key of ["id", "name", "text"]) if (typeof value[key] !== "string") return `"${key}" must be a string.`;
+  if (!RARITIES.some((rarity) => rarity.value === value.rarity)) return `"rarity" must be one of ${oneOf(RARITIES.map((rarity) => rarity.value))}.`;
+  if (value.taxonomy !== undefined && !isObject(value.taxonomy)) return `"taxonomy" must be an object when present.`;
+  const kind = value.kind;
+  if (!isObject(kind) || !CARD_KINDS.includes(kind.type as CardKind["type"])) return `"kind.type" must be one of ${oneOf(CARD_KINDS)}.`;
+  const supported = (effect: unknown, labels: Record<string, string>) => isObject(effect) && typeof effect.type === "string" && Object.hasOwn(labels, effect.type);
+  if (kind.type === "spell" && !supported(kind.effect, SPELL_EFFECT_LABELS)) return `"kind.effect.type" must be a supported Spell effect: ${oneOf(Object.keys(SPELL_EFFECT_LABELS))}.`;
+  if (kind.type === "building" && !supported(kind.effect, BUILDING_EFFECT_LABELS)) return `"kind.effect.type" must be a supported Building effect: ${oneOf(Object.keys(BUILDING_EFFECT_LABELS))}.`;
+  if (kind.type === "item") {
+    if (!isObject(kind.passive)) return `"kind.passive" must be an object.`;
+    if (kind.active !== undefined && !supported(kind.active, ITEM_ACTIVE_LABELS)) return `"kind.active.type" must be a supported Item active effect: ${oneOf(Object.keys(ITEM_ACTIVE_LABELS))}.`;
+  }
+  const definition = value as CardDefinition;
+  const missing = [...metadataFields(definition), ...kindFields(definition)].find((field) => typeof field.value !== "number");
+  return missing ? `${missing.label} must be a number.` : null;
+}
+
+/**
+ * Advanced JSON source over the same definition the form edits. Valid text replaces the edited definition; invalid
+ * text stays here for fixing and never replaces the last valid definition.
+ */
+export function CardDraftSourceEditor({ definition, disabled, onChange, onProblem }: {
+  definition: CardDefinition; disabled: boolean; onChange: (definition: CardDefinition) => void;
+  onProblem: (problem: string | null) => void;
+}) {
+  const current = JSON.stringify(definition);
+  const [synced, setSynced] = useState(current);
+  const [text, setText] = useState(() => definitionSource(definition));
+  const [problem, setProblem] = useState<string | null>(null);
+  // The definition changed outside this editor (discarded, saved, latest version loaded): show it.
+  if (synced !== current) {
+    setSynced(current);
+    setText(definitionSource(definition));
+    setProblem(null);
+  }
+  useEffect(() => { onProblem(problem); }, [problem, onProblem]);
+  useEffect(() => () => onProblem(null), [onProblem]);
+
+  function edit(next: string) {
+    setText(next);
+    const parsed = parseDraftSource(next);
+    if ("problem" in parsed) {
+      setProblem(parsed.problem);
+      return;
+    }
+    setProblem(null);
+    setSynced(JSON.stringify(parsed.definition));
+    onChange(parsed.definition);
+  }
+
+  function restore() {
+    setText(definitionSource(definition));
+    setProblem(null);
+  }
+
+  return <div className="card-draft-editor">
+    <label className="workshop-field"><span>Card definition JSON</span><textarea className="card-draft-source" spellCheck={false} disabled={disabled} value={text} aria-invalid={problem !== null} onChange={(event) => edit(event.target.value)} /></label>
+    {problem ? <div role="alert"><p>Source not applied: {problem} The Draft keeps its last valid definition.</p><button className="secondary-link" disabled={disabled} onClick={restore}>Restore last valid source</button></div> : null}
+  </div>;
 }

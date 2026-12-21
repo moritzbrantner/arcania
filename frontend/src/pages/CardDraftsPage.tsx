@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiRequestError, createCardDraft, loadCardDraft, loadCardDrafts, loadCardRevisionTransfer, loadCatalog, updateCardDraft } from "../api";
 import type { AccountProps } from "../appTypes";
 import { TopNav } from "../components/common";
 import { rarityLabel } from "../deckHelpers";
 import type { AuthUser, CardKind, CatalogCard } from "../types";
 import type { CardDefinition, CardDraft, CardDefinitionValidationError } from "../types/cardWorkshop";
-import { CardDraftEditor, draftInputProblems } from "./CardDraftEditor";
+import { CardDraftEditor, CardDraftSourceEditor, draftInputProblems } from "./CardDraftEditor";
 // Core-owned starting definitions (validated by rune-lanes-core tests); React only copies them.
 import newCardTemplatesJson from "../../../rune-lanes-core/src/workshop/new-card-templates.json";
 
@@ -36,6 +36,10 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
   const [edits, setEdits] = useState<Record<number, CardDefinition>>({});
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<SaveFeedback | null>(null);
+  // Form and JSON source edit the same definition; source text that does not parse blocks leaving the tab and saving.
+  const [view, setView] = useState<"form" | "source">("form");
+  const [sourceProblem, setSourceProblem] = useState<string | null>(null);
+  const reportSourceProblem = useCallback((problem: string | null) => setSourceProblem(problem), []);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -146,6 +150,11 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
   const editing = selected ? edits[selected.id] ?? selected.definition : undefined;
   const dirty = selected ? selected.id in edits : false;
   const selectedFeedback = selected && feedback?.draftId === selected.id ? feedback : null;
+  function editDefinition(definition: CardDefinition) {
+    if (!selected) return;
+    setEdits((current) => ({ ...current, [selected.id]: definition }));
+    setFeedback((current) => current?.status === "saved" ? null : current);
+  }
   return (
     <main className="app-shell card-drafts-shell">
       <TopNav currentUser={currentUser} onNavigate={onNavigate} onSignOut={onSignOut} activePath="/workshop/cards" />
@@ -171,9 +180,15 @@ export function CardDraftsPage({ currentUser, onNavigate, onSignOut }: AccountPr
             <p>{selected.definition.text}</p>
             {selected.validationErrors.length === 0 ? <p>Draft validation passed.</p> : <div role="alert"><p>This Draft has validation errors:</p><ul>{selected.validationErrors.map((error, index) => <li key={index}>{diagnosticMessage(error)}</li>)}</ul></div>}
             <h3>Edit Draft</h3>
-            <CardDraftEditor definition={editing} disabled={saving} onChange={(definition) => { setEdits((current) => ({ ...current, [selected.id]: definition })); setFeedback((current) => current?.status === "saved" ? null : current); }} />
+            <div className="card-draft-views" role="tablist" aria-label="Draft editor view">
+              <button type="button" role="tab" className="secondary-link" aria-selected={view === "form"} disabled={view !== "form" && sourceProblem !== null} onClick={() => setView("form")}>Form</button>
+              <button type="button" role="tab" className="secondary-link" aria-selected={view === "source"} onClick={() => setView("source")}>Source (JSON)</button>
+            </div>
+            {view === "form"
+              ? <CardDraftEditor definition={editing} disabled={saving} onChange={editDefinition} />
+              : <CardDraftSourceEditor key={selected.id} definition={editing} disabled={saving} onChange={editDefinition} onProblem={reportSourceProblem} />}
             <div className="card-draft-actions">
-              <button className="primary-button" disabled={!dirty || saving} onClick={() => void save(selected)}>{saving ? "Saving…" : "Save Draft"}</button>
+              <button className="primary-button" disabled={!dirty || saving || (view === "source" && sourceProblem !== null)} onClick={() => void save(selected)}>{saving ? "Saving…" : "Save Draft"}</button>
               {dirty ? <button className="secondary-link" disabled={saving} onClick={() => discardEdits(selected.id)}>Discard unsaved changes</button> : null}
             </div>
             {selectedFeedback?.status === "saved" ? <p role="status">{selectedFeedback.message}</p> : null}
