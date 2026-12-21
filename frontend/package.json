@@ -19,7 +19,7 @@
     "@react-three/fiber": "^9.6.1",
     "@vitejs/plugin-react": "^6.0.0",
     "lucide-react": "^1.0.0",
-    "multiplayer-setup-service": "github:moritzbrantner/multiplayer-setup-service#8a4dfdedb02893ac2a963bfb8667fb160412f3b0",
+    "multiplayer-setup-service": "github:moritzbrantner/multiplayer-setup-service#41ed93df2a3900ac6ded545e6ae9b3815284198c",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "three": "^0.187.0",
