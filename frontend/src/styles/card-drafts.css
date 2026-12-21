@@ -19,3 +19,6 @@
 @media (max-width: 760px) { .card-drafts-layout { grid-template-columns: minmax(0, 1fr); } }
 .card-draft-editor { display: grid; gap: 16px; }
 .card-draft-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.card-draft-views { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.card-draft-views button[aria-selected="true"] { border-color: var(--gold); background: var(--panel-strong); }
+.card-draft-source { min-height: 320px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; white-space: pre; overflow-x: auto; }
