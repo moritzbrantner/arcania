@@ -180,6 +180,83 @@ test("saving metadata of a Spell Draft preserves its untouched mechanics and tax
   expect(state.updates).toEqual([{ draftId: 12, version: 2, definition: { ...spellDefinition, name: "Ember Storm", cost: 4 } }]);
 });
 
+test("editing a stat-buff Spell's range, priority, stats and targets saves and reloads exact values", async ({ page }) => {
+  const spellDefinition = {
+    id: "custom-ward", name: "Warding Hymn", rarity: "advanced", cost: 3, text: "Steadies allies.",
+    kind: { type: "spell", range: 2, priority: 1, effect: { type: "statBuff", attack: 1, armor: 2, maxAp: 0, targets: "unitsOnly" } },
+    taxonomy: { element: "light", traits: ["support"], families: ["hymns"] },
+  };
+  const state = await mockDraftApi(page);
+  state.drafts.push({ ...structuredClone(existingDraft), id: 12, definition: spellDefinition as never });
+  await page.goto("/workshop/cards");
+  await page.getByRole("button", { name: "Select Warding Hymn" }).click();
+  const details = page.getByRole("region", { name: "Draft details" });
+  await expect(details.getByText("Spell effect: Stat buff")).toBeVisible();
+  await details.getByLabel("Spell range").fill("255");
+  await details.getByLabel("Spell priority").fill("7");
+  await details.getByLabel("Effect attack").fill("-4");
+  await details.getByLabel("Effect armor").fill("12");
+  await details.getByLabel("Effect AP").fill("-3");
+  await details.getByLabel("Effect targets").selectOption("unitsAndHeroes");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("status")).toHaveText("Draft saved (version 3).");
+  const expected = {
+    ...spellDefinition,
+    kind: { type: "spell", range: 255, priority: 7, effect: { type: "statBuff", attack: -4, armor: 12, maxAp: -3, targets: "unitsAndHeroes" } },
+  };
+  expect(state.updates).toEqual([{ draftId: 12, version: 2, definition: expected }]);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Select Warding Hymn" }).click();
+  await expect(details.getByLabel("Spell range")).toHaveValue("255");
+  await expect(details.getByLabel("Spell priority")).toHaveValue("7");
+  await expect(details.getByLabel("Effect attack")).toHaveValue("-4");
+  await expect(details.getByLabel("Effect armor")).toHaveValue("12");
+  await expect(details.getByLabel("Effect AP")).toHaveValue("-3");
+  await expect(details.getByLabel("Effect targets")).toHaveValue("unitsAndHeroes");
+  await expect(details.getByRole("button", { name: "Save Draft" })).toBeDisabled();
+});
+
+test("editing an area-damage Spell keeps its effect shape and unsaved values through validation feedback", async ({ page }) => {
+  const spellDefinition = {
+    id: "custom-nova", name: "Cinder Nova", rarity: "rare", cost: 5, text: "Scorches an area.",
+    kind: { type: "spell", range: 3, priority: 2, effect: { type: "areaDamage", amount: 2, radius: 1 } },
+    taxonomy: { element: "fire" },
+  };
+  const state = await mockDraftApi(page);
+  state.drafts.push({ ...structuredClone(existingDraft), id: 12, definition: spellDefinition as never });
+  await page.goto("/workshop/cards");
+  await page.getByRole("button", { name: "Select Cinder Nova" }).click();
+  const details = page.getByRole("region", { name: "Draft details" });
+  await expect(details.getByText("Spell effect: Area damage")).toBeVisible();
+  await expect(details.getByLabel("Effect attack")).toHaveCount(0);
+
+  await details.getByLabel("Effect radius").fill("256");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("alert").filter({ hasText: "Effect radius must be a whole number from 0 to 255." })).toBeVisible();
+  expect(state.updates).toHaveLength(0);
+  await expect(details.getByLabel("Effect radius")).toHaveValue("256");
+
+  await details.getByLabel("Effect radius").fill("4");
+  await details.getByLabel("Effect amount").fill("0");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("alert").filter({ hasText: "effect amount must be positive (saved value: 0)" })).toBeVisible();
+  await expect(details.getByLabel("Effect amount")).toHaveValue("0");
+  await expect(details.getByLabel("Effect radius")).toHaveValue("4");
+
+  await details.getByLabel("Effect amount").fill("2147483647");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByText("Draft validation passed.")).toBeVisible();
+  const expected = { ...spellDefinition, kind: { ...spellDefinition.kind, effect: { type: "areaDamage", amount: 2147483647, radius: 4 } } };
+  expect(state.updates.at(-1)).toEqual({ draftId: 12, version: 3, definition: expected });
+  await page.reload();
+  await page.getByRole("button", { name: "Select Cinder Nova" }).click();
+  await expect(details.getByLabel("Effect amount")).toHaveValue("2147483647");
+  await expect(details.getByLabel("Effect radius")).toHaveValue("4");
+  await expect(details.getByLabel("Spell range")).toHaveValue("3");
+  await expect(details.getByLabel("Spell priority")).toHaveValue("2");
+});
+
 test("new-card templates create, save and reload a Unit, Spell, Item and Building Draft", async ({ page }) => {
   const state = await mockDraftApi(page);
   await page.goto("/workshop/cards");
@@ -257,7 +334,9 @@ async function mockDraftApi(page: Page) {
         } else {
           // Stands in for the core's stored diagnostics; the backend's real validation is covered in Rust.
           const validationErrors = definition.kind.type === "unit" && definition.kind.armor <= 0
-            ? [{ code: "nonPositiveValue", field: "kind.armor", value: definition.kind.armor }] : [];
+            ? [{ code: "nonPositiveValue", field: "kind.armor", value: definition.kind.armor }]
+            : definition.kind.type === "spell" && "amount" in definition.kind.effect && definition.kind.effect.amount <= 0
+              ? [{ code: "nonPositiveValue", field: "kind.effect.amount", value: definition.kind.effect.amount }] : [];
           Object.assign(draft, { version: draft.version + 1, definition, validationErrors, updatedAt: draft.updatedAt + 1 });
           await route.fulfill({ json: draft });
         }
