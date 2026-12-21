@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::commands::{CommandContext, GameCommand};
+use crate::commands::{CommandContext, GameCommand, RuleId, RuleViolation};
 use crate::event_sourcing::EventSourcedMatch;
 #[cfg(test)]
 use crate::rules::CURRENT_RULESET;
@@ -49,6 +49,10 @@ pub struct CommandAvailability {
     pub allowed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rejection: Option<MatchError>,
+    /// The stable rule behind `rejection`, keeping apart rules the legacy
+    /// error conflates (movement adjacency vs attack range).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rule: Option<RuleId>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -183,9 +187,11 @@ impl MatchQueries<'_> {
             Ok(()) => CommandAvailability {
                 allowed: true,
                 rejection: None,
+                rule: None,
             },
             Err(error) => CommandAvailability {
                 allowed: false,
+                rule: Some(RuleViolation::for_command(command, error.clone()).rule),
                 rejection: Some(error),
             },
         }
@@ -556,6 +562,7 @@ mod tests {
             CommandAvailability {
                 allowed: true,
                 rejection: None,
+                rule: None,
             }
         );
         assert_eq!(
@@ -563,6 +570,7 @@ mod tests {
             CommandAvailability {
                 allowed: false,
                 rejection: Some(MatchError::NotActiveSide),
+                rule: Some(RuleId::ActiveSideActs),
             }
         );
     }
