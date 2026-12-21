@@ -1,4 +1,4 @@
-import type { BuffTargetPolicy, CardKind, ItemActiveEffect, Rarity, SpellEffect } from "../types";
+import type { BuffTargetPolicy, BuildingEffect, CardKind, ItemActiveEffect, Rarity, SpellEffect } from "../types";
 import type { CardDefinition } from "../types/cardWorkshop";
 
 const RARITIES: { value: Rarity; label: string }[] = [
@@ -15,6 +15,11 @@ const SPELL_EFFECT_LABELS: Record<SpellEffect["type"], string> = {
 
 const ITEM_ACTIVE_LABELS: Record<ItemActiveEffect["type"], string> = {
   healCarrier: "Heal carrier", damageTarget: "Damage target", draw: "Draw", statMarker: "Stat marker",
+};
+
+const BUILDING_EFFECT_LABELS: Record<BuildingEffect["type"], string> = {
+  turnStartMana: "Turn-start Mana", auraStatBonus: "Aura stat bonus", activatedDamageLine: "Activated line damage",
+  activatedHeal: "Activated heal", activatedStatBonus: "Activated stat bonus",
 };
 
 // Ranges the Draft API can represent (core u8/i8/i32 fields). Card validity stays with rune-lanes-core.
@@ -55,7 +60,27 @@ function kindFields(definition: CardDefinition): NumericField[] {
         ...(kind.active ? itemActiveFields(kind.active, (active) => withKind({ ...kind, active })) : []),
       ];
     }
+    case "building": return buildingEffectFields(kind.effect, (effect) => withKind({ ...kind, effect }));
     default: return [];
+  }
+}
+
+function buildingEffectFields(effect: BuildingEffect, withEffect: (effect: BuildingEffect) => CardDefinition): NumericField[] {
+  switch (effect.type) {
+    case "turnStartMana":
+      return [{ label: "Effect amount", value: effect.amount, range: U8, set: (amount) => withEffect({ ...effect, amount }) }];
+    case "activatedDamageLine":
+    case "activatedHeal": return [
+      { label: "Effect range", value: effect.range, range: U8, set: (range) => withEffect({ ...effect, range }) },
+      { label: "Effect amount", value: effect.amount, range: I32, set: (amount) => withEffect({ ...effect, amount }) },
+    ];
+    case "auraStatBonus":
+    case "activatedStatBonus": return [
+      { label: "Effect range", value: effect.range, range: U8, set: (range) => withEffect({ ...effect, range }) },
+      { label: "Effect attack", value: effect.attack, range: I32, set: (attack) => withEffect({ ...effect, attack }) },
+      { label: "Effect armor", value: effect.armor, range: I32, set: (armor) => withEffect({ ...effect, armor }) },
+      { label: "Effect AP", value: effect.maxAp, range: I8, set: (maxAp) => withEffect({ ...effect, maxAp }) },
+    ];
   }
 }
 
@@ -124,10 +149,12 @@ export function CardDraftEditor({ definition, disabled, onChange }: {
       {metadataFields(definition).map((field) => <IntegerField key={field.label} field={field} disabled={disabled} onChange={onChange} />)}
     </div>
     {kind.type === "spell" ? <p>Spell effect: <strong>{SPELL_EFFECT_LABELS[kind.effect.type]}</strong></p> : null}
+    {kind.type === "building" ? <p>Building effect: <strong>{BUILDING_EFFECT_LABELS[kind.effect.type]}</strong></p> : null}
     {kind.type === "item" ? <p>Item active: <strong>{kind.active ? ITEM_ACTIVE_LABELS[kind.active.type] : "None"}</strong></p> : null}
     {mechanics.length > 0 ? <div className="workshop-fields">
       {mechanics.map((field) => <IntegerField key={field.label} field={field} disabled={disabled} onChange={onChange} />)}
       {kind.type === "spell" && kind.effect.type === "statBuff" ? <TargetPolicyField label="Effect targets" value={kind.effect.targets} disabled={disabled} onChange={(targets) => onChange(withSpellTargets(definition, targets))} /> : null}
+      {kind.type === "building" && "targets" in kind.effect ? <TargetPolicyField label="Effect targets" value={kind.effect.targets} disabled={disabled} onChange={(targets) => onChange(withBuildingTargets(definition, targets))} /> : null}
       {kind.type === "item" ? <TargetPolicyField label="Item targets" value={kind.targets ?? "unitsOnly"} disabled={disabled} onChange={(targets) => onChange({ ...definition, kind: { ...kind, targets } })} /> : null}
     </div> : null}
   </div>;
@@ -136,6 +163,12 @@ export function CardDraftEditor({ definition, disabled, onChange }: {
 function withSpellTargets(definition: CardDefinition, targets: BuffTargetPolicy): CardDefinition {
   const kind = definition.kind;
   if (kind.type !== "spell" || kind.effect.type !== "statBuff") return definition;
+  return { ...definition, kind: { ...kind, effect: { ...kind.effect, targets } } };
+}
+
+function withBuildingTargets(definition: CardDefinition, targets: BuffTargetPolicy): CardDefinition {
+  const kind = definition.kind;
+  if (kind.type !== "building" || !("targets" in kind.effect)) return definition;
   return { ...definition, kind: { ...kind, effect: { ...kind.effect, targets } } };
 }
 
