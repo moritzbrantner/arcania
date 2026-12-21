@@ -6,8 +6,9 @@ export function renderStory(metaInput: unknown, storyInput: unknown) {
   const story = storyInput as StoryDefinition;
   const args = storyArgs(meta, story);
 
-  if (story.render) {
-    return render(story.render(args));
+  const renderFn = story.render ?? meta.render;
+  if (renderFn) {
+    return render(renderFn(args));
   }
 
   const Component = meta.component;
@@ -30,6 +31,7 @@ export function storyArgs(metaInput: unknown, storyInput: unknown) {
 type StoryMeta = {
   component?: ComponentType<any>;
   args?: Record<string, unknown>;
+  render?: (...args: any[]) => ReactElement;
 };
 
 type StoryDefinition = {

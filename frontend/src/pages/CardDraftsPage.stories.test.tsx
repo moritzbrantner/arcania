@@ -109,6 +109,39 @@ it("previews Spell, Item and Building Drafts from their own mechanics", async ()
   }
 });
 
+it("addresses the selected Draft and editor tab through the route query", async () => {
+  const user = userEvent.setup();
+  const onNavigate = vi.fn();
+  renderStory(meta, { ...Ready, args: { search: "?draft=2&view=source", onNavigate } });
+  const details = within(await screen.findByRole("region", { name: "Draft details" }));
+  expect(details.getByRole("heading", { name: "Granite Draft" })).toBeVisible();
+  expect(details.getByRole("tab", { name: "Source (JSON)" })).toHaveAttribute("aria-selected", "true");
+  await user.click(screen.getByRole("button", { name: "Select Ember Draft" }));
+  expect(onNavigate).toHaveBeenLastCalledWith("/workshop/cards?draft=1&view=source");
+  await user.click(within(screen.getByRole("region", { name: "Draft details" })).getByRole("tab", { name: "Form" }));
+  expect(onNavigate).toHaveBeenLastCalledWith("/workshop/cards?draft=1");
+});
+
+it.each([
+  ["?draft=404", "Draft 404 is not one of your Drafts. It may have been deleted or belong to another Account."],
+  ["?draft=ember", "This Card Workshop link names an invalid Draft (“ember”)."],
+])("explains a %s Draft link and keeps the Draft list usable", async (search, message) => {
+  const user = userEvent.setup();
+  renderStory(meta, { ...Ready, args: { search } });
+  const details = within(await screen.findByRole("region", { name: "Draft details" }));
+  expect(details.getByRole("alert")).toHaveTextContent(message);
+  expect(details.getByRole("alert")).toHaveTextContent("Select one of your Drafts instead.");
+  await user.click(screen.getByRole("button", { name: "Select Granite Draft" }));
+  expect(within(screen.getByRole("region", { name: "Draft details" })).getByRole("heading", { name: "Granite Draft" })).toBeVisible();
+});
+
+it("falls back to the Form for an unknown editor view", async () => {
+  renderStory(meta, { ...Ready, args: { search: "?draft=1&view=diff" } });
+  const details = within(await screen.findByRole("region", { name: "Draft details" }));
+  expect(details.getByRole("note")).toHaveTextContent("unknown editor view (“diff”)");
+  expect(details.getByRole("tab", { name: "Form" })).toHaveAttribute("aria-selected", "true");
+});
+
 /** Stands in for rune-lanes-core; the real validation and mechanical text are covered by Rust tests. */
 function standInPreview(definition: CardDefinition): CardDefinitionPreview {
   const kind = definition.kind;

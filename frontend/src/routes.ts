@@ -54,6 +54,9 @@ export function installDeploymentBaseHistory(baseUrl = import.meta.env.BASE_URL)
   window.history.replaceState = replaceState;
 }
 
+/** Asked before the App router leaves the current route path; returning `false` keeps the current route. */
+export type NavigationGuard = (nextPath: string) => boolean;
+
 export function currentRoutePath() {
   return routePathFromBrowserLocation(window.location.pathname, window.location.search);
 }
