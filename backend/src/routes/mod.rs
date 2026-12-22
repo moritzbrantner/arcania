@@ -2,6 +2,7 @@ use crate::app_state::{AppState, SharedState};
 use crate::auth_context::*;
 use crate::card_catalog::{CatalogResponse, starter_catalog};
 use crate::card_workshop::evidence::CardEvidenceRequest;
+use crate::card_workshop::pack_artwork::{CardPackArtworkTransfer, MAX_PACK_TRANSFER_BYTES};
 use crate::card_workshop::scenarios::CardDraftScenarioRequest;
 use crate::card_workshop::{
     CardWorkshop, CreateCardDraftRequest, PublishCardDraftRequest, UpdateCardDraftRequest,
@@ -28,7 +29,7 @@ use crate::shared_match_lifecycle::{
 };
 use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path, State};
+use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::{get, patch, post};
@@ -99,8 +100,14 @@ pub fn create_app(store: SqliteMatchStore) -> Router {
             "/api/card-pack-transfers/{packId}/{version}",
             get(export_card_pack),
         )
-        .route("/api/card-pack-transfers/import", post(import_card_pack))
-        .route("/api/card-pack-transfers/preview", post(preview_card_pack))
+        .route(
+            "/api/card-pack-transfers/import",
+            post(import_card_pack).layer(DefaultBodyLimit::max(MAX_PACK_TRANSFER_BYTES)),
+        )
+        .route(
+            "/api/card-pack-transfers/preview",
+            post(preview_card_pack).layer(DefaultBodyLimit::max(MAX_PACK_TRANSFER_BYTES)),
+        )
         .route(
             "/api/card-revisions/{card_id}/{revision}/fork",
             post(fork_card_revision),
@@ -656,7 +663,7 @@ async fn export_card_pack(
 async fn preview_card_pack(
     State(state): State<SharedState>,
     headers: HeaderMap,
-    Json(transfer): Json<rune_lanes_core::CardPackTransfer>,
+    Json(transfer): Json<CardPackArtworkTransfer>,
 ) -> impl IntoResponse {
     let profile = match required_profile_from_headers(&state, &headers) {
         Ok(profile) => profile,
@@ -679,7 +686,7 @@ async fn preview_card_pack(
 async fn import_card_pack(
     State(state): State<SharedState>,
     headers: HeaderMap,
-    Json(transfer): Json<rune_lanes_core::CardPackTransfer>,
+    Json(transfer): Json<CardPackArtworkTransfer>,
 ) -> impl IntoResponse {
     let profile = match required_profile_from_headers(&state, &headers) {
         Ok(profile) => profile,

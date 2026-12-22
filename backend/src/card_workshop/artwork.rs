@@ -221,7 +221,7 @@ const MEDIA_TYPES: [(&str, ImageSniffer); 3] = [
     }),
 ];
 
-fn validate_image(
+pub(super) fn validate_image(
     declared_media_type: Option<&str>,
     bytes: &[u8],
 ) -> Result<&'static str, CardWorkshopError> {
@@ -244,7 +244,7 @@ fn validate_image(
     Ok(media_type)
 }
 
-fn validate_name(name: &str) -> Result<String, CardWorkshopError> {
+pub(super) fn validate_name(name: &str) -> Result<String, CardWorkshopError> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > MAX_ARTWORK_NAME_CHARS {
         return Err(invalid("Artwork name must be between 1 and 60 characters."));
@@ -252,7 +252,7 @@ fn validate_name(name: &str) -> Result<String, CardWorkshopError> {
     Ok(name.to_string())
 }
 
-fn validate_crop(crop: ArtworkCrop) -> Result<(), CardWorkshopError> {
+pub(super) fn validate_crop(crop: ArtworkCrop) -> Result<(), CardWorkshopError> {
     let unit = 0.0..=1.0;
     if !unit.contains(&crop.focus_x)
         || !unit.contains(&crop.focus_y)
@@ -273,10 +273,8 @@ fn validate_asset_reference(
     let Some(asset_id) = asset_id else {
         return Ok(());
     };
-    let known = if let Some(template_id) = asset_id.strip_prefix(SYSTEM_ART_PREFIX) {
-        starter_card_templates()
-            .iter()
-            .any(|template| template.template_id == template_id)
+    let known = if is_system_artwork_reference(asset_id) {
+        is_known_system_artwork(asset_id)
     } else {
         connection
             .query_row(
@@ -292,6 +290,21 @@ fn validate_asset_reference(
     } else {
         Err(invalid("Artwork asset was not found."))
     }
+}
+
+pub(super) fn is_system_artwork_reference(asset_id: &str) -> bool {
+    asset_id.starts_with(SYSTEM_ART_PREFIX)
+}
+
+/// Whether `asset_id` names built-in Card art (`system:<templateId>`) of an existing starter template.
+pub(super) fn is_known_system_artwork(asset_id: &str) -> bool {
+    asset_id
+        .strip_prefix(SYSTEM_ART_PREFIX)
+        .is_some_and(|template_id| {
+            starter_card_templates()
+                .iter()
+                .any(|template| template.template_id == template_id)
+        })
 }
 
 fn owns_revision(
@@ -332,7 +345,7 @@ fn load_identity(
         .optional()?)
 }
 
-fn read_identity_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<CardArtworkIdentity> {
+pub(super) fn read_identity_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<CardArtworkIdentity> {
     let card_id: String = row.get(2)?;
     let revision: u32 = row.get(3)?;
     let card_revision = serde_json::from_value(serde_json::json!({
@@ -397,5 +410,27 @@ pub(super) fn migrate(connection: &Connection) -> rusqlite::Result<()> {
         CREATE INDEX IF NOT EXISTS card_artwork_identities_user_idx
             ON card_artwork_identities(user_id, core_card_id, revision);
         ",
-    )
+    )?;
+    // Artwork installed from a Card pack transfer remembers its transfer identity (#231).
+    for table in ["card_artwork_assets", "card_artwork_identities"] {
+        let mut statement = connection.prepare(&format!("PRAGMA table_info({table})"))?;
+        let has_source = statement
+            .query_map([], |row| row.get::<_, String>(1))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+            .iter()
+            .any(|column| column == "source_id");
+        if !has_source {
+            connection.execute(
+                &format!("ALTER TABLE {table} ADD COLUMN source_id TEXT"),
+                [],
+            )?;
+        }
+        connection.execute(
+            &format!(
+                "CREATE UNIQUE INDEX IF NOT EXISTS {table}_source_idx ON {table}(user_id, source_id)"
+            ),
+            [],
+        )?;
+    }
+    Ok(())
 }
