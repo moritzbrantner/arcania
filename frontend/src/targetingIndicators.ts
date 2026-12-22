@@ -224,6 +224,7 @@ function effectTone(effect: SpellEffect): TargetingIndicatorTone {
     case "damage":
     case "areaDamage":
     case "lineDamage":
+    case "applyStatus":
       return "damageSpell";
     case "heal":
     case "buff":

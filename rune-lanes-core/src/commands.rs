@@ -75,6 +75,8 @@ pub enum RuleId {
     PieceExists,
     PieceOwnership,
     MovementAdjacency,
+    /// A Rooted piece cannot move voluntarily.
+    PieceNotRooted,
     AttackRange,
     OneAttackPerTurn,
     ItemExists,
@@ -115,6 +117,7 @@ impl RuleId {
             Self::PriorityRank => MatchError::PriorityTooLow,
             Self::PhaseAllowsCommand => MatchError::WrongPhase,
             Self::AiAvailable => MatchError::AiUnavailable,
+            Self::PieceNotRooted => MatchError::PieceRooted,
         }
     }
 }
@@ -158,6 +161,7 @@ impl RuleViolation {
             MatchError::PriorityTooLow => RuleId::PriorityRank,
             MatchError::WrongPhase => RuleId::PhaseAllowsCommand,
             MatchError::AiUnavailable => RuleId::AiAvailable,
+            MatchError::PieceRooted => RuleId::PieceNotRooted,
         };
         Self { rule }
     }
@@ -340,7 +344,7 @@ mod tests {
         assert_eq!(state.to_snapshot_json().unwrap(), before);
     }
 
-    const ALL_MATCH_ERRORS: [MatchError; 22] = [
+    const ALL_MATCH_ERRORS: [MatchError; 23] = [
         MatchError::MatchOver,
         MatchError::NotActiveSide,
         MatchError::NotPrioritySide,
@@ -363,6 +367,7 @@ mod tests {
         MatchError::PriorityTooLow,
         MatchError::WrongPhase,
         MatchError::AiUnavailable,
+        MatchError::PieceRooted,
     ];
 
     fn move_command() -> GameCommand {

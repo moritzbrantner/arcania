@@ -3,7 +3,7 @@ use serde_json::json;
 
 use super::{
     ActionTarget, Card, CardKind, HexCoord, MatchState, Phase, PlayerState, Rarity, Side,
-    StackItem, Team,
+    StackItem, StatusKind, Team,
 };
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -131,6 +131,20 @@ pub enum ReplayEvent {
         side: Side,
         hero_id: String,
         amount: i32,
+    },
+    /// A card resolved by `side` applied `status`; `remaining_turns` is the
+    /// duration after keeping the longer of the existing and new durations.
+    StatusApplied {
+        side: Side,
+        piece_id: String,
+        status: StatusKind,
+        remaining_turns: u8,
+    },
+    /// `status` on a piece of `side` expired at the end of its Movement Phase.
+    StatusExpired {
+        side: Side,
+        piece_id: String,
+        status: StatusKind,
     },
     ManaGained {
         side: Side,

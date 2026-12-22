@@ -1,7 +1,7 @@
 use super::{
     ActionTarget, BuffTargetPolicy, Card, CardKind, CardSummary, CarriedItem, EffectCondition,
     EffectStep, Hero, HexBoard, HexCoord, ItemActiveEffect, ItemPassiveEffect, MatchError,
-    MatchProgressionLoadout, PieceView, Side, SpellEffect, StatMarker, Unit,
+    MatchProgressionLoadout, PieceView, Side, SpellEffect, StatMarker, StatusKind, Unit,
 };
 
 pub(crate) struct PlannedUnitPlay {
@@ -36,15 +36,34 @@ pub(crate) enum ResolvedSpellEffect {
     Draw {
         amount: u8,
     },
+    ApplyStatus {
+        piece_id: String,
+        status: StatusKind,
+        turns: u8,
+    },
 }
 
 pub(crate) enum SpellLog {
-    Heal { piece_id: String },
-    Buff { piece_id: String },
-    Damage { piece_id: String },
-    Draw { amount: u8 },
-    AreaDamage { piece_id: String },
+    Heal {
+        piece_id: String,
+    },
+    Buff {
+        piece_id: String,
+    },
+    Damage {
+        piece_id: String,
+    },
+    Draw {
+        amount: u8,
+    },
+    AreaDamage {
+        piece_id: String,
+    },
     LineDamage,
+    ApplyStatus {
+        piece_id: String,
+        status: StatusKind,
+    },
 }
 
 pub(crate) struct ResolvedSpell {
@@ -223,7 +242,13 @@ pub(crate) fn validate_spell_target(
         SpellEffect::Damage { .. }
         | SpellEffect::AreaDamage { .. }
         | SpellEffect::LineDamage { .. }
+        | SpellEffect::ApplyStatus { .. }
             if target.side.team() == side.team() =>
+        {
+            Err(MatchError::InvalidTarget)
+        }
+        SpellEffect::ApplyStatus { targets, .. }
+            if !target_policy_allows(*targets, target.is_hero) =>
         {
             Err(MatchError::InvalidTarget)
         }
@@ -323,6 +348,7 @@ fn representative_targets() -> [PieceView; 5] {
         ap_remaining: 0,
         has_attacked: false,
         is_hero,
+        rooted: false,
     };
     let caster_hero = PieceView {
         position: REPRESENTATIVE_CASTER_POSITION,
@@ -482,6 +508,17 @@ pub(crate) fn resolve_spell_effect(
         SpellEffect::Draw { amount } => ResolvedSpell {
             effect: ResolvedSpellEffect::Draw { amount: *amount },
             log: SpellLog::Draw { amount: *amount },
+        },
+        SpellEffect::ApplyStatus { status, turns, .. } => ResolvedSpell {
+            effect: ResolvedSpellEffect::ApplyStatus {
+                piece_id: target.id.clone(),
+                status: *status,
+                turns: *turns,
+            },
+            log: SpellLog::ApplyStatus {
+                piece_id: target.id.clone(),
+                status: *status,
+            },
         },
         SpellEffect::AreaDamage { amount, radius } => ResolvedSpell {
             effect: ResolvedSpellEffect::Damage {
@@ -681,6 +718,7 @@ pub(crate) fn summon_unit_from_card(
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     })
 }
 
@@ -816,6 +854,7 @@ mod tests {
             has_attacked: false,
             items: Vec::new(),
             stat_markers: Vec::new(),
+            statuses: Vec::new(),
         };
         apply_item_passive(
             &mut unit,

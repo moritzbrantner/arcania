@@ -85,6 +85,7 @@ fn board_unit(
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     }
 }
 
@@ -110,6 +111,7 @@ fn damaged_board_unit(
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     }
 }
 
@@ -143,5 +145,6 @@ mod effect_sequences;
 mod replay;
 mod serialization;
 mod shared;
+mod statuses;
 mod turn_flow;
 mod turn_rules;

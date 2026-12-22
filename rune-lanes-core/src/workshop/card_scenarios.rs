@@ -119,6 +119,7 @@ fn scenario_unit(id: &str, side: Side, position: HexCoord, attack_range: u8) -> 
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     }
 }
 

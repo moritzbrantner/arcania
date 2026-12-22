@@ -18,6 +18,13 @@ impl MatchState {
                 .insert(0, format!("Move by {} had no legal piece.", piece_id));
             return;
         };
+        // A response that Rooted the piece stops its queued move; the spent
+        // Action Point stays spent, as for any move that fizzles.
+        if piece.rooted {
+            self.log
+                .insert(0, format!("Move by {} stopped: it is Rooted.", piece_id));
+            return;
+        }
         if piece.side != side
             || piece.position != from
             || !self.board.is_valid(to)

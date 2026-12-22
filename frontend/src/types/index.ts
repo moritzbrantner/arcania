@@ -21,6 +21,18 @@ export type HexCoord = {
 
 export type BuffTargetPolicy = "unitsOnly" | "heroesOnly" | "unitsAndHeroes";
 
+/** Bounded typed status kinds owned by rune-lanes-core. Rooted blocks voluntary movement only. */
+export type StatusKind = "rooted";
+
+/** Longest status duration rune-lanes-core accepts, in the affected player's turns. */
+export const MAX_STATUS_DURATION_TURNS = 5;
+
+/** A status on a piece; `remainingTurns` counts the affected player's Movement Phases still blocked, including the current one. */
+export type StatusEffect = {
+  kind: StatusKind;
+  remainingTurns: number;
+};
+
 export type BuildingEffect =
   | {
       type: "turnStartMana";
@@ -87,6 +99,13 @@ export type SpellEffect =
   | {
       type: "lineDamage";
       amount: number;
+    }
+  | {
+      /** Applies a status to an enemy piece the targets policy allows; reapplying keeps the longer duration. */
+      type: "applyStatus";
+      status: StatusKind;
+      turns: number;
+      targets: BuffTargetPolicy;
     }
   | {
       /** Ordered steps resolved by rune-lanes-core; flat and bounded. */
@@ -453,6 +472,7 @@ export type Hero = {
   hasAttacked: boolean;
   items?: CarriedItem[];
   statMarkers?: StatMarker[];
+  statuses?: StatusEffect[];
 };
 
 export type HeroType =
@@ -480,6 +500,7 @@ export type Unit = {
   hasAttacked: boolean;
   items?: CarriedItem[];
   statMarkers?: StatMarker[];
+  statuses?: StatusEffect[];
 };
 
 export type CarriedItem = {
@@ -558,7 +579,7 @@ export type MatchCommandProjection = {
       | "invalidTarget" | "pieceNotFound" | "notYourPiece" | "notAdjacent"
       | "alreadyAttacked" | "itemNotFound" | "itemExhausted" | "buildingNotFound"
       | "buildingExhausted" | "stackPending" | "emptyStack" | "priorityTooLow"
-      | "wrongPhase" | "aiUnavailable";
+      | "wrongPhase" | "aiUnavailable" | "pieceRooted";
   }[];
 };
 
@@ -1019,6 +1040,19 @@ export type ReplayEvent =
       side: Side;
       heroId: string;
       amount: number;
+    }
+  | {
+      type: "statusApplied";
+      side: Side;
+      pieceId: string;
+      status: StatusKind;
+      remainingTurns: number;
+    }
+  | {
+      type: "statusExpired";
+      side: Side;
+      pieceId: string;
+      status: StatusKind;
     }
   | {
       type: "manaGained";

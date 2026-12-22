@@ -56,6 +56,7 @@ import {
   kindSummary,
   sideLabel,
   stackItemTitle,
+  statusLabel,
   viewerSideShortLabel,
   heroTypeLabel,
 } from "../../labels";
@@ -230,6 +231,13 @@ export function UnitCardModal({
             <DetailStat label="AP" value={`${unit.apRemaining}/${unit.maxAp}`} />
             <DetailStat label="Attacked" value={unit.hasAttacked ? "Yes" : "No"} />
             <DetailStat label="Items" value={(unit.items ?? []).length} />
+            {(unit.statuses ?? []).map((status) => (
+              <DetailStat
+                key={status.kind}
+                label={statusLabel(status.kind)}
+                value={`${status.remainingTurns} ${status.remainingTurns === 1 ? "turn" : "turns"}`}
+              />
+            ))}
           </div>
 
           {(unit.items ?? []).length > 0 ? (

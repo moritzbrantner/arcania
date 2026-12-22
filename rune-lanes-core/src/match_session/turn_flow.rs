@@ -97,12 +97,16 @@ impl MatchState {
         if self.phase == phase || self.phase == Phase::MatchOver {
             return;
         }
+        let leaving_movement = self.phase == Phase::Movement;
         self.phase = phase.clone();
         self.record_replay_frame(
             frames,
             action_index,
             ReplayEvent::PhaseChanged { side, phase },
         );
+        if leaving_movement {
+            self.count_movement_phase_for_statuses(side, frames, action_index);
+        }
     }
 
     pub(super) fn auto_start_card_play_if_attacks_exhausted(

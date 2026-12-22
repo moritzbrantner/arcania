@@ -5,8 +5,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::match_session::{
     BuffTargetPolicy, BuildingEffect, Card, CardKind, EffectStep, EffectTargetSelector,
-    ItemActiveEffect, ItemPassiveEffect, MAX_SPELL_EFFECT_SEQUENCE_STEPS, Rarity, SpellEffect,
-    effect_can_target_caster_hero, sequence_has_reachable_target, step_condition_is_reachable,
+    ItemActiveEffect, ItemPassiveEffect, MAX_SPELL_EFFECT_SEQUENCE_STEPS,
+    MAX_STATUS_DURATION_TURNS, Rarity, SpellEffect, effect_can_target_caster_hero,
+    sequence_has_reachable_target, step_condition_is_reachable,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -468,6 +469,11 @@ pub enum CardDefinitionValidationError {
     UnreachableStepCondition {
         field: String,
     },
+    /// A status lasts longer than the bounded maximum.
+    StatusDurationTooLong {
+        field: String,
+        max: u8,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -582,6 +588,16 @@ fn validate_spell_effect_parameters(
         SpellEffect::LineDamage { amount } => {
             require_positive_i32(errors, &amount_field, *amount);
         }
+        SpellEffect::ApplyStatus { turns, .. } => {
+            let turns_field = format!("{field}.turns");
+            require_positive_u8(errors, &turns_field, *turns);
+            if *turns > MAX_STATUS_DURATION_TURNS {
+                errors.push(CardDefinitionValidationError::StatusDurationTooLong {
+                    field: turns_field,
+                    max: MAX_STATUS_DURATION_TURNS,
+                });
+            }
+        }
         SpellEffect::Sequence { steps } => validate_effect_sequence(steps, field, errors),
     }
 }
@@ -644,7 +660,8 @@ fn spell_requires_positive_range(effect: &SpellEffect) -> bool {
         SpellEffect::Damage { .. }
         | SpellEffect::AreaDamage { .. }
         | SpellEffect::LineDamage { .. }
-        | SpellEffect::Buff { .. } => true,
+        | SpellEffect::Buff { .. }
+        | SpellEffect::ApplyStatus { .. } => true,
         SpellEffect::StatBuff {
             targets: BuffTargetPolicy::UnitsOnly,
             ..

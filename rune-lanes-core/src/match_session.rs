@@ -17,6 +17,7 @@ pub mod scenarios;
 mod serialization;
 mod solo_ai_policy;
 mod stack;
+mod statuses;
 mod turn_flow;
 mod turn_rules;
 mod types;
@@ -24,6 +25,8 @@ pub(crate) use card_interactions::{
     effect_can_target_caster_hero, sequence_has_reachable_target, step_condition_is_reachable,
 };
 pub use replay::*;
+pub(crate) use statuses::has_status;
+pub use statuses::{MAX_STATUS_DURATION_TURNS, StatusEffect, StatusKind};
 pub use types::*;
 pub(crate) use types::{DestroyedUnit, PieceView, StatBonus};
 
