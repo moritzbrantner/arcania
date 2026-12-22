@@ -342,8 +342,8 @@ impl MatchState {
     }
 
     fn is_barbarian_hero(&self, piece_id: &str) -> bool {
-        self.player.hero.id == piece_id && self.player.hero.hero_type == HeroType::Barbarian
-            || self.opponent.hero.id == piece_id
-                && self.opponent.hero.hero_type == HeroType::Barbarian
+        self.participants().into_iter().any(|participant| {
+            participant.hero.id == piece_id && participant.hero.hero_type == HeroType::Barbarian
+        })
     }
 }
