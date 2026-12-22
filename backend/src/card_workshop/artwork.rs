@@ -79,9 +79,9 @@ impl CardWorkshop<'_> {
         &self,
         user_id: i64,
     ) -> Result<CardArtworkLibrary, CardWorkshopError> {
-        let mut statement = self.connection.prepare(
-            "SELECT id FROM card_artwork_assets WHERE user_id = ?1 ORDER BY created_at, id",
-        )?;
+        let mut statement = self
+            .connection
+            .prepare("SELECT id FROM card_artwork_assets WHERE user_id = ?1 ORDER BY rowid")?;
         let assets = statement
             .query_map(params![user_id], |row| row.get::<_, String>(0))?
             .map(|id| id.map(|id| asset_record(&id)))
@@ -91,7 +91,7 @@ impl CardWorkshop<'_> {
             SELECT id, name, core_card_id, revision, artwork_asset_id, focus_x, focus_y, zoom
             FROM card_artwork_identities
             WHERE user_id = ?1
-            ORDER BY core_card_id, revision, created_at, id
+            ORDER BY core_card_id, revision, rowid
             ",
         )?;
         let identities = statement
