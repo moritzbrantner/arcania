@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { BuffTargetPolicy, BuildingEffect, CardKind, ItemActiveEffect, Rarity, SpellEffect } from "../types";
 import type { CardDefinition } from "../types/cardWorkshop";
+import { NUMERIC_FIELD_ATTRIBUTE } from "./cardWorkshopShortcuts";
 
 const RARITIES: { value: Rarity; label: string }[] = [
   { value: "basic", label: "Basic" }, { value: "advanced", label: "Advanced" }, { value: "rare", label: "Rare" },
@@ -138,6 +139,16 @@ export function draftInputProblems(definition: CardDefinition): string[] {
     .map(({ label, range }) => `${label} must be a whole number from ${range.min} to ${range.max}.`);
 }
 
+/**
+ * Steps the numeric field labelled `label` by `delta`, clamped to what the Draft API can represent. Returns null when
+ * the definition has no such field or its value is not a number yet.
+ */
+export function stepNumericField(definition: CardDefinition, label: string, delta: number): CardDefinition | null {
+  const field = [...metadataFields(definition), ...kindFields(definition)].find((candidate) => candidate.label === label);
+  if (!field || !Number.isFinite(field.value)) return null;
+  return field.set(Math.min(field.range.max, Math.max(field.range.min, Math.trunc(field.value) + delta)));
+}
+
 export function CardDraftEditor({ definition, disabled, onChange }: {
   definition: CardDefinition; disabled: boolean; onChange: (definition: CardDefinition) => void;
 }) {
@@ -176,7 +187,7 @@ function withBuildingTargets(definition: CardDefinition, targets: BuffTargetPoli
 
 function IntegerField({ field, disabled, onChange }: { field: NumericField; disabled: boolean; onChange: (definition: CardDefinition) => void }) {
   const { label, value, range, set } = field;
-  return <label className="workshop-field"><span>{label}</span><input type="number" step={1} min={range.min} max={range.max} disabled={disabled} value={Number.isNaN(value) ? "" : value} onChange={(event) => onChange(set(event.target.valueAsNumber))} /></label>;
+  return <label className="workshop-field"><span>{label}</span><input type="number" {...{ [NUMERIC_FIELD_ATTRIBUTE]: label }} step={1} min={range.min} max={range.max} disabled={disabled} value={Number.isNaN(value) ? "" : value} onChange={(event) => onChange(set(event.target.valueAsNumber))} /></label>;
 }
 
 function TargetPolicyField({ label, value, disabled, onChange }: {

@@ -5,7 +5,8 @@ import { TopNav } from "../components/common";
 import { rarityLabel } from "../deckHelpers";
 import type { AuthUser, CardKind, CatalogCard } from "../types";
 import type { CardDefinition, CardDraft } from "../types/cardWorkshop";
-import { CardDraftEditor, CardDraftSourceEditor } from "./CardDraftEditor";
+import { CardDraftEditor, CardDraftSourceEditor, stepNumericField } from "./CardDraftEditor";
+import { focusedNumericField, NUMBER_STEP_LARGE, useCardWorkshopShortcuts } from "./cardWorkshopShortcuts";
 import { CardDraftPreview, DraftCheckSummary, KIND_LABELS, useDraftCheck } from "./CardDraftPreview";
 import { CardRevisionComparison } from "./CardRevisionComparison";
 import { EMPTY_HISTORY, recordEdit, redo, undo, type DraftHistory } from "./cardDraftHistory";
@@ -219,6 +220,29 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
     setEdits((current) => ({ ...current, [selected.id]: definition }));
     setFeedback((current) => current?.status === "saved" ? null : current);
   }
+  const canSave = dirty && !saving && check.status !== "blocked" && !(view === "source" && sourceProblem !== null);
+  const stepFocusedNumber = (delta: number) => {
+    const label = view === "form" && !saving ? focusedNumericField() : null;
+    const next = label && editing ? stepNumericField(editing, label, delta) : null;
+    if (next) editDefinition(next);
+    return next !== null;
+  };
+  const stepShortcutHistory = (step: typeof undo, available: boolean) => {
+    if (!selected || historyLocked || !available) return false;
+    stepHistory(selected, step);
+    return true;
+  };
+  useCardWorkshopShortcuts({
+    // Consumed whenever a Draft is open so the browser's "save page" never replaces the Workshop save.
+    saveDraft: () => {
+      if (selected && canSave) void save(selected);
+      return selected !== undefined;
+    },
+    undoEdit: () => stepShortcutHistory(undo, history.past.length > 0),
+    redoEdit: () => stepShortcutHistory(redo, history.future.length > 0),
+    stepNumberUp: () => stepFocusedNumber(NUMBER_STEP_LARGE),
+    stepNumberDown: () => stepFocusedNumber(-NUMBER_STEP_LARGE),
+  });
   return (
     <main className="app-shell card-drafts-shell">
       <TopNav currentUser={currentUser} onNavigate={onNavigate} onSignOut={onSignOut} activePath="/workshop/cards" />
@@ -253,11 +277,11 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
               ? <CardDraftEditor definition={editing} disabled={saving} onChange={editDefinition} />
               : <CardDraftSourceEditor key={selected.id} definition={editing} disabled={saving} onChange={editDefinition} onProblem={reportSourceProblem} />}
             <div className="card-draft-actions" role="group" aria-label="Edit history">
-              <button type="button" className="secondary-link" disabled={historyLocked || history.past.length === 0} onClick={() => stepHistory(selected, undo)}>Undo</button>
-              <button type="button" className="secondary-link" disabled={historyLocked || history.future.length === 0} onClick={() => stepHistory(selected, redo)}>Redo</button>
+              <button type="button" className="secondary-link" aria-keyshortcuts="Control+Z Meta+Z" disabled={historyLocked || history.past.length === 0} onClick={() => stepHistory(selected, undo)}>Undo</button>
+              <button type="button" className="secondary-link" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" disabled={historyLocked || history.future.length === 0} onClick={() => stepHistory(selected, redo)}>Redo</button>
             </div>
             <div className="card-draft-actions">
-              <button className="primary-button" disabled={!dirty || saving || check.status === "blocked" || (view === "source" && sourceProblem !== null)} onClick={() => void save(selected)}>{saving ? "Saving…" : "Save Draft"}</button>
+              <button className="primary-button" aria-keyshortcuts="Control+S Meta+S" disabled={!canSave} onClick={() => void save(selected)}>{saving ? "Saving…" : "Save Draft"}</button>
               {dirty ? <button className="secondary-link" disabled={saving} onClick={() => discardEdits(selected)}>Discard unsaved changes</button> : null}
             </div>
             {selectedFeedback?.status === "saved" ? <p role="status">{selectedFeedback.message}</p> : null}

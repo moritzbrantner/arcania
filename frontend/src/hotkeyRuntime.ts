@@ -89,16 +89,41 @@ export function attachHotkeyRuntime(
   handlers: HotkeyHandlers,
   targets: HotkeyRuntimeTargets = {},
 ): () => void {
+  return attachActionRuntime({
+    registry: hotkeyActionRegistry(hotkeys, handlers),
+    activeContexts: () => ACTIVE_CONTEXTS,
+    onAction: (dispatch) => {
+      const commandId = hotkeyCommandForDispatch(dispatch);
+      return Boolean(commandId && handlers[commandId]?.());
+    },
+    ignoreTextEntry: true,
+    targets,
+  });
+}
+
+/**
+ * Runs a Rune Lanes action registry on the shared `input-bindings` keyboard runtime.
+ * `onAction` returns `true` when it handled the dispatch; only then is the browser
+ * default for that key prevented. Surfaces with their own semantic commands (the Card
+ * Workshop editor) use this instead of a local key-to-action runtime (ADR 0025).
+ */
+export function attachActionRuntime({ registry, activeContexts, onAction, ignoreTextEntry, targets = {} }: {
+  registry: ActionRegistry;
+  /** Evaluated per key press; bindings' `when` expressions resolve against it. */
+  activeContexts: () => ReadonlySet<string>;
+  onAction: (dispatch: RuntimeDispatch) => boolean;
+  ignoreTextEntry: boolean;
+  targets?: HotkeyRuntimeTargets;
+}): () => void {
   let handledCurrentKeydown = false;
   const controller = new InputRuntimeController({
-    registry: hotkeyActionRegistry(hotkeys, handlers),
-    getActiveContexts: () => ACTIVE_CONTEXTS,
+    registry,
+    getActiveContexts: activeContexts,
     // The shared runtime decides consumption before a handler can report whether it
     // handled the command, so Rune Lanes consumes handled keys itself (see below).
     consumePolicy: "never",
     onDispatch: (dispatch) => {
-      const commandId = hotkeyCommandForDispatch(dispatch);
-      if (commandId && handlers[commandId]?.()) {
+      if (dispatch.phase !== "release" && onAction(dispatch)) {
         handledCurrentKeydown = true;
       }
     },
@@ -111,7 +136,7 @@ export function attachHotkeyRuntime(
       handledCurrentKeydown = false;
       return handled;
     }),
-    ignoreTextEntry: true,
+    ignoreTextEntry,
     mode: "logical",
     resetOnBlur: true,
     resetOnHidden: true,
