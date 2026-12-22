@@ -62,6 +62,18 @@ pub struct CreatedAuthSession {
     pub profile: AccountProfile,
 }
 
+/// An account whose password has not been checked yet.
+pub struct LoginCandidate {
+    pub profile: AccountProfile,
+    password_hash: String,
+}
+
+impl LoginCandidate {
+    pub fn password_matches(&self, password: &str) -> bool {
+        password_matches(password, &self.password_hash)
+    }
+}
+
 pub struct IdentityModule<'a> {
     connection: &'a mut Connection,
 }
@@ -117,13 +129,14 @@ impl<'a> IdentityModule<'a> {
         Self { connection }
     }
 
+    /// `password_hash` comes from [`hash_password`], which is slow on purpose and so must run
+    /// before the caller takes the store lock.
     pub fn register(
         &mut self,
         email: &str,
         normalized_email: &str,
-        password: &str,
+        password_hash: &str,
     ) -> Result<Option<CreatedAuthSession>, IdentityError> {
-        let password_hash = hash_password(password)?;
         let avatar = generated_avatar_for_email(normalized_email);
         let inserted = self.connection.execute(
             "
@@ -170,11 +183,12 @@ impl<'a> IdentityModule<'a> {
         self.create_session(profile).map(Some)
     }
 
-    pub fn login(
-        &mut self,
+    /// The account a login names. Release the store lock before calling
+    /// [`LoginCandidate::password_matches`], then create the session.
+    pub fn login_candidate(
+        &self,
         normalized_email: &str,
-        password: &str,
-    ) -> Result<Option<CreatedAuthSession>, IdentityError> {
+    ) -> Result<Option<LoginCandidate>, IdentityError> {
         let row: Option<LoginProfileRow> = self
             .connection
             .query_row(
@@ -217,24 +231,22 @@ impl<'a> IdentityModule<'a> {
             return Ok(None);
         };
 
-        if !password_matches(password, &password_hash) {
-            return Ok(None);
-        }
-
-        self.create_session(AccountProfile {
-            id,
-            public_handle,
-            email,
-            display_name,
-            avatar: GeneratedAvatar {
-                symbol: avatar_symbol,
-                color: avatar_color,
+        Ok(Some(LoginCandidate {
+            profile: AccountProfile {
+                id,
+                public_handle,
+                email,
+                display_name,
+                avatar: GeneratedAvatar {
+                    symbol: avatar_symbol,
+                    color: avatar_color,
+                },
+                preferred_hero_type: hero_type_from_db(&preferred_hero_type),
+                board_visual_mode: board_visual_mode_from_db(&board_visual_mode),
+                total_xp,
             },
-            preferred_hero_type: hero_type_from_db(&preferred_hero_type),
-            board_visual_mode: board_visual_mode_from_db(&board_visual_mode),
-            total_xp,
-        })
-        .map(Some)
+            password_hash,
+        }))
     }
 
     pub fn current_profile(
@@ -360,7 +372,7 @@ impl<'a> IdentityModule<'a> {
         Ok(())
     }
 
-    fn create_session(
+    pub fn create_session(
         &mut self,
         profile: AccountProfile,
     ) -> Result<CreatedAuthSession, IdentityError> {
@@ -854,7 +866,7 @@ fn drop_column_if_exists(
     Ok(())
 }
 
-fn hash_password(password: &str) -> Result<String, IdentityError> {
+pub fn hash_password(password: &str) -> Result<String, IdentityError> {
     let password_hash = Argon2::default()
         .hash_password(password.as_bytes())?
         .to_string();
