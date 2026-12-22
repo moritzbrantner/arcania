@@ -165,7 +165,10 @@ impl MatchState {
             if building.position.distance(position) > i32::from(range) {
                 continue;
             }
-            if self.building_occupant_side(building.position) != Some(side) {
+            let occupying_team = self
+                .building_occupant_side(building.position)
+                .map(Side::team);
+            if occupying_team != Some(side.team()) {
                 continue;
             }
             if !card_interactions::target_policy_allows(targets, is_hero) {

@@ -130,6 +130,39 @@ fn two_v_two_second_seat_barbarian_gains_mana_from_a_kill() {
 }
 
 #[test]
+fn two_v_two_building_aura_strengthens_teammate_units() {
+    let mut game = two_v_two([HeroType::Runekeeper; 4]);
+    game.board.buildings.push(Building {
+        id: "foundry".to_string(),
+        template_id: "war-foundry".to_string(),
+        name: "War Foundry".to_string(),
+        position: hex(1, 0),
+        effect: BuildingEffect::AuraStatBonus {
+            range: 1,
+            targets: BuffTargetPolicy::UnitsOnly,
+            attack: 1,
+            armor: 0,
+            max_ap: 0,
+        },
+        activated_this_turn: false,
+    });
+    for (id, side, position) in [
+        ("occupant", Side::Player, hex(1, 0)),
+        ("teammate", Side::PlayerTwo, hex(2, 0)),
+        ("enemy", Side::Opponent, hex(1, 1)),
+    ] {
+        game.board
+            .units
+            .push(board_unit(id, side, position, 1, 1, 5));
+    }
+
+    let attack = |id| game.piece_view(id).expect("unit is on the board").attack;
+    assert_eq!(attack("occupant"), 2);
+    assert_eq!(attack("teammate"), 2, "allied units include the teammate's");
+    assert_eq!(attack("enemy"), 1);
+}
+
+#[test]
 fn shared_turn_start_refreshes_only_the_active_side_mana() {
     let mut game = MatchState::new_with_seed_hero_types_and_mode(
         7,

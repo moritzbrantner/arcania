@@ -239,6 +239,7 @@ impl MatchState {
         if self.player_ref(side).knocked_out {
             return Err(MatchError::NotActiveSide);
         }
+        let stack_was_empty = self.action_stack.is_empty();
         let carrier = self
             .piece_view(carrier_id)
             .ok_or(MatchError::PieceNotFound)?;
@@ -306,7 +307,7 @@ impl MatchState {
                 item: stack_item,
             },
         );
-        if self.mode == MatchMode::Solo && side == Side::Player {
+        if self.mode == MatchMode::Solo && side == Side::Player && stack_was_empty {
             self.resolve_all_stack(frames, action_index);
         }
         self.truncate_log();
