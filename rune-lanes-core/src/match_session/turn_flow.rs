@@ -309,6 +309,28 @@ impl MatchState {
             self.log.insert(0, format!("{} wins.", winner.label()));
             self.truncate_log();
             self.record_replay_frame(frames, action_index, ReplayEvent::MatchEnded { winner });
+            return;
+        }
+
+        self.move_on_from_knocked_out_sides(frames, action_index);
+    }
+
+    /// A knocked-out Participant cannot act, so while its Team plays on, its Priority goes to a
+    /// surviving teammate and its turn ends as soon as the action stack is empty.
+    fn move_on_from_knocked_out_sides(
+        &mut self,
+        frames: &mut Vec<RecordedReplayFrame>,
+        action_index: Option<u32>,
+    ) {
+        if let Some(priority_side) = self.priority_side
+            && self.player_ref(priority_side).knocked_out
+        {
+            self.priority_side = self.participant_sides().into_iter().find(|side| {
+                side.team() == priority_side.team() && !self.player_ref(*side).knocked_out
+            });
+        }
+        if self.action_stack.is_empty() && self.player_ref(self.active_side).knocked_out {
+            self.end_shared_turn(self.active_side, frames, action_index);
         }
     }
 
