@@ -114,6 +114,21 @@ fn spell_effect_text(effect: &SpellEffect) -> String {
         SpellEffect::LineDamage { amount } => {
             format!("Deal {amount} damage to enemies in a straight line.")
         }
+        SpellEffect::Sequence { steps } => steps
+            .iter()
+            .enumerate()
+            .map(|(index, step)| {
+                let text = spell_effect_text(step);
+                if index == 0 {
+                    return text;
+                }
+                let mut chars = text.chars();
+                chars.next().map_or(text.clone(), |first| {
+                    format!("Then {}{}", first.to_ascii_lowercase(), chars.as_str())
+                })
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
     }
 }
 
@@ -269,6 +284,24 @@ mod tests {
         for (id, expected) in cases {
             assert_eq!(mechanical_text(&definition(id).kind), expected, "{id}");
         }
+    }
+
+    #[test]
+    fn sequence_text_lists_steps_in_resolution_order() {
+        let kind = CardKind::Spell {
+            range: 2,
+            priority: 0,
+            effect: SpellEffect::Sequence {
+                steps: vec![
+                    SpellEffect::Damage { amount: 2 },
+                    SpellEffect::Draw { amount: 1 },
+                ],
+            },
+        };
+        assert_eq!(
+            mechanical_text(&kind),
+            "Priority 0. Range 2. Deal 2 damage to an enemy unit or hero. Then draw 1 card."
+        );
     }
 
     #[test]

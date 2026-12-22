@@ -6,6 +6,7 @@ import type {
   DeckChoice,
   MatchSummary,
   ProgressionResponse,
+  SpellEffect,
   ReplayEvent,
   Side,
   StackItem,
@@ -37,21 +38,27 @@ export function spellEffectLabel(card: Card | CatalogCard) {
     return card.kind.type;
   }
 
-  switch (card.kind.effect.type) {
+  return spellEffectShortLabel(card.kind.effect);
+}
+
+function spellEffectShortLabel(effect: SpellEffect): string {
+  switch (effect.type) {
     case "heal":
-      return `heal ${card.kind.effect.amount}`;
+      return `heal ${effect.amount}`;
     case "buff":
-      return `+${card.kind.effect.attack}/+${card.kind.effect.armor}`;
+      return `+${effect.attack}/+${effect.armor}`;
     case "statBuff":
-      return `+${card.kind.effect.attack}/+${card.kind.effect.armor}/+${card.kind.effect.maxAp} ap`;
+      return `+${effect.attack}/+${effect.armor}/+${effect.maxAp} ap`;
     case "damage":
-      return `damage ${card.kind.effect.amount}`;
+      return `damage ${effect.amount}`;
     case "draw":
-      return `draw ${card.kind.effect.amount}`;
+      return `draw ${effect.amount}`;
     case "areaDamage":
-      return `area ${card.kind.effect.amount}`;
+      return `area ${effect.amount}`;
     case "lineDamage":
-      return `line ${card.kind.effect.amount}`;
+      return `line ${effect.amount}`;
+    case "sequence":
+      return effect.steps.map(spellEffectShortLabel).join(", then ");
   }
 }
 

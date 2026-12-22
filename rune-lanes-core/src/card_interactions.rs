@@ -195,6 +195,10 @@ pub(crate) fn validate_spell_target(
     caster_hero_id: &str,
     target: &PieceView,
 ) -> Result<(), MatchError> {
+    if let SpellEffect::Sequence { .. } = effect {
+        return validate_sequence_target(side, effect, caster_position, caster_hero_id, target);
+    }
+
     if target.is_hero {
         match effect {
             SpellEffect::Buff { .. } => return Err(MatchError::InvalidTarget),
@@ -241,6 +245,82 @@ pub(crate) fn validate_spell_target(
     }
 }
 
+/// A sequence targets one piece that every targeted step accepts. Draw steps are
+/// caster-scoped; an all-draw sequence targets the caster's Hero like Draw does.
+/// Malformed sequences (empty, oversized, nested) have no legal target at all.
+fn validate_sequence_target(
+    side: Side,
+    effect: &SpellEffect,
+    caster_position: HexCoord,
+    caster_hero_id: &str,
+    target: &PieceView,
+) -> Result<(), MatchError> {
+    let steps = effect
+        .bounded_sequence_steps()
+        .ok_or(MatchError::InvalidTarget)?;
+    let mut targeted = steps
+        .iter()
+        .filter(|step| is_targeted_step(step))
+        .peekable();
+    if targeted.peek().is_none() {
+        return validate_spell_target(
+            side,
+            &SpellEffect::Draw { amount: 1 },
+            caster_position,
+            caster_hero_id,
+            target,
+        );
+    }
+    targeted.try_for_each(|step| {
+        validate_spell_target(side, step, caster_position, caster_hero_id, target)
+    })
+}
+
+pub(crate) fn is_targeted_step(step: &SpellEffect) -> bool {
+    !matches!(step, SpellEffect::Draw { .. })
+}
+
+/// Whether some piece could satisfy every targeted step of a sequence, judged by
+/// the same legality rules matches use, against one representative of each target class.
+pub(crate) fn sequence_has_reachable_target(steps: &[SpellEffect]) -> bool {
+    let effect = SpellEffect::Sequence {
+        steps: steps.to_vec(),
+    };
+    let caster_position = HexCoord { q: 0, r: 0 };
+    let piece = |id: &str, side: Side, is_hero: bool| PieceView {
+        id: id.to_string(),
+        side,
+        position: HexCoord { q: 1, r: 0 },
+        attack: 0,
+        attack_range: 0,
+        ap_remaining: 0,
+        has_attacked: false,
+        is_hero,
+    };
+    let caster_hero = PieceView {
+        position: caster_position,
+        ..piece("caster-hero", Side::Player, true)
+    };
+    [
+        caster_hero,
+        piece("allied-hero", Side::PlayerTwo, true),
+        piece("allied-unit", Side::Player, false),
+        piece("enemy-hero", Side::Opponent, true),
+        piece("enemy-unit", Side::Opponent, false),
+    ]
+    .iter()
+    .any(|target| {
+        validate_spell_target(
+            Side::Player,
+            &effect,
+            caster_position,
+            "caster-hero",
+            target,
+        )
+        .is_ok()
+    })
+}
+
 pub(crate) fn validate_item_target(
     side: Side,
     caster_position: HexCoord,
@@ -258,8 +338,11 @@ pub(crate) fn validate_item_target(
     Ok(())
 }
 
-pub(crate) fn resolve_spell(
-    card: &CardSummary,
+/// Resolves one primitive spell effect; sequences are stepped by the stack, not here.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn resolve_spell_effect(
+    effect: &SpellEffect,
+    range: u8,
     side: Side,
     caster_position: HexCoord,
     caster_hero_id: &str,
@@ -267,13 +350,10 @@ pub(crate) fn resolve_spell(
     enemy_pieces: &[PieceView],
     progression: &MatchProgressionLoadout,
 ) -> Result<ResolvedSpell, MatchError> {
-    let CardKind::Spell { range, effect, .. } = &card.kind else {
-        return Err(MatchError::InvalidTarget);
-    };
-
     validate_spell_target(side, effect, caster_position, caster_hero_id, target)?;
 
     let resolved = match effect {
+        SpellEffect::Sequence { .. } => return Err(MatchError::InvalidTarget),
         SpellEffect::Heal { amount } => ResolvedSpell {
             effect: ResolvedSpellEffect::Heal {
                 piece_id: target.id.clone(),
@@ -349,7 +429,7 @@ pub(crate) fn resolve_spell(
                         enemy_pieces,
                         caster_position,
                         direction,
-                        i32::from(*range),
+                        i32::from(range),
                     ),
                     amount: damage_with_progression(*amount, progression),
                 },
