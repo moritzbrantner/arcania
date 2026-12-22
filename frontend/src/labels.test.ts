@@ -73,3 +73,28 @@ describe("effect step labels", () => {
     expect(kindSummary(card)).toBe("damage 2, then if destroyed heal 2 own hero rng 1 pri 0");
   });
 });
+
+describe("unit hook labels", () => {
+  it("lists summon hooks before play hooks", () => {
+    const card = {
+      id: "acolyte",
+      templateId: "acolyte",
+      name: "Acolyte",
+      rarity: "basic",
+      cost: 1,
+      text: "",
+      kind: {
+        type: "unit",
+        attack: 1,
+        armor: 2,
+        maxAp: 2,
+        hooks: [
+          { on: "play", steps: [{ type: "draw", amount: 1 }] },
+          { on: "summon", steps: [{ type: "buff", attack: 1, armor: 0 }, { type: "heal", amount: 2, selector: "casterHero" }] },
+        ],
+      },
+    } as const satisfies Card;
+
+    expect(kindSummary(card)).toBe("1/2 ap 2 · on summon: +1/+0, then heal 2 own hero · on play: draw 1");
+  });
+});

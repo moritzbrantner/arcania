@@ -4,9 +4,10 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::match_session::{
-    BuffTargetPolicy, BuildingEffect, Card, CardKind, EffectStep, EffectTargetSelector,
+    BuffTargetPolicy, BuildingEffect, Card, CardHook, CardKind, EffectStep, EffectTargetSelector,
     ItemActiveEffect, ItemPassiveEffect, MAX_SPELL_EFFECT_SEQUENCE_STEPS, Rarity, SpellEffect,
-    effect_can_target_caster_hero, sequence_has_reachable_target, step_condition_is_reachable,
+    effect_can_target_caster_hero, hook_step_condition_is_reachable, hook_steps_accept_subject,
+    sequence_has_reachable_target, step_condition_is_reachable,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -109,6 +110,7 @@ impl CardDefinition {
                 attack,
                 armor,
                 max_ap,
+                hooks,
             } => {
                 if *attack < 0 {
                     errors.push(CardDefinitionValidationError::NegativeValue {
@@ -127,6 +129,7 @@ impl CardDefinition {
                         field: "kind.maxAp".to_string(),
                     });
                 }
+                validate_card_hooks(hooks, &mut errors);
             }
             CardKind::Spell { range, effect, .. } => {
                 validate_spell_effect(*range, effect, &mut errors);
@@ -468,6 +471,10 @@ pub enum CardDefinitionValidationError {
     UnreachableStepCondition {
         field: String,
     },
+    /// A Unit card has a second hook for the same event.
+    DuplicateCardHook {
+        field: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -592,9 +599,64 @@ fn validate_effect_sequence(
     errors: &mut Vec<CardDefinitionValidationError>,
 ) {
     let steps_field = format!("{field}.steps");
+    if !validate_effect_step_shapes(steps, &steps_field, errors) {
+        return;
+    }
+    if !sequence_has_reachable_target(steps) {
+        errors.push(CardDefinitionValidationError::IncompatibleEffectSteps { field: steps_field });
+        return;
+    }
+    for index in 0..steps.len() {
+        if !step_condition_is_reachable(steps, index) {
+            errors.push(CardDefinitionValidationError::UnreachableStepCondition {
+                field: format!("{steps_field}[{index}].condition"),
+            });
+        }
+    }
+}
+
+/// Hooks follow the effect-sequence rules with the summoned Unit as the chosen
+/// target, and a Unit card has at most one hook per event.
+fn validate_card_hooks(hooks: &[CardHook], errors: &mut Vec<CardDefinitionValidationError>) {
+    let mut seen = BTreeSet::new();
+    for (index, hook) in hooks.iter().enumerate() {
+        let hook_field = format!("kind.hooks[{index}]");
+        if !seen.insert(hook.on) {
+            errors.push(CardDefinitionValidationError::DuplicateCardHook {
+                field: format!("{hook_field}.on"),
+            });
+        }
+        let steps_field = format!("{hook_field}.steps");
+        if !validate_effect_step_shapes(&hook.steps, &steps_field, errors) {
+            continue;
+        }
+        if !hook_steps_accept_subject(&hook.steps) {
+            errors.push(CardDefinitionValidationError::IncompatibleEffectSteps {
+                field: steps_field,
+            });
+            continue;
+        }
+        for (step_index, step) in hook.steps.iter().enumerate() {
+            if !hook_step_condition_is_reachable(step) {
+                errors.push(CardDefinitionValidationError::UnreachableStepCondition {
+                    field: format!("{steps_field}[{step_index}].condition"),
+                });
+            }
+        }
+    }
+}
+
+/// Checks bounds, nesting, step parameters and selectors. Returns whether the
+/// steps are a bounded flat list whose targets are worth judging.
+fn validate_effect_step_shapes(
+    steps: &[EffectStep],
+    steps_field: &str,
+    errors: &mut Vec<CardDefinitionValidationError>,
+) -> bool {
+    let steps_field = steps_field.to_string();
     if steps.is_empty() {
         errors.push(CardDefinitionValidationError::EmptyEffectSequence { field: steps_field });
-        return;
+        return false;
     }
     if steps.len() > MAX_SPELL_EFFECT_SEQUENCE_STEPS {
         errors.push(CardDefinitionValidationError::TooManyEffectSteps {
@@ -619,20 +681,7 @@ fn validate_effect_sequence(
             });
         }
     }
-    if !flat || steps.len() > MAX_SPELL_EFFECT_SEQUENCE_STEPS {
-        return;
-    }
-    if !sequence_has_reachable_target(steps) {
-        errors.push(CardDefinitionValidationError::IncompatibleEffectSteps { field: steps_field });
-        return;
-    }
-    for index in 0..steps.len() {
-        if !step_condition_is_reachable(steps, index) {
-            errors.push(CardDefinitionValidationError::UnreachableStepCondition {
-                field: format!("{steps_field}[{index}].condition"),
-            });
-        }
-    }
+    flat && steps.len() <= MAX_SPELL_EFFECT_SEQUENCE_STEPS
 }
 
 fn spell_requires_positive_range(effect: &SpellEffect) -> bool {
@@ -826,6 +875,7 @@ mod tests {
                 attack: 2,
                 armor: 3,
                 max_ap: 2,
+                hooks: Vec::new(),
             },
         }
     }
@@ -1063,6 +1113,7 @@ mod tests {
                 attack: -1,
                 armor: 0,
                 max_ap: 0,
+                hooks: Vec::new(),
             },
         };
 
@@ -1156,6 +1207,152 @@ mod tests {
         assert_eq!(
             serde_json::from_value::<CardKind>(json).unwrap(),
             definition.kind
+        );
+    }
+
+    fn hooked_unit_definition(hooks: Vec<CardHook>) -> CardDefinition {
+        CardDefinition {
+            kind: CardKind::Unit {
+                attack: 2,
+                armor: 3,
+                max_ap: 2,
+                hooks,
+            },
+            ..unit_definition()
+        }
+    }
+
+    fn summon_hook(steps: impl IntoIterator<Item = impl Into<EffectStep>>) -> CardHook {
+        CardHook {
+            on: crate::match_session::CardHookEvent::Summon,
+            steps: steps.into_iter().map(Into::into).collect(),
+        }
+    }
+
+    #[test]
+    fn card_hooks_round_trip_and_hookless_units_keep_their_json() {
+        let unit_json = serde_json::to_value(&unit_definition().kind).unwrap();
+        assert_eq!(
+            unit_json,
+            serde_json::json!({"type": "unit", "attack": 2, "armor": 3, "maxAp": 2})
+        );
+
+        let definition = hooked_unit_definition(vec![
+            summon_hook([EffectStep::from(SpellEffect::Heal { amount: 2 })
+                .with_selector(EffectTargetSelector::CasterHero)]),
+            CardHook {
+                on: crate::match_session::CardHookEvent::Play,
+                steps: vec![SpellEffect::Draw { amount: 1 }.into()],
+            },
+        ]);
+        assert_eq!(definition.validation_errors(), Vec::new());
+        let json = serde_json::to_value(&definition.kind).unwrap();
+        assert_eq!(
+            json["hooks"],
+            serde_json::json!([
+                {"on": "summon", "steps": [{"type": "heal", "amount": 2, "selector": "casterHero"}]},
+                {"on": "play", "steps": [{"type": "draw", "amount": 1}]}
+            ])
+        );
+        assert_eq!(
+            serde_json::from_value::<CardKind>(json).unwrap(),
+            definition.kind
+        );
+        assert!(
+            serde_json::from_value::<CardKind>(serde_json::json!({
+                "type": "unit", "attack": 1, "armor": 1, "maxAp": 1,
+                "hooks": [{"on": "death", "steps": [{"type": "draw", "amount": 1}]}]
+            }))
+            .is_err()
+        );
+        assert!(
+            serde_json::from_value::<CardKind>(serde_json::json!({
+                "type": "unit", "attack": 1, "armor": 1, "maxAp": 1,
+                "hooks": [{"on": "summon", "steps": [], "depth": 2}]
+            }))
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn card_hook_validation_rejects_unsafe_and_unreachable_hooks() {
+        let field = |name: &str| name.to_string();
+        let draw = SpellEffect::Draw { amount: 1 };
+        let errors = |hooks| hooked_unit_definition(hooks).validation_errors();
+
+        assert_eq!(
+            errors(vec![
+                summon_hook([draw.clone()]),
+                summon_hook([draw.clone()])
+            ]),
+            vec![CardDefinitionValidationError::DuplicateCardHook {
+                field: field("kind.hooks[1].on")
+            }]
+        );
+        assert_eq!(
+            errors(vec![summon_hook(Vec::<EffectStep>::new())]),
+            vec![CardDefinitionValidationError::EmptyEffectSequence {
+                field: field("kind.hooks[0].steps")
+            }]
+        );
+        assert_eq!(
+            errors(vec![summon_hook(vec![
+                draw.clone();
+                MAX_SPELL_EFFECT_SEQUENCE_STEPS + 1
+            ])]),
+            vec![CardDefinitionValidationError::TooManyEffectSteps {
+                field: field("kind.hooks[0].steps"),
+                max: MAX_SPELL_EFFECT_SEQUENCE_STEPS,
+            }]
+        );
+        assert_eq!(
+            errors(vec![summon_hook([SpellEffect::Sequence {
+                steps: vec![draw.clone().into()]
+            }])]),
+            vec![CardDefinitionValidationError::NestedEffectSequence {
+                field: field("kind.hooks[0].steps[0]")
+            }]
+        );
+        // The summoned Unit is an ally: a hook cannot damage it.
+        assert_eq!(
+            errors(vec![summon_hook([SpellEffect::Damage { amount: 1 }])]),
+            vec![CardDefinitionValidationError::IncompatibleEffectSteps {
+                field: field("kind.hooks[0].steps")
+            }]
+        );
+        assert_eq!(
+            errors(vec![summon_hook([EffectStep::from(SpellEffect::Damage {
+                amount: 1
+            })
+            .with_selector(EffectTargetSelector::CasterHero)])]),
+            vec![CardDefinitionValidationError::IllegalStepSelector {
+                field: field("kind.hooks[0].steps[0].selector")
+            }]
+        );
+        // The subject is a fresh Unit: it is never a Hero, damaged or destroyed.
+        for condition in [
+            EffectCondition::TargetIsHero,
+            EffectCondition::TargetDamaged,
+            EffectCondition::TargetDestroyed,
+        ] {
+            assert_eq!(
+                errors(vec![summon_hook([
+                    SpellEffect::Heal { amount: 1 }.into(),
+                    EffectStep::from(draw.clone()).when(condition)
+                ])]),
+                vec![CardDefinitionValidationError::UnreachableStepCondition {
+                    field: field("kind.hooks[0].steps[1].condition")
+                }],
+                "{condition:?}"
+            );
+        }
+        assert_eq!(
+            errors(vec![summon_hook([EffectStep::from(SpellEffect::Buff {
+                attack: 1,
+                armor: 0
+            })
+            .when(EffectCondition::TargetIsUnit)])]),
+            Vec::new()
         );
     }
 

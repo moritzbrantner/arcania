@@ -21,7 +21,8 @@ mod turn_flow;
 mod turn_rules;
 mod types;
 pub(crate) use card_interactions::{
-    effect_can_target_caster_hero, sequence_has_reachable_target, step_condition_is_reachable,
+    effect_can_target_caster_hero, hook_step_condition_is_reachable, hook_steps_accept_subject,
+    sequence_has_reachable_target, step_condition_is_reachable,
 };
 pub use replay::*;
 pub use types::*;

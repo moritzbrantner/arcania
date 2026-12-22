@@ -296,6 +296,7 @@ fn revision(number: u32) -> PublishedCardRevision {
                 attack: 1,
                 armor: 2,
                 max_ap: 2,
+                hooks: Vec::new(),
             },
         },
         number,

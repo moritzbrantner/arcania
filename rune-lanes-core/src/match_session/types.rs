@@ -365,6 +365,10 @@ pub enum CardKind {
         attack: i32,
         armor: i32,
         max_ap: u8,
+        /// Effect steps that run when this Unit enters the board and when its
+        /// card is played; at most one hook per [`CardHookEvent`].
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        hooks: Vec<CardHook>,
     },
     Spell {
         range: u8,
@@ -579,13 +583,47 @@ impl SpellEffect {
         let Self::Sequence { steps } = self else {
             return None;
         };
-        (!steps.is_empty()
-            && steps.len() <= MAX_SPELL_EFFECT_SEQUENCE_STEPS
-            && !steps
-                .iter()
-                .any(|step| matches!(step.effect, Self::Sequence { .. })))
-        .then_some(steps.as_slice())
+        bounded_effect_steps(steps)
     }
+}
+
+/// `steps` when they are non-empty, at most [`MAX_SPELL_EFFECT_SEQUENCE_STEPS`]
+/// long and contain no nested sequence.
+pub(crate) fn bounded_effect_steps(steps: &[EffectStep]) -> Option<&[EffectStep]> {
+    (!steps.is_empty()
+        && steps.len() <= MAX_SPELL_EFFECT_SEQUENCE_STEPS
+        && !steps
+            .iter()
+            .any(|step| matches!(step.effect, SpellEffect::Sequence { .. })))
+    .then_some(steps)
+}
+
+/// When a Unit card's hook runs. Both run as the Unit card resolves, after the
+/// Unit entered the board: first the summon hook, then the play hook. A Unit
+/// card that cannot resolve runs neither. Summon hooks are meant to also run
+/// for Units that enter without being played from hand; play hooks never do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CardHookEvent {
+    Summon,
+    Play,
+}
+
+impl CardHookEvent {
+    /// The order a resolving Unit card runs its hooks in.
+    pub const RESOLUTION_ORDER: [Self; 2] = [Self::Summon, Self::Play];
+}
+
+/// Ordered effect steps a Unit card runs on `on`. Steps follow the
+/// [`SpellEffect::Sequence`] rules with the summoned Unit, the hook's subject,
+/// in place of the Spell's chosen target: the `chosen` selector acts on that
+/// Unit and step conditions check it. Steps can only heal, buff or draw, so a
+/// hook never summons, plays a card or fires another hook.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CardHook {
+    pub on: CardHookEvent,
+    pub steps: Vec<EffectStep>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

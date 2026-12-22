@@ -371,6 +371,30 @@ pub(crate) fn effect_can_target_caster_hero(effect: &SpellEffect) -> bool {
     matches!(effect, SpellEffect::Draw { .. }) || representative_accepts(effect, &caster_hero)
 }
 
+/// Whether a hook's steps can act on its subject, the freshly summoned allied
+/// Unit, judged by the Spell legality rules with that Unit as the chosen
+/// target. Hooks whose steps all act for the caster have nothing to judge.
+pub(crate) fn hook_steps_accept_subject(steps: &[EffectStep]) -> bool {
+    if !steps.iter().any(EffectStep::acts_on_chosen_target) {
+        return true;
+    }
+    let [_, _, allied_unit, ..] = representative_targets();
+    representative_accepts(
+        &SpellEffect::Sequence {
+            steps: steps.to_vec(),
+        },
+        &allied_unit,
+    )
+}
+
+/// Whether a hook step's condition can hold. The subject is always a Unit at
+/// full armor when its hooks start, and no hook step can damage an ally, so
+/// only `targetIsUnit` can ever hold.
+pub(crate) fn hook_step_condition_is_reachable(step: &EffectStep) -> bool {
+    step.condition
+        .is_none_or(|condition| condition == EffectCondition::TargetIsUnit)
+}
+
 /// Whether the condition of `steps[index]` can ever hold when the step is
 /// reached in a legal cast: some legal chosen target meets its class (and, for
 /// a step on the chosen target, accepts its effect), and `targetDestroyed`
@@ -652,6 +676,7 @@ pub(crate) fn summon_unit_from_card(
         attack,
         armor,
         max_ap,
+        ..
     } = &card.kind
     else {
         return None;

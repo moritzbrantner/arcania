@@ -1120,6 +1120,7 @@ fn unit_card(
             attack: stats.attack,
             armor: stats.armor,
             max_ap: stats.max_ap,
+            hooks: Vec::new(),
         },
     }
 }

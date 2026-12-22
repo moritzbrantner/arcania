@@ -248,6 +248,7 @@ mod tests {
             attack: 101,
             armor: 4,
             max_ap: 2,
+            hooks: Vec::new(),
         };
         assert!(
             validate_card_for_experiment(&card)

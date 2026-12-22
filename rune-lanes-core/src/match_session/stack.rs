@@ -1,7 +1,8 @@
 use super::{
-    ActionTarget, Building, BuildingEffect, CardKind, CardSummary, EffectCondition, HexCoord,
-    MatchError, MatchState, Phase, RecordedReplayFrame, ReplayEvent, Side, SpellEffect,
-    StackAction, StackItem, StatBonus, Team, card_interactions,
+    ActionTarget, Building, BuildingEffect, CardHook, CardHookEvent, CardKind, CardSummary,
+    EffectCondition, HexCoord, MatchError, MatchState, Phase, RecordedReplayFrame, ReplayEvent,
+    Side, SpellEffect, StackAction, StackItem, StatBonus, Team, bounded_effect_steps,
+    card_interactions,
 };
 
 impl MatchState {
@@ -243,6 +244,61 @@ impl MatchState {
             },
         );
         self.pick_up_dropped_items_at(side, &unit_id, unit_position, frames, action_index);
+        if let CardKind::Unit { hooks, .. } = &card.kind {
+            for event in CardHookEvent::RESOLUTION_ORDER {
+                if let Some(hook) = hooks.iter().find(|hook| hook.on == event) {
+                    self.resolve_card_hook(side, &card.name, hook, &unit_id, frames, action_index);
+                }
+            }
+        }
+    }
+
+    /// Runs a Unit card's hook on its summoned Unit, step by step like an
+    /// Effect sequence on that Unit. Steps only heal, buff or draw, so nothing
+    /// here can fire another hook; a malformed hook that slipped past
+    /// validation runs no step at all.
+    fn resolve_card_hook(
+        &mut self,
+        side: Side,
+        card_name: &str,
+        hook: &CardHook,
+        subject_id: &str,
+        frames: &mut Vec<RecordedReplayFrame>,
+        action_index: Option<u32>,
+    ) {
+        let event = match hook.on {
+            CardHookEvent::Summon => "summon",
+            CardHookEvent::Play => "play",
+        };
+        let Some(steps) = bounded_effect_steps(&hook.steps) else {
+            self.log
+                .insert(0, format!("{card_name} {event} hook is malformed."));
+            return;
+        };
+        let caster_hero_id = self.player_ref(side).hero.id.clone();
+        for (index, step) in steps.iter().enumerate() {
+            if let Some(condition) = step.condition
+                && !self.effect_condition_holds(condition, subject_id, false)
+            {
+                self.log.insert(
+                    0,
+                    format!(
+                        "{card_name} {event} hook step {} skipped: condition not met.",
+                        index + 1
+                    ),
+                );
+                continue;
+            }
+            self.resolve_spell_step(
+                side,
+                card_name,
+                &step.effect,
+                0,
+                card_interactions::step_target_id(step, subject_id, &caster_hero_id),
+                frames,
+                action_index,
+            );
+        }
     }
 
     fn resolve_spell_card(

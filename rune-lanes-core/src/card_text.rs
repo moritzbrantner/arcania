@@ -7,8 +7,8 @@ use serde::Serialize;
 
 use crate::card_definitions::{CardDefinition, CardDefinitionValidationError};
 use crate::match_session::{
-    BuffTargetPolicy, BuildingEffect, CardKind, EffectCondition, EffectStep, EffectTargetSelector,
-    ItemActiveEffect, ItemPassiveEffect, SpellEffect,
+    BuffTargetPolicy, BuildingEffect, CardHookEvent, CardKind, EffectCondition, EffectStep,
+    EffectTargetSelector, ItemActiveEffect, ItemPassiveEffect, SpellEffect,
 };
 
 /// What an editor may show for a definition before it is saved: the core's
@@ -41,7 +41,23 @@ pub fn mechanical_text(kind: &CardKind) -> String {
             attack,
             armor,
             max_ap,
-        } => format!("{attack} attack / {armor} armor / {max_ap} AP."),
+            hooks,
+        } => {
+            let mut text = format!("{attack} attack / {armor} armor / {max_ap} AP.");
+            for event in CardHookEvent::RESOLUTION_ORDER {
+                if let Some(hook) = hooks.iter().find(|hook| hook.on == event) {
+                    let lead = match event {
+                        CardHookEvent::Summon => "When summoned",
+                        CardHookEvent::Play => "When played",
+                    };
+                    text.push_str(&format!(
+                        " {lead}: {}",
+                        effect_steps_text(&hook.steps, hook_step_text)
+                    ));
+                }
+            }
+            text
+        }
         CardKind::Spell {
             range,
             priority,
@@ -115,24 +131,56 @@ fn spell_effect_text(effect: &SpellEffect) -> String {
         SpellEffect::LineDamage { amount } => {
             format!("Deal {amount} damage to enemies in a straight line.")
         }
-        SpellEffect::Sequence { steps } => steps
-            .iter()
-            .enumerate()
-            .map(|(index, step)| {
-                let text = effect_step_text(step);
-                let lead = match (index, step.condition) {
-                    (0, None) => return text,
-                    (0, Some(condition)) => condition_text(condition).to_string(),
-                    (_, None) => "Then".to_string(),
-                    (_, Some(condition)) => {
-                        format!("Then, {}", lowercase_first(condition_text(condition)))
-                    }
-                };
-                let separator = if step.condition.is_some() { ", " } else { " " };
-                format!("{lead}{separator}{}", lowercase_first(&text))
-            })
-            .collect::<Vec<_>>()
-            .join(" "),
+        SpellEffect::Sequence { steps } => effect_steps_text(steps, effect_step_text),
+    }
+}
+
+/// Joins step texts in resolution order, leading each condition with "If".
+fn effect_steps_text(steps: &[EffectStep], step_text: fn(&EffectStep) -> String) -> String {
+    steps
+        .iter()
+        .enumerate()
+        .map(|(index, step)| {
+            let text = step_text(step);
+            let lead = match (index, step.condition) {
+                (0, None) => return text,
+                (0, Some(condition)) => condition_text(condition).to_string(),
+                (_, None) => "Then".to_string(),
+                (_, Some(condition)) => {
+                    format!("Then, {}", lowercase_first(condition_text(condition)))
+                }
+            };
+            let separator = if step.condition.is_some() { ", " } else { " " };
+            format!("{lead}{separator}{}", lowercase_first(&text))
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A hook step on the summoned Unit reads "this Unit" where a Spell step reads
+/// "an allied unit"; caster steps read the same as in a Spell.
+fn hook_step_text(step: &EffectStep) -> String {
+    if !step.acts_on_chosen_target() {
+        return effect_step_text(step);
+    }
+    match &step.effect {
+        SpellEffect::Heal { amount } => format!("Heal {amount} to this Unit."),
+        SpellEffect::Buff { attack, armor } => format!(
+            "This Unit gains {}.",
+            stat_list(*attack, *armor, 0).unwrap_or_else(|| "no stats".to_string())
+        ),
+        SpellEffect::StatBuff {
+            attack,
+            armor,
+            max_ap,
+            ..
+        } => format!(
+            "This Unit gains {}.",
+            stat_list(*attack, *armor, i32::from(*max_ap))
+                .unwrap_or_else(|| "no stats".to_string())
+        ),
+        // Validation rejects other effects on the summoned Unit.
+        effect => spell_effect_text(effect),
     }
 }
 
@@ -370,6 +418,38 @@ mod tests {
     }
 
     #[test]
+    fn unit_text_lists_hooks_in_resolution_order() {
+        let kind = CardKind::Unit {
+            attack: 1,
+            armor: 2,
+            max_ap: 2,
+            hooks: vec![
+                crate::match_session::CardHook {
+                    on: CardHookEvent::Play,
+                    steps: vec![SpellEffect::Draw { amount: 1 }.into()],
+                },
+                crate::match_session::CardHook {
+                    on: CardHookEvent::Summon,
+                    steps: vec![
+                        SpellEffect::Buff {
+                            attack: 1,
+                            armor: 0,
+                        }
+                        .into(),
+                        EffectStep::from(SpellEffect::Heal { amount: 2 })
+                            .with_selector(EffectTargetSelector::CasterHero),
+                    ],
+                },
+            ],
+        };
+        assert_eq!(
+            mechanical_text(&kind),
+            "1 attack / 2 armor / 2 AP. When summoned: This Unit gains +1 attack. \
+             Then heal 2 to your Hero. When played: Draw 1 card."
+        );
+    }
+
+    #[test]
     fn text_follows_edited_mechanics_and_lists_stats() {
         let kind = CardKind::Spell {
             range: 2,
@@ -432,6 +512,7 @@ mod tests {
             attack: 1,
             armor: 0,
             max_ap: 2,
+            hooks: Vec::new(),
         };
         let preview = card.preview();
         assert_eq!(preview.mechanical_text, None);

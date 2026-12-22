@@ -100,6 +100,7 @@ fn scenario_unit(id: &str, side: Side, position: HexCoord, attack_range: u8) -> 
         attack,
         armor,
         max_ap,
+        ..
     } = definition.kind
     else {
         unreachable!("the compiled scenario Stoneguard template is a Unit");

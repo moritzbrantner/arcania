@@ -417,6 +417,7 @@ impl UnitSetup {
             attack,
             armor,
             max_ap,
+            ..
         } = card.kind
         else {
             return Err(AiLabError::Config(format!(
@@ -459,6 +460,7 @@ fn apply_card_overrides(cards: &mut [Card], overrides: &HashMap<String, CardOver
                 attack,
                 armor,
                 max_ap,
+                ..
             } => {
                 if let Some(value) = override_.attack {
                     *attack = value;

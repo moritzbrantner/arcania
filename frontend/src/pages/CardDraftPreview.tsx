@@ -112,5 +112,6 @@ function diagnosticMessage(error: CardDefinitionValidationError): string {
     case "incompatibleEffectSteps": return `${field} have no single target every step accepts.`;
     case "illegalStepSelector": return `${field} names a piece this step's effect cannot act on.`;
     case "unreachableStepCondition": return `${field} can never hold when this step is reached.`;
+    case "duplicateCardHook": return `${field}: this Unit already has a hook for that event.`;
   }
 }
