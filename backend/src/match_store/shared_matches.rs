@@ -328,6 +328,21 @@ impl SqliteMatchStore {
         Ok(())
     }
 
+    /// Starts the forfeit timer of every joined seat in an active match that still counts as
+    /// connected.
+    pub fn mark_all_shared_seats_disconnected(&mut self) -> Result<(), MatchStoreError> {
+        self.connection.execute(
+            "
+            UPDATE match_seats
+            SET disconnected_at = unixepoch()
+            WHERE disconnected_at IS NULL
+                AND match_id IN (SELECT match_id FROM shared_matches WHERE status = 'active')
+            ",
+            [],
+        )?;
+        Ok(())
+    }
+
     pub fn mark_shared_seat_disconnected(
         &mut self,
         id: &str,
