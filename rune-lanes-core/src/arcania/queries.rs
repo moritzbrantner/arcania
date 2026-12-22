@@ -15,10 +15,14 @@ impl Game {
             return out;
         }
         let a = self.actor;
+        // Most candidates are rejected, and a rejected command leaves the trial untouched, so only
+        // an accepted one needs a fresh clone.
+        let mut trial = self.clone();
         let mut check = |intent, to| {
             let c = GameCommand { intent, to };
-            if self.decide(c).is_ok() {
-                out.push(c)
+            if trial.execute(c).is_ok() {
+                out.push(c);
+                trial = self.clone()
             }
         };
         if self.phase == Phase::Mulligan {
@@ -263,7 +267,7 @@ impl Session {
         }
         let mut game = Game::new(&journal.setup)?;
         for &cmd in &journal.commands {
-            game = game.decide(cmd)?
+            game.execute(cmd)?
         }
         let choices = game.options();
         Ok(Self {

@@ -62,7 +62,8 @@ impl Game {
         }
         Ok(())
     }
-    fn execute(&mut self, cmd: GameCommand) -> Check {
+    /// Applies `cmd`, or returns `Err` before changing anything.
+    pub(super) fn execute(&mut self, cmd: GameCommand) -> Check {
         let a = self.actor;
         let to = cmd.to;
         if self.winner.is_some() {
