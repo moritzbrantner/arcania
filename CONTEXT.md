@@ -31,8 +31,16 @@ A card that creates an immediate effect from the caster hero instead of creating
 _Avoid_: tactic
 
 **Effect sequence**:
-A Spell effect made of up to eight primitive effect steps that resolve strictly in listed order against the Spell's one chosen target; each step sees the results of the steps before it, and a step whose target is gone is skipped. Draw steps always draw for the caster. Sequences cannot contain sequences.
+A Spell effect made of up to eight primitive effect steps that resolve strictly in listed order; each step sees the results of the steps before it, and a step whose target is gone is skipped. Draw steps always draw for the caster. Sequences cannot contain sequences.
 _Avoid_: combo, effect chain, effect script
+
+**Step selector**:
+Which piece an Effect sequence step acts on: the Spell's chosen target (the default) or the caster's Hero. Only steps on the chosen target decide which pieces the Spell may target; a sequence of only caster steps targets the caster's Hero like Draw.
+_Avoid_: step target, scope
+
+**Step condition**:
+An optional check on the Spell's chosen target that rune-lanes-core makes as the step is about to resolve: the target is a Hero, is a Unit, is damaged, or was destroyed. A failed check skips the step. A step on the chosen target whose condition rules out a target's class does not stop the Spell from targeting that class. Conditions that can never hold when the step is reached fail validation.
+_Avoid_: trigger, filter, if-clause
 
 **Item card**:
 A Card that equips a Carried Item to an eligible allied Carrier.
@@ -280,8 +288,16 @@ The player-facing presentation that makes a Card, Unit, or Hero recognizable acr
 _Avoid_: skin, cosmetic data, asset lookup
 
 **Card artwork identity**:
-A named artwork choice for one exact published Card revision. Several Card artwork identities can represent the same revision without changing Card interactions.
+A named artwork choice for one exact published Card revision: an artwork asset (or none) and its crop. Several Card artwork identities can represent the same revision without changing Card interactions.
 _Avoid_: artwork revision, gameplay skin
+
+**Artwork crop**:
+The focal point that stays in view when artwork fills a Card frame, and the zoom around it.
+_Avoid_: art offset, thumbnail
+
+**Managed artwork asset**:
+An image an Account uploaded for its Card artwork identities, as opposed to built-in Card art.
+_Avoid_: avatar upload, texture
 
 **Targeting indicator**:
 A presentation-only board visual that shows the source, primary target, and optional affected footprint of a selected or queued attack or Spell.

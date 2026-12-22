@@ -1,7 +1,7 @@
 use super::{
-    ActionTarget, BuffTargetPolicy, Card, CardKind, CardSummary, CarriedItem, Hero, HexBoard,
-    HexCoord, ItemActiveEffect, ItemPassiveEffect, MatchError, MatchProgressionLoadout, PieceView,
-    Side, SpellEffect, StatMarker, Unit,
+    ActionTarget, BuffTargetPolicy, Card, CardKind, CardSummary, CarriedItem, EffectCondition,
+    EffectStep, Hero, HexBoard, HexCoord, ItemActiveEffect, ItemPassiveEffect, MatchError,
+    MatchProgressionLoadout, PieceView, Side, SpellEffect, StatMarker, Unit,
 };
 
 pub(crate) struct PlannedUnitPlay {
@@ -245,9 +245,13 @@ pub(crate) fn validate_spell_target(
     }
 }
 
-/// A sequence targets one piece that every targeted step accepts. Draw steps are
-/// caster-scoped; an all-draw sequence targets the caster's Hero like Draw does.
-/// Malformed sequences (empty, oversized, nested) have no legal target at all.
+/// A sequence targets one piece that every step acting on the chosen target
+/// accepts, skipping steps whose condition can never hold for that piece's class
+/// (a `targetIsUnit` Buff does not stop the Spell from targeting a Hero). At
+/// least one such step must apply. Steps on the caster's Hero and Draw steps do
+/// not constrain the chosen target; a sequence of only those targets the
+/// caster's Hero like Draw does. Malformed sequences (empty, oversized, nested)
+/// have no legal target at all.
 fn validate_sequence_target(
     side: Side,
     effect: &SpellEffect,
@@ -258,11 +262,7 @@ fn validate_sequence_target(
     let steps = effect
         .bounded_sequence_steps()
         .ok_or(MatchError::InvalidTarget)?;
-    let mut targeted = steps
-        .iter()
-        .filter(|step| is_targeted_step(step))
-        .peekable();
-    if targeted.peek().is_none() {
+    if !steps.iter().any(EffectStep::acts_on_chosen_target) {
         return validate_spell_target(
             side,
             &SpellEffect::Draw { amount: 1 },
@@ -271,22 +271,49 @@ fn validate_sequence_target(
             target,
         );
     }
-    targeted.try_for_each(|step| {
-        validate_spell_target(side, step, caster_position, caster_hero_id, target)
+    let mut applicable = steps
+        .iter()
+        .filter(|step| step_may_act_on(step, target))
+        .peekable();
+    if applicable.peek().is_none() {
+        return Err(MatchError::InvalidTarget);
+    }
+    applicable.try_for_each(|step| {
+        validate_spell_target(side, &step.effect, caster_position, caster_hero_id, target)
     })
 }
 
-pub(crate) fn is_targeted_step(step: &SpellEffect) -> bool {
-    !matches!(step, SpellEffect::Draw { .. })
+/// Whether a step could ever act on `target` as the chosen target: it acts on
+/// the chosen target and its condition can hold for that target's class. A
+/// `targetDestroyed` step never acts on the chosen target, which is gone.
+fn step_may_act_on(step: &EffectStep, target: &PieceView) -> bool {
+    step.acts_on_chosen_target()
+        && step.condition.is_none_or(|condition| {
+            condition != EffectCondition::TargetDestroyed
+                && condition.admits_target_class(target.is_hero)
+        })
 }
 
-/// Whether some piece could satisfy every targeted step of a sequence, judged by
-/// the same legality rules matches use, against one representative of each target class.
-pub(crate) fn sequence_has_reachable_target(steps: &[SpellEffect]) -> bool {
-    let effect = SpellEffect::Sequence {
-        steps: steps.to_vec(),
-    };
-    let caster_position = HexCoord { q: 0, r: 0 };
+/// The piece a step resolves against: the chosen target, or the caster's Hero
+/// for caster-scoped steps.
+pub(crate) fn step_target_id<'a>(
+    step: &EffectStep,
+    chosen_id: &'a str,
+    caster_hero_id: &'a str,
+) -> &'a str {
+    if step.acts_on_chosen_target() {
+        chosen_id
+    } else {
+        caster_hero_id
+    }
+}
+
+const REPRESENTATIVE_CASTER_POSITION: HexCoord = HexCoord { q: 0, r: 0 };
+const REPRESENTATIVE_CASTER_ID: &str = "caster-hero";
+
+/// One piece of each target class a Spell cast by `Side::Player` can meet, for
+/// judging definitions by the same legality rules matches use.
+fn representative_targets() -> [PieceView; 5] {
     let piece = |id: &str, side: Side, is_hero: bool| PieceView {
         id: id.to_string(),
         side,
@@ -298,8 +325,8 @@ pub(crate) fn sequence_has_reachable_target(steps: &[SpellEffect]) -> bool {
         is_hero,
     };
     let caster_hero = PieceView {
-        position: caster_position,
-        ..piece("caster-hero", Side::Player, true)
+        position: REPRESENTATIVE_CASTER_POSITION,
+        ..piece(REPRESENTATIVE_CASTER_ID, Side::Player, true)
     };
     [
         caster_hero,
@@ -308,16 +335,67 @@ pub(crate) fn sequence_has_reachable_target(steps: &[SpellEffect]) -> bool {
         piece("enemy-hero", Side::Opponent, true),
         piece("enemy-unit", Side::Opponent, false),
     ]
-    .iter()
-    .any(|target| {
-        validate_spell_target(
-            Side::Player,
-            &effect,
-            caster_position,
-            "caster-hero",
-            target,
-        )
-        .is_ok()
+}
+
+fn representative_accepts(effect: &SpellEffect, target: &PieceView) -> bool {
+    validate_spell_target(
+        Side::Player,
+        effect,
+        REPRESENTATIVE_CASTER_POSITION,
+        REPRESENTATIVE_CASTER_ID,
+        target,
+    )
+    .is_ok()
+}
+
+/// Representative pieces the whole sequence may legally be cast on.
+fn sequence_legal_representatives(steps: &[EffectStep]) -> Vec<PieceView> {
+    let effect = SpellEffect::Sequence {
+        steps: steps.to_vec(),
+    };
+    representative_targets()
+        .into_iter()
+        .filter(|target| representative_accepts(&effect, target))
+        .collect()
+}
+
+/// Whether some piece could satisfy every step acting on the chosen target.
+pub(crate) fn sequence_has_reachable_target(steps: &[EffectStep]) -> bool {
+    !sequence_legal_representatives(steps).is_empty()
+}
+
+/// Whether a caster-scoped step's effect may act on the caster's own Hero.
+/// Draw is caster-scoped whatever its selector says.
+pub(crate) fn effect_can_target_caster_hero(effect: &SpellEffect) -> bool {
+    let [caster_hero, ..] = representative_targets();
+    matches!(effect, SpellEffect::Draw { .. }) || representative_accepts(effect, &caster_hero)
+}
+
+/// Whether the condition of `steps[index]` can ever hold when the step is
+/// reached in a legal cast: some legal chosen target meets its class (and, for
+/// a step on the chosen target, accepts its effect), and `targetDestroyed`
+/// follows an earlier step that damages the chosen target and does not itself
+/// act on the departed target.
+pub(crate) fn step_condition_is_reachable(steps: &[EffectStep], index: usize) -> bool {
+    let step = &steps[index];
+    let Some(condition) = step.condition else {
+        return true;
+    };
+    if condition == EffectCondition::TargetDestroyed {
+        let earlier_damage = steps[..index].iter().any(|earlier| {
+            earlier.acts_on_chosen_target()
+                && matches!(
+                    earlier.effect,
+                    SpellEffect::Damage { .. }
+                        | SpellEffect::AreaDamage { .. }
+                        | SpellEffect::LineDamage { .. }
+                )
+        });
+        return earlier_damage && !step.acts_on_chosen_target();
+    }
+    sequence_legal_representatives(steps).iter().any(|target| {
+        condition.admits_target_class(target.is_hero)
+            && (!step.acts_on_chosen_target() || representative_accepts(&step.effect, target))
     })
 }
 

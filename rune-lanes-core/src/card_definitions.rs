@@ -4,8 +4,9 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::match_session::{
-    BuffTargetPolicy, BuildingEffect, Card, CardKind, ItemActiveEffect, ItemPassiveEffect,
-    MAX_SPELL_EFFECT_SEQUENCE_STEPS, Rarity, SpellEffect, sequence_has_reachable_target,
+    BuffTargetPolicy, BuildingEffect, Card, CardKind, EffectStep, EffectTargetSelector,
+    ItemActiveEffect, ItemPassiveEffect, MAX_SPELL_EFFECT_SEQUENCE_STEPS, Rarity, SpellEffect,
+    effect_can_target_caster_hero, sequence_has_reachable_target, step_condition_is_reachable,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -459,6 +460,14 @@ pub enum CardDefinitionValidationError {
     IncompatibleEffectSteps {
         field: String,
     },
+    /// A step's selector names a piece its effect may not act on (e.g. damage the caster's Hero).
+    IllegalStepSelector {
+        field: String,
+    },
+    /// A step's condition can never hold when the step is reached (e.g. a Buff only if the target is a Hero).
+    UnreachableStepCondition {
+        field: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -578,7 +587,7 @@ fn validate_spell_effect_parameters(
 }
 
 fn validate_effect_sequence(
-    steps: &[SpellEffect],
+    steps: &[EffectStep],
     field: &str,
     errors: &mut Vec<CardDefinitionValidationError>,
 ) {
@@ -596,24 +605,42 @@ fn validate_effect_sequence(
     let mut flat = true;
     for (index, step) in steps.iter().enumerate() {
         let step_field = format!("{steps_field}[{index}]");
-        if matches!(step, SpellEffect::Sequence { .. }) {
+        if matches!(step.effect, SpellEffect::Sequence { .. }) {
             flat = false;
             errors.push(CardDefinitionValidationError::NestedEffectSequence { field: step_field });
-        } else {
-            validate_spell_effect_parameters(step, &step_field, errors);
+            continue;
+        }
+        validate_spell_effect_parameters(&step.effect, &step_field, errors);
+        if step.selector == EffectTargetSelector::CasterHero
+            && !effect_can_target_caster_hero(&step.effect)
+        {
+            errors.push(CardDefinitionValidationError::IllegalStepSelector {
+                field: format!("{step_field}.selector"),
+            });
         }
     }
-    if flat
-        && steps.len() <= MAX_SPELL_EFFECT_SEQUENCE_STEPS
-        && !sequence_has_reachable_target(steps)
-    {
+    if !flat || steps.len() > MAX_SPELL_EFFECT_SEQUENCE_STEPS {
+        return;
+    }
+    if !sequence_has_reachable_target(steps) {
         errors.push(CardDefinitionValidationError::IncompatibleEffectSteps { field: steps_field });
+        return;
+    }
+    for index in 0..steps.len() {
+        if !step_condition_is_reachable(steps, index) {
+            errors.push(CardDefinitionValidationError::UnreachableStepCondition {
+                field: format!("{steps_field}[{index}].condition"),
+            });
+        }
     }
 }
 
 fn spell_requires_positive_range(effect: &SpellEffect) -> bool {
     match effect {
-        SpellEffect::Sequence { steps } => steps.iter().any(spell_requires_positive_range),
+        SpellEffect::Sequence { steps } => steps
+            .iter()
+            .filter(|step| step.acts_on_chosen_target())
+            .any(|step| spell_requires_positive_range(&step.effect)),
         SpellEffect::Damage { .. }
         | SpellEffect::AreaDamage { .. }
         | SpellEffect::LineDamage { .. }
@@ -785,6 +812,7 @@ fn stat_change_has_effect_on_hero(attack: i32, armor: i32, max_ap: i8) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::match_session::EffectCondition;
 
     fn unit_definition() -> CardDefinition {
         CardDefinition {
@@ -1091,12 +1119,17 @@ mod tests {
         );
     }
 
-    fn sequence_definition(range: u8, steps: Vec<SpellEffect>) -> CardDefinition {
+    fn sequence_definition(
+        range: u8,
+        steps: impl IntoIterator<Item = impl Into<EffectStep>>,
+    ) -> CardDefinition {
         CardDefinition {
             kind: CardKind::Spell {
                 range,
                 priority: 1,
-                effect: SpellEffect::Sequence { steps },
+                effect: SpellEffect::Sequence {
+                    steps: steps.into_iter().map(Into::into).collect(),
+                },
             },
             ..unit_definition()
         }
@@ -1132,7 +1165,7 @@ mod tests {
         let damage = SpellEffect::Damage { amount: 1 };
 
         assert_eq!(
-            sequence_definition(1, Vec::new()).validation_errors(),
+            sequence_definition(1, Vec::<EffectStep>::new()).validation_errors(),
             vec![CardDefinitionValidationError::EmptyEffectSequence {
                 field: field("kind.effect.steps")
             }]
@@ -1156,7 +1189,7 @@ mod tests {
                 vec![
                     damage.clone(),
                     SpellEffect::Sequence {
-                        steps: vec![damage.clone()]
+                        steps: vec![damage.clone().into()]
                     }
                 ]
             )
@@ -1239,6 +1272,177 @@ mod tests {
             .contains(&CardDefinitionValidationError::IncompatibleEffectSteps {
                 field: "kind.effect.steps".to_string()
             })
+        );
+    }
+
+    #[test]
+    fn step_selectors_and_conditions_serialize_flat_beside_the_effect() {
+        let definition = sequence_definition(
+            1,
+            vec![
+                EffectStep::from(SpellEffect::Damage { amount: 2 }),
+                EffectStep::from(SpellEffect::Heal { amount: 1 })
+                    .with_selector(EffectTargetSelector::CasterHero)
+                    .when(EffectCondition::TargetDestroyed),
+            ],
+        );
+        assert_eq!(definition.validation_errors(), Vec::new());
+        let json = serde_json::to_value(&definition.kind).unwrap();
+        assert_eq!(
+            json["effect"]["steps"],
+            serde_json::json!([
+                {"type": "damage", "amount": 2},
+                {"type": "heal", "amount": 1, "selector": "casterHero",
+                 "condition": {"type": "targetDestroyed"}}
+            ])
+        );
+        assert_eq!(
+            serde_json::from_value::<CardKind>(json).unwrap(),
+            definition.kind
+        );
+
+        let step = |value| serde_json::from_value::<EffectStep>(value);
+        assert!(step(serde_json::json!({"type": "damage", "amount": 1, "bogus": 1})).is_err());
+        assert!(
+            step(serde_json::json!({"type": "damage", "amount": 1, "selector": "anyone"})).is_err()
+        );
+        assert!(
+            step(serde_json::json!({"type": "damage", "amount": 1, "condition": {"type": "targetIsBig"}}))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn step_selectors_must_name_a_piece_the_effect_may_act_on() {
+        let on_caster = |effect: SpellEffect| {
+            EffectStep::from(effect).with_selector(EffectTargetSelector::CasterHero)
+        };
+        let damage = EffectStep::from(SpellEffect::Damage { amount: 1 });
+
+        assert_eq!(
+            sequence_definition(
+                1,
+                vec![damage.clone(), on_caster(SpellEffect::Damage { amount: 1 })]
+            )
+            .validation_errors(),
+            vec![CardDefinitionValidationError::IllegalStepSelector {
+                field: "kind.effect.steps[1].selector".to_string()
+            }]
+        );
+        assert_eq!(
+            sequence_definition(
+                1,
+                vec![
+                    damage.clone(),
+                    on_caster(SpellEffect::Buff {
+                        attack: 1,
+                        armor: 0
+                    })
+                ]
+            )
+            .validation_errors(),
+            vec![CardDefinitionValidationError::IllegalStepSelector {
+                field: "kind.effect.steps[1].selector".to_string()
+            }]
+        );
+        for effect in [
+            SpellEffect::Heal { amount: 1 },
+            SpellEffect::Draw { amount: 1 },
+            SpellEffect::StatBuff {
+                attack: 1,
+                armor: 0,
+                max_ap: 0,
+                targets: BuffTargetPolicy::HeroesOnly,
+            },
+        ] {
+            assert!(
+                sequence_definition(1, vec![damage.clone(), on_caster(effect.clone())])
+                    .validate()
+                    .is_ok(),
+                "{effect:?} may act on the caster's Hero"
+            );
+        }
+        // Only caster-scoped steps: no range needed, like Draw.
+        assert!(
+            sequence_definition(0, vec![on_caster(SpellEffect::Heal { amount: 1 })])
+                .validate()
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn step_conditions_that_can_never_hold_are_rejected() {
+        let damage = || EffectStep::from(SpellEffect::Damage { amount: 1 });
+        let draw = || EffectStep::from(SpellEffect::Draw { amount: 1 });
+        let unreachable = |index: usize| CardDefinitionValidationError::UnreachableStepCondition {
+            field: format!("kind.effect.steps[{index}].condition"),
+        };
+
+        // Destroyed needs an earlier step that damages the chosen target...
+        assert_eq!(
+            sequence_definition(
+                1,
+                vec![draw().when(EffectCondition::TargetDestroyed), damage()]
+            )
+            .validation_errors(),
+            vec![unreachable(0)]
+        );
+        assert!(
+            sequence_definition(
+                1,
+                vec![damage(), draw().when(EffectCondition::TargetDestroyed)]
+            )
+            .validate()
+            .is_ok()
+        );
+        // ...and cannot gate a step on the departed target itself.
+        assert_eq!(
+            sequence_definition(
+                1,
+                vec![damage(), damage().when(EffectCondition::TargetDestroyed)]
+            )
+            .validation_errors(),
+            vec![unreachable(1)]
+        );
+        // A Buff only on Heroes never runs: Buff never targets Heroes.
+        assert_eq!(
+            sequence_definition(
+                1,
+                vec![
+                    EffectStep::from(SpellEffect::Heal { amount: 1 }),
+                    EffectStep::from(SpellEffect::Buff {
+                        attack: 1,
+                        armor: 0
+                    })
+                    .when(EffectCondition::TargetIsHero),
+                ]
+            )
+            .validation_errors(),
+            vec![unreachable(1)]
+        );
+        // A class no legal target has: damage only reaches enemies, all of them Units here.
+        assert!(
+            sequence_definition(
+                1,
+                vec![
+                    damage().when(EffectCondition::TargetIsUnit),
+                    draw().when(EffectCondition::TargetIsHero),
+                ]
+            )
+            .validation_errors()
+            .contains(&unreachable(1))
+        );
+        assert!(
+            sequence_definition(
+                1,
+                vec![
+                    damage(),
+                    draw().when(EffectCondition::TargetIsHero),
+                    draw().when(EffectCondition::TargetDamaged)
+                ]
+            )
+            .validate()
+            .is_ok()
         );
     }
 
