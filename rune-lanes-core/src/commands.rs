@@ -198,6 +198,20 @@ impl GameCommand {
         state: &MatchState,
         context: CommandContext,
     ) -> Result<(), RuleViolation> {
+        self.validate_reusing(state, context, &mut None)
+    }
+
+    /// [`Self::validate`] for checking many commands against the same `state`.
+    ///
+    /// Start with `trial` as `None` and pass it to every call. It keeps the
+    /// clone of `state` that commands run against. A rejected command leaves
+    /// that clone unchanged, so only an accepted command costs a new one.
+    pub(crate) fn validate_reusing(
+        &self,
+        state: &MatchState,
+        context: CommandContext,
+        trial: &mut Option<MatchState>,
+    ) -> Result<(), RuleViolation> {
         let request = self.clone().into_match_action_request();
         if let Some(verdict) = state.validate_turn_command(context.side, &request) {
             return verdict;
@@ -206,11 +220,12 @@ impl GameCommand {
         state
             .check_action_preconditions(context.side, &request)
             .map_err(classify)?;
-        let mut candidate = state.legality_trial_clone();
+        let candidate = trial.get_or_insert_with(|| state.legality_trial_clone());
         self.clone()
-            .execute_compatibility(&mut candidate, context)
-            .map(|_| ())
-            .map_err(classify)
+            .execute_compatibility(candidate, context)
+            .map_err(classify)?;
+        *trial = None;
+        Ok(())
     }
 
     /// Compatibility execution while the aggregate is migrated to
