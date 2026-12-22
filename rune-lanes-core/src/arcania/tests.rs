@@ -231,6 +231,57 @@ fn match_replays_to_identical_choices_and_victory() {
     assert!(s.game.winner.is_some());
     assert_eq!(Session::restore(&s.save()).unwrap().view(), s.view());
 }
+#[test]
+fn rejected_commands_change_nothing() {
+    let facts = |g: &Game| {
+        let players: Vec<_> = g
+            .players
+            .iter()
+            .map(|p| serde_json::json!([p.hand, p.pile, p.discard, p.mana, p.turns, p.stats]))
+            .collect();
+        let stack: Vec<_> = g.stack.iter().map(|p| (&p.name, p.target)).collect();
+        serde_json::json!([
+            players,
+            g.pieces,
+            g.buildings,
+            g.sites,
+            g.drops,
+            stack,
+            g.seed,
+            g.active,
+            g.actor,
+            g.phase,
+            g.passes,
+            g.winner,
+            g.recap
+        ])
+    };
+    let mut s = Session::restore(&json_setup()).unwrap();
+    let mut rejected = 0;
+    while s.game.winner.is_none() {
+        let g = &s.game;
+        let before = facts(g);
+        let mut intents = vec![Keep(0), Keep(u16::MAX), Advance, End, Pass];
+        intents.extend((0..=g.players[g.actor].hand.len()).flat_map(|i| [Play(i), Discard(i)]));
+        for i in 0..=g.pieces.len() {
+            intents.extend([Move(i), Attack(i), Building(i), Use(i, 0), Use(i, 1)]);
+        }
+        let mut trial = g.clone();
+        for intent in intents {
+            for to in g.hexes().into_iter().chain([Hex(99, 0)]) {
+                if trial.execute(cmd(intent, to)).is_ok() {
+                    trial = g.clone();
+                } else {
+                    rejected += 1;
+                }
+            }
+            assert_eq!(facts(&trial), before, "{intent:?}");
+        }
+        let index = s.bot_choice().unwrap();
+        s.submit(index).unwrap()
+    }
+    assert!(rejected > 0);
+}
 fn json_setup() -> String {
     serde_json::json!({"setup":setup(2),"commands":[]}).to_string()
 }

@@ -177,12 +177,22 @@ impl MatchQueries<'_> {
 
     #[must_use]
     pub fn command_availability(&self, side: Side, command: &GameCommand) -> CommandAvailability {
-        match command.validate(
+        self.command_availability_reusing(side, command, &mut None)
+    }
+
+    fn command_availability_reusing(
+        &self,
+        side: Side,
+        command: &GameCommand,
+        trial: &mut Option<MatchState>,
+    ) -> CommandAvailability {
+        match command.validate_reusing(
             self.state,
             CommandContext {
                 side,
                 action_index: 0,
             },
+            trial,
         ) {
             Ok(()) => CommandAvailability {
                 allowed: true,
@@ -229,8 +239,9 @@ impl MatchQueries<'_> {
             })
             .collect();
         let mut legal_commands = Vec::new();
+        let mut trial = None;
         for command in self.candidate_commands(viewer_side) {
-            let availability = self.command_availability(viewer_side, &command);
+            let availability = self.command_availability_reusing(viewer_side, &command, &mut trial);
             if let GameCommand::PlayCard { card_id, .. } = &command
                 && let Some(card) = cards.iter_mut().find(|card| &card.card_id == card_id)
                 && !card.allowed
@@ -579,6 +590,24 @@ mod tests {
     fn check_matches_executing_every_candidate_on_a_plain_clone() {
         let policy = crate::SoloAiPolicy::default();
         let mut state = MatchState::new_with_seed(11);
+        for hero in [&mut state.player.hero, &mut state.opponent.hero] {
+            hero.items.push(crate::CarriedItem {
+                id: format!("{}-item", hero.id),
+                template_id: "spark-needle".to_string(),
+                name: "Spark Needle".to_string(),
+                passive: crate::ItemPassiveEffect::StatBonus {
+                    attack: 0,
+                    armor: 0,
+                    max_ap: 0,
+                },
+                active: Some(crate::ItemActiveEffect::DamageTarget {
+                    amount: 1,
+                    range: 2,
+                    priority: 3,
+                }),
+                active_used_this_turn: false,
+            });
+        }
         let mut frames = Vec::new();
         for action_index in 0..40 {
             if state.phase == Phase::MatchOver {
@@ -595,6 +624,8 @@ mod tests {
                         side,
                         action_index: 0,
                     };
+                    let mut executable = Vec::new();
+                    let mut after_rejections = state.clone();
                     for command in state.queries().candidate_commands(side) {
                         let mut clone = state.clone();
                         let executed = command
@@ -602,7 +633,21 @@ mod tests {
                             .execute_compatibility(&mut clone, context)
                             .map(|_| ());
                         assert_eq!(command.check(&state, context), executed, "{command:?}");
+                        if executed.is_ok() {
+                            executable.push(command);
+                        } else {
+                            command
+                                .execute_compatibility(&mut after_rejections, context)
+                                .unwrap_err();
+                        }
                     }
+                    assert_eq!(state.queries().legal_commands(side), executable);
+                    // `validate_reusing` relies on this.
+                    assert_eq!(
+                        after_rejections.to_snapshot_json().unwrap(),
+                        state.to_snapshot_json().unwrap(),
+                        "rejected commands change nothing"
+                    );
                 }
             }
             state
