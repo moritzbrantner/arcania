@@ -12,7 +12,7 @@ export const TARGET_POLICIES: { value: BuffTargetPolicy; label: string }[] = [
 ];
 
 export const SPELL_EFFECT_LABELS: Record<SpellEffect["type"], string> = {
-  heal: "Heal", buff: "Buff", statBuff: "Stat buff", damage: "Damage", draw: "Draw", areaDamage: "Area damage", lineDamage: "Line damage",
+  heal: "Heal", buff: "Buff", statBuff: "Stat buff", damage: "Damage", draw: "Draw", areaDamage: "Area damage", lineDamage: "Line damage", sequence: "Sequence",
 };
 
 export const ITEM_ACTIVE_LABELS: Record<ItemActiveEffect["type"], string> = {
@@ -110,6 +110,11 @@ function itemActiveFields(active: ItemActiveEffect, withActive: (active: ItemAct
 
 function spellEffectFields(effect: SpellEffect, withEffect: (effect: SpellEffect) => CardDefinition): NumericField[] {
   switch (effect.type) {
+    case "sequence":
+      return effect.steps.flatMap((step, index) =>
+        spellEffectFields(step, (next) => withEffect({ ...effect, steps: effect.steps.map((old, at) => (at === index ? next : old)) }))
+          .map((field) => ({ ...field, label: `Step ${index + 1} ${field.label.toLowerCase()}` })),
+      );
     case "heal":
     case "damage":
     case "lineDamage":

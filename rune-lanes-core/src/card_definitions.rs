@@ -4,8 +4,8 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::match_session::{
-    BuffTargetPolicy, BuildingEffect, Card, CardKind, ItemActiveEffect, ItemPassiveEffect, Rarity,
-    SpellEffect,
+    BuffTargetPolicy, BuildingEffect, Card, CardKind, ItemActiveEffect, ItemPassiveEffect,
+    MAX_SPELL_EFFECT_SEQUENCE_STEPS, Rarity, SpellEffect, sequence_has_reachable_target,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -419,14 +419,46 @@ impl CardCatalog {
     rename_all_fields = "camelCase"
 )]
 pub enum CardDefinitionValidationError {
-    InvalidId { value: String },
+    InvalidId {
+        value: String,
+    },
     BlankName,
-    InvalidTaxonomyTag { field: String, value: String },
-    DuplicateTaxonomyTag { field: String, value: String },
-    NegativeValue { field: String, value: i32 },
-    NonPositiveValue { field: String, value: i32 },
-    ZeroValue { field: String },
-    EmptyStatChange { field: String },
+    InvalidTaxonomyTag {
+        field: String,
+        value: String,
+    },
+    DuplicateTaxonomyTag {
+        field: String,
+        value: String,
+    },
+    NegativeValue {
+        field: String,
+        value: i32,
+    },
+    NonPositiveValue {
+        field: String,
+        value: i32,
+    },
+    ZeroValue {
+        field: String,
+    },
+    EmptyStatChange {
+        field: String,
+    },
+    EmptyEffectSequence {
+        field: String,
+    },
+    TooManyEffectSteps {
+        field: String,
+        max: usize,
+    },
+    NestedEffectSequence {
+        field: String,
+    },
+    /// No single target satisfies every targeted step (e.g. heal an ally, then damage an enemy).
+    IncompatibleEffectSteps {
+        field: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -507,12 +539,21 @@ fn validate_spell_effect(
         require_positive_u8(errors, "kind.range", range);
     }
 
+    validate_spell_effect_parameters(effect, "kind.effect", errors);
+}
+
+fn validate_spell_effect_parameters(
+    effect: &SpellEffect,
+    field: &str,
+    errors: &mut Vec<CardDefinitionValidationError>,
+) {
+    let amount_field = format!("{field}.amount");
     match effect {
         SpellEffect::Heal { amount } | SpellEffect::Damage { amount } => {
-            require_positive_i32(errors, "kind.effect.amount", *amount);
+            require_positive_i32(errors, &amount_field, *amount);
         }
         SpellEffect::Buff { attack, armor } => {
-            require_nonzero_stats(errors, "kind.effect", *attack, *armor, 0);
+            require_nonzero_stats(errors, field, *attack, *armor, 0);
         }
         SpellEffect::StatBuff {
             attack,
@@ -520,23 +561,59 @@ fn validate_spell_effect(
             max_ap,
             targets,
         } => {
-            require_effective_stats(errors, "kind.effect", *attack, *armor, *max_ap, *targets);
+            require_effective_stats(errors, field, *attack, *armor, *max_ap, *targets);
         }
         SpellEffect::Draw { amount } => {
-            require_positive_u8(errors, "kind.effect.amount", *amount);
+            require_positive_u8(errors, &amount_field, *amount);
         }
         SpellEffect::AreaDamage { amount, radius } => {
-            require_positive_i32(errors, "kind.effect.amount", *amount);
-            require_positive_u8(errors, "kind.effect.radius", *radius);
+            require_positive_i32(errors, &amount_field, *amount);
+            require_positive_u8(errors, &format!("{field}.radius"), *radius);
         }
         SpellEffect::LineDamage { amount } => {
-            require_positive_i32(errors, "kind.effect.amount", *amount);
+            require_positive_i32(errors, &amount_field, *amount);
         }
+        SpellEffect::Sequence { steps } => validate_effect_sequence(steps, field, errors),
+    }
+}
+
+fn validate_effect_sequence(
+    steps: &[SpellEffect],
+    field: &str,
+    errors: &mut Vec<CardDefinitionValidationError>,
+) {
+    let steps_field = format!("{field}.steps");
+    if steps.is_empty() {
+        errors.push(CardDefinitionValidationError::EmptyEffectSequence { field: steps_field });
+        return;
+    }
+    if steps.len() > MAX_SPELL_EFFECT_SEQUENCE_STEPS {
+        errors.push(CardDefinitionValidationError::TooManyEffectSteps {
+            field: steps_field.clone(),
+            max: MAX_SPELL_EFFECT_SEQUENCE_STEPS,
+        });
+    }
+    let mut flat = true;
+    for (index, step) in steps.iter().enumerate() {
+        let step_field = format!("{steps_field}[{index}]");
+        if matches!(step, SpellEffect::Sequence { .. }) {
+            flat = false;
+            errors.push(CardDefinitionValidationError::NestedEffectSequence { field: step_field });
+        } else {
+            validate_spell_effect_parameters(step, &step_field, errors);
+        }
+    }
+    if flat
+        && steps.len() <= MAX_SPELL_EFFECT_SEQUENCE_STEPS
+        && !sequence_has_reachable_target(steps)
+    {
+        errors.push(CardDefinitionValidationError::IncompatibleEffectSteps { field: steps_field });
     }
 }
 
 fn spell_requires_positive_range(effect: &SpellEffect) -> bool {
     match effect {
+        SpellEffect::Sequence { steps } => steps.iter().any(spell_requires_positive_range),
         SpellEffect::Damage { .. }
         | SpellEffect::AreaDamage { .. }
         | SpellEffect::LineDamage { .. }
@@ -1011,6 +1088,157 @@ mod tests {
             vec![CardDefinitionValidationError::EmptyStatChange {
                 field: "kind.passive".to_string(),
             }]
+        );
+    }
+
+    fn sequence_definition(range: u8, steps: Vec<SpellEffect>) -> CardDefinition {
+        CardDefinition {
+            kind: CardKind::Spell {
+                range,
+                priority: 1,
+                effect: SpellEffect::Sequence { steps },
+            },
+            ..unit_definition()
+        }
+    }
+
+    #[test]
+    fn effect_sequences_round_trip_as_ordered_typed_steps() {
+        let definition = sequence_definition(
+            2,
+            vec![
+                SpellEffect::Damage { amount: 2 },
+                SpellEffect::Draw { amount: 1 },
+            ],
+        );
+        assert_eq!(definition.validation_errors(), Vec::new());
+        let json = serde_json::to_value(&definition.kind).unwrap();
+        assert_eq!(
+            json["effect"],
+            serde_json::json!({"type": "sequence", "steps": [
+                {"type": "damage", "amount": 2},
+                {"type": "draw", "amount": 1}
+            ]})
+        );
+        assert_eq!(
+            serde_json::from_value::<CardKind>(json).unwrap(),
+            definition.kind
+        );
+    }
+
+    #[test]
+    fn effect_sequence_validation_bounds_shape_and_reports_step_fields() {
+        let field = |name: &str| name.to_string();
+        let damage = SpellEffect::Damage { amount: 1 };
+
+        assert_eq!(
+            sequence_definition(1, Vec::new()).validation_errors(),
+            vec![CardDefinitionValidationError::EmptyEffectSequence {
+                field: field("kind.effect.steps")
+            }]
+        );
+        assert_eq!(
+            sequence_definition(1, vec![damage.clone(); MAX_SPELL_EFFECT_SEQUENCE_STEPS + 1])
+                .validation_errors(),
+            vec![CardDefinitionValidationError::TooManyEffectSteps {
+                field: field("kind.effect.steps"),
+                max: MAX_SPELL_EFFECT_SEQUENCE_STEPS,
+            }]
+        );
+        assert!(
+            sequence_definition(1, vec![damage.clone(); MAX_SPELL_EFFECT_SEQUENCE_STEPS])
+                .validate()
+                .is_ok()
+        );
+        assert_eq!(
+            sequence_definition(
+                1,
+                vec![
+                    damage.clone(),
+                    SpellEffect::Sequence {
+                        steps: vec![damage.clone()]
+                    }
+                ]
+            )
+            .validation_errors(),
+            vec![CardDefinitionValidationError::NestedEffectSequence {
+                field: field("kind.effect.steps[1]")
+            }]
+        );
+        assert_eq!(
+            sequence_definition(
+                0,
+                vec![
+                    SpellEffect::Draw { amount: 1 },
+                    SpellEffect::AreaDamage {
+                        amount: 0,
+                        radius: 1
+                    }
+                ]
+            )
+            .validation_errors(),
+            vec![
+                CardDefinitionValidationError::ZeroValue {
+                    field: field("kind.range")
+                },
+                CardDefinitionValidationError::NonPositiveValue {
+                    field: field("kind.effect.steps[1].amount"),
+                    value: 0,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn effect_sequences_reject_steps_no_single_target_satisfies() {
+        assert_eq!(
+            sequence_definition(
+                1,
+                vec![
+                    SpellEffect::Heal { amount: 1 },
+                    SpellEffect::Damage { amount: 1 }
+                ]
+            )
+            .validation_errors(),
+            vec![CardDefinitionValidationError::IncompatibleEffectSteps {
+                field: "kind.effect.steps".to_string()
+            }]
+        );
+        // Heal reaches heroes but Buff never does: the allied Unit satisfies both.
+        assert!(
+            sequence_definition(
+                1,
+                vec![
+                    SpellEffect::Heal { amount: 1 },
+                    SpellEffect::Buff {
+                        attack: 1,
+                        armor: 0
+                    }
+                ]
+            )
+            .validate()
+            .is_ok()
+        );
+        assert!(
+            sequence_definition(
+                1,
+                vec![
+                    SpellEffect::Buff {
+                        attack: 1,
+                        armor: 0
+                    },
+                    SpellEffect::StatBuff {
+                        attack: 1,
+                        armor: 0,
+                        max_ap: 0,
+                        targets: BuffTargetPolicy::HeroesOnly
+                    }
+                ]
+            )
+            .validation_errors()
+            .contains(&CardDefinitionValidationError::IncompatibleEffectSteps {
+                field: "kind.effect.steps".to_string()
+            })
         );
     }
 

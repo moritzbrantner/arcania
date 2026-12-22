@@ -123,7 +123,7 @@ impl SoloAiPolicy {
                 continue;
             };
 
-            let target = match effect {
+            let target = match sequence_lead_step(effect) {
                 SpellEffect::Damage { .. } => {
                     let legal_targets = legal_spell_targets_for_ai(card, view, &view.player_pieces);
                     legal_targets
@@ -163,6 +163,8 @@ impl SoloAiPolicy {
                         None
                     }
                 }
+                // Only malformed sequences lead with a sequence; they have no legal target.
+                SpellEffect::Sequence { .. } => None,
             };
 
             if let Some(target) = target {
@@ -339,6 +341,20 @@ impl SoloAiPolicy {
             .filter(|neighbor| !view.occupied_hexes.contains(neighbor))
             .collect()
     }
+}
+
+/// The step whose targeting a sequence's target choice follows: its first
+/// targeted step, else its first (Draw) step. Plain effects lead themselves.
+fn sequence_lead_step(effect: &SpellEffect) -> &SpellEffect {
+    effect
+        .bounded_sequence_steps()
+        .and_then(|steps| {
+            steps
+                .iter()
+                .find(|step| card_interactions::is_targeted_step(step))
+                .or_else(|| steps.first())
+        })
+        .unwrap_or(effect)
 }
 
 fn legal_spell_targets_for_ai<'a>(

@@ -469,6 +469,31 @@ pub enum SpellEffect {
     LineDamage {
         amount: i32,
     },
+    /// Ordered composition of primitive effects against the spell's one chosen
+    /// target; steps resolve strictly in list order. Draw steps are caster-scoped.
+    /// At most [`MAX_SPELL_EFFECT_SEQUENCE_STEPS`] steps and no nested sequences:
+    /// validation rejects anything else and the core never executes it.
+    Sequence {
+        steps: Vec<SpellEffect>,
+    },
+}
+
+/// Upper bound on steps in one [`SpellEffect::Sequence`].
+pub const MAX_SPELL_EFFECT_SEQUENCE_STEPS: usize = 8;
+
+impl SpellEffect {
+    /// Steps of a well-formed sequence: non-empty, bounded, and flat.
+    pub fn bounded_sequence_steps(&self) -> Option<&[SpellEffect]> {
+        let Self::Sequence { steps } = self else {
+            return None;
+        };
+        (!steps.is_empty()
+            && steps.len() <= MAX_SPELL_EFFECT_SEQUENCE_STEPS
+            && !steps
+                .iter()
+                .any(|step| matches!(step, Self::Sequence { .. })))
+        .then_some(steps.as_slice())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
