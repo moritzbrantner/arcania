@@ -442,6 +442,7 @@ impl UnitSetup {
             has_attacked: false,
             items: Vec::new(),
             stat_markers: Vec::new(),
+            statuses: Vec::new(),
         })
     }
 }

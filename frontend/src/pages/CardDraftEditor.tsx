@@ -12,7 +12,7 @@ export const TARGET_POLICIES: { value: BuffTargetPolicy; label: string }[] = [
 ];
 
 export const SPELL_EFFECT_LABELS: Record<SpellEffect["type"], string> = {
-  heal: "Heal", buff: "Buff", statBuff: "Stat buff", damage: "Damage", draw: "Draw", areaDamage: "Area damage", lineDamage: "Line damage", sequence: "Sequence",
+  heal: "Heal", buff: "Buff", statBuff: "Stat buff", damage: "Damage", draw: "Draw", areaDamage: "Area damage", lineDamage: "Line damage", applyStatus: "Apply status", sequence: "Sequence",
 };
 
 export const ITEM_ACTIVE_LABELS: Record<ItemActiveEffect["type"], string> = {
@@ -134,6 +134,8 @@ function spellEffectFields(effect: SpellEffect, withEffect: (effect: SpellEffect
       { label: "Effect armor", value: effect.armor, range: I32, set: (armor) => withEffect({ ...effect, armor }) },
       { label: "Effect AP", value: effect.maxAp, range: I8, set: (maxAp) => withEffect({ ...effect, maxAp }) },
     ];
+    case "applyStatus":
+      return [{ label: "Effect turns", value: effect.turns, range: U8, set: (turns) => withEffect({ ...effect, turns }) }];
   }
 }
 
@@ -171,7 +173,7 @@ export function CardDraftEditor({ definition, disabled, onChange }: {
     {kind.type === "item" ? <p>Item active: <strong>{kind.active ? ITEM_ACTIVE_LABELS[kind.active.type] : "None"}</strong></p> : null}
     {mechanics.length > 0 ? <div className="workshop-fields">
       {mechanics.map((field) => <IntegerField key={field.label} field={field} disabled={disabled} onChange={onChange} />)}
-      {kind.type === "spell" && kind.effect.type === "statBuff" ? <TargetPolicyField label="Effect targets" value={kind.effect.targets} disabled={disabled} onChange={(targets) => onChange(withSpellTargets(definition, targets))} /> : null}
+      {kind.type === "spell" && (kind.effect.type === "statBuff" || kind.effect.type === "applyStatus") ? <TargetPolicyField label="Effect targets" value={kind.effect.targets} disabled={disabled} onChange={(targets) => onChange(withSpellTargets(definition, targets))} /> : null}
       {kind.type === "spell" && kind.effect.type === "sequence" ? kind.effect.steps.map((step, index) => <StepRoutingFields key={index} step={step} index={index} disabled={disabled} onChange={(next) => onChange(withSequenceStep(definition, index, next))} />) : null}
       {kind.type === "building" && "targets" in kind.effect ? <TargetPolicyField label="Effect targets" value={kind.effect.targets} disabled={disabled} onChange={(targets) => onChange(withBuildingTargets(definition, targets))} /> : null}
       {kind.type === "item" ? <TargetPolicyField label="Item targets" value={kind.targets ?? "unitsOnly"} disabled={disabled} onChange={(targets) => onChange({ ...definition, kind: { ...kind, targets } })} /> : null}
@@ -181,7 +183,7 @@ export function CardDraftEditor({ definition, disabled, onChange }: {
 
 function withSpellTargets(definition: CardDefinition, targets: BuffTargetPolicy): CardDefinition {
   const kind = definition.kind;
-  if (kind.type !== "spell" || kind.effect.type !== "statBuff") return definition;
+  if (kind.type !== "spell" || (kind.effect.type !== "statBuff" && kind.effect.type !== "applyStatus")) return definition;
   return { ...definition, kind: { ...kind, effect: { ...kind.effect, targets } } };
 }
 

@@ -42,6 +42,14 @@ _Avoid_: step target, scope
 An optional check on the Spell's chosen target that rune-lanes-core makes as the step is about to resolve: the target is a Hero, is a Unit, is damaged, or was destroyed. A failed check skips the step. A step on the chosen target whose condition rules out a target's class does not stop the Spell from targeting that class. Conditions that can never hold when the step is reached fail validation.
 _Avoid_: trigger, filter, if-clause
 
+**Status**:
+A bounded typed condition a Spell puts on an enemy Unit or Hero for a card-defined number of the affected player's turns (at most five). A piece has at most one Status of each kind; reapplying keeps the longer remaining duration rather than adding them. Durations are counted at the end of each of the affected player's Movement Phases; a Status applied during that player's current Movement Phase counts it as the first. The card names which piece classes it can affect.
+_Avoid_: buff, debuff, condition, effect
+
+**Rooted**:
+A Status that prevents voluntary movement only. A Rooted piece keeps its action points, may still attack and take every other otherwise-legal action, and a move it had queued before a responding Root stops when it resolves. Forced movement and teleportation would not be affected (Rune Lanes has neither yet).
+_Avoid_: stunned, frozen, snared, immobilized
+
 **Item card**:
 A Card that equips a Carried Item to an eligible allied Carrier.
 _Avoid_: equipment spell

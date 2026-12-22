@@ -11,7 +11,7 @@ export type CardDefinitionValidationError =
   | { code: "negativeValue" | "nonPositiveValue"; field: string; value: number }
   | { code: "zeroValue" | "emptyStatChange" | "emptyEffectSequence" | "nestedEffectSequence" | "incompatibleEffectSteps"
       | "illegalStepSelector" | "unreachableStepCondition"; field: string }
-  | { code: "tooManyEffectSteps"; field: string; max: number };
+  | { code: "tooManyEffectSteps" | "statusDurationTooLong"; field: string; max: number };
 
 /** Core check of an unsaved definition; mechanical text is present only for a valid (executable) definition. */
 export type CardDefinitionPreview = {

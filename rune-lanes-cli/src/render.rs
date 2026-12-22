@@ -378,6 +378,25 @@ fn replay_event(event: &ReplayEvent) -> String {
             hero_id,
             amount,
         } => format!("heroShielded {} {hero_id} +{amount}", side_name(*side)),
+        ReplayEvent::StatusApplied {
+            side,
+            piece_id,
+            status,
+            remaining_turns,
+        } => format!(
+            "statusApplied {} {piece_id} {} {remaining_turns} turns",
+            side_name(*side),
+            status.label()
+        ),
+        ReplayEvent::StatusExpired {
+            side,
+            piece_id,
+            status,
+        } => format!(
+            "statusExpired {} {piece_id} {}",
+            side_name(*side),
+            status.label()
+        ),
         ReplayEvent::ManaGained {
             side,
             amount,

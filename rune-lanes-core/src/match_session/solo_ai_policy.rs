@@ -132,6 +132,18 @@ impl SoloAiPolicy {
                         .find(|piece| piece.id == view.player_hero.id)
                         .or_else(|| legal_targets.into_iter().next())
                 }
+                SpellEffect::ApplyStatus { .. } => {
+                    let legal_targets: Vec<_> =
+                        legal_spell_targets_for_ai(card, view, &view.player_pieces)
+                            .into_iter()
+                            .filter(|piece| !piece.rooted)
+                            .collect();
+                    legal_targets
+                        .iter()
+                        .copied()
+                        .find(|piece| piece.id == view.player_hero.id)
+                        .or_else(|| legal_targets.into_iter().next())
+                }
                 SpellEffect::AreaDamage { .. } | SpellEffect::LineDamage { .. } => {
                     legal_spell_targets_for_ai(card, view, &view.player_pieces)
                         .into_iter()
@@ -296,7 +308,7 @@ impl SoloAiPolicy {
         let (piece, destination) = view
             .opponent_pieces
             .iter()
-            .filter(|piece| piece.ap_remaining > 0)
+            .filter(|piece| piece.ap_remaining > 0 && !piece.rooted)
             .filter(|piece| {
                 !view
                     .player_pieces
@@ -793,6 +805,7 @@ mod tests {
             ap_remaining: 1,
             has_attacked: false,
             is_hero: id.ends_with("hero"),
+            rooted: false,
         }
     }
 

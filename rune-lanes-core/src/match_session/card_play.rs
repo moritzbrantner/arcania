@@ -378,6 +378,14 @@ impl MatchState {
                 }
                 self.log_spell_resolution(side, card_name, resolved_spell.log);
             }
+            card_interactions::ResolvedSpellEffect::ApplyStatus {
+                piece_id,
+                status,
+                turns,
+            } => {
+                self.apply_status_to_piece(side, &piece_id, status, turns, frames, action_index);
+                self.log_spell_resolution(side, card_name, resolved_spell.log);
+            }
         }
     }
 
@@ -406,6 +414,13 @@ impl MatchState {
             card_interactions::SpellLog::LineDamage => {
                 format!("{} cast {} down a line.", side.label(), card_name)
             }
+            card_interactions::SpellLog::ApplyStatus { piece_id, status } => format!(
+                "{} cast {} to make {} {}.",
+                side.label(),
+                card_name,
+                piece_id,
+                status.label()
+            ),
         };
 
         self.log.insert(0, message);

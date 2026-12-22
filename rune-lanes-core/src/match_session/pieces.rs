@@ -1,6 +1,6 @@
 use super::{
     BuffTargetPolicy, BuildingEffect, Hero, HexCoord, MatchState, PieceView, PlayerState, Side,
-    StatBonus, Team, Unit, card_interactions,
+    StatBonus, StatusKind, Team, Unit, card_interactions, has_status,
 };
 
 impl MatchState {
@@ -260,6 +260,7 @@ impl From<&Hero> for PieceView {
             attack_range: hero.attack_range,
             ap_remaining: hero.ap_remaining,
             has_attacked: hero.has_attacked,
+            rooted: has_status(&hero.statuses, StatusKind::Rooted),
             is_hero: true,
         }
     }
@@ -275,6 +276,7 @@ impl From<&Unit> for PieceView {
             attack_range: unit.attack_range,
             ap_remaining: unit.ap_remaining,
             has_attacked: unit.has_attacked,
+            rooted: has_status(&unit.statuses, StatusKind::Rooted),
             is_hero: false,
         }
     }

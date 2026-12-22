@@ -113,6 +113,7 @@ fn unit_summons_reject_occupied_adjacent_hexes() {
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     });
     let card = player_unit_card(&game, "ember-squire");
     let card_id = put_card_in_hand(&mut game, card);
@@ -150,6 +151,7 @@ fn spells_heal_buff_and_damage_with_caps() {
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     });
     game.board.units.push(Unit {
         id: "enemy".to_string(),
@@ -166,6 +168,7 @@ fn spells_heal_buff_and_damage_with_caps() {
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     });
 
     let heal = starter_card_templates()
@@ -272,6 +275,7 @@ fn item_cards_equip_passives_activate_and_drop_when_carrier_dies() {
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     });
     let flask = starter_card_templates()
         .into_iter()
@@ -378,6 +382,7 @@ fn item_cards_only_target_allied_units_in_range() {
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     });
     game.board.units.push(Unit {
         id: "enemy-in-range".to_string(),
@@ -394,6 +399,7 @@ fn item_cards_only_target_allied_units_in_range() {
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     });
     let flask = starter_card_templates()
         .into_iter()
@@ -441,6 +447,7 @@ fn units_pick_up_dropped_items_by_moving_onto_their_hex() {
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     });
     game.board.units.push(Unit {
         id: "looter".to_string(),
@@ -457,6 +464,7 @@ fn units_pick_up_dropped_items_by_moving_onto_their_hex() {
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     });
     game.board.units.push(Unit {
         id: "carrier".to_string(),
@@ -487,6 +495,7 @@ fn units_pick_up_dropped_items_by_moving_onto_their_hex() {
             active_used_this_turn: false,
         }],
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     });
 
     enter_attack_phase(&mut game);

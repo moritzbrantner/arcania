@@ -4,7 +4,7 @@ use std::fmt;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize};
 
-use super::{CardSummary, MatchMode};
+use super::{CardSummary, MatchMode, StatusEffect, StatusKind};
 use crate::rules::CURRENT_RULESET;
 
 #[derive(Clone, Debug)]
@@ -224,6 +224,9 @@ pub struct Hero {
     pub items: Vec<CarriedItem>,
     #[serde(default)]
     pub stat_markers: Vec<StatMarker>,
+    /// Bounded typed statuses, at most one per [`StatusKind`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub statuses: Vec<StatusEffect>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -288,6 +291,9 @@ pub struct Unit {
     pub items: Vec<CarriedItem>,
     #[serde(default)]
     pub stat_markers: Vec<StatMarker>,
+    /// Bounded typed statuses, at most one per [`StatusKind`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub statuses: Vec<StatusEffect>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -468,6 +474,14 @@ pub enum SpellEffect {
     },
     LineDamage {
         amount: i32,
+    },
+    /// Applies a bounded typed status to an enemy piece the `targets` policy
+    /// allows, lasting `turns` of the affected player's turns. Reapplying keeps
+    /// the longer remaining duration.
+    ApplyStatus {
+        status: StatusKind,
+        turns: u8,
+        targets: BuffTargetPolicy,
     },
     /// Ordered composition of primitive effects; steps resolve strictly in list
     /// order. Each step picks its target with an [`EffectTargetSelector`] and may
@@ -718,6 +732,7 @@ pub enum MatchError {
     PriorityTooLow,
     WrongPhase,
     AiUnavailable,
+    PieceRooted,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -789,6 +804,8 @@ pub(crate) struct PieceView {
     pub(crate) ap_remaining: u8,
     pub(crate) has_attacked: bool,
     pub(crate) is_hero: bool,
+    /// Rooted pieces cannot move voluntarily.
+    pub(crate) rooted: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -830,6 +847,7 @@ impl fmt::Display for MatchError {
             Self::PriorityTooLow => "spell priority must be greater than the pending action",
             Self::WrongPhase => "that action is not available in this phase",
             Self::AiUnavailable => "the AI is not ready to act",
+            Self::PieceRooted => "that piece is Rooted and cannot move",
         };
 
         f.write_str(message)

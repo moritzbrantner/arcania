@@ -9,6 +9,7 @@ import type {
   EffectCondition,
   EffectStep,
   SpellEffect,
+  StatusKind,
   ReplayEvent,
   Side,
   StackItem,
@@ -59,9 +60,19 @@ function spellEffectShortLabel(effect: SpellEffect): string {
       return `area ${effect.amount}`;
     case "lineDamage":
       return `line ${effect.amount}`;
+    case "applyStatus":
+      return `${statusLabel(effect.status).toLocaleLowerCase()} ${effect.turns}`;
     case "sequence":
       return effect.steps.map(effectStepShortLabel).join(", then ");
   }
+}
+
+const STATUS_LABELS: Record<StatusKind, string> = {
+  rooted: "Rooted",
+};
+
+export function statusLabel(status: StatusKind) {
+  return STATUS_LABELS[status];
 }
 
 const STEP_CONDITION_SHORT_LABELS: Record<EffectCondition["type"], string> = {
@@ -225,6 +236,10 @@ export function eventTitle(event: ReplayEvent) {
       return `${event.name} activated`;
     case "heroShielded":
       return `${event.heroId} shielded`;
+    case "statusApplied":
+      return `${event.pieceId} ${statusLabel(event.status).toLocaleLowerCase()}`;
+    case "statusExpired":
+      return `${event.pieceId} no longer ${statusLabel(event.status).toLocaleLowerCase()}`;
     case "manaGained":
       return `${sideLabel(event.side)} gained mana`;
     case "itemEquipped":
@@ -282,6 +297,10 @@ export function eventDetail(event: ReplayEvent) {
       return `${sideLabel(event.side)} activated ${event.name} with ${event.occupantId}.`;
     case "heroShielded":
       return `${event.heroId} gained ${event.amount} shield.`;
+    case "statusApplied":
+      return `${event.pieceId} is ${statusLabel(event.status)} for ${event.remainingTurns} ${event.remainingTurns === 1 ? "turn" : "turns"}.`;
+    case "statusExpired":
+      return `${event.pieceId} is no longer ${statusLabel(event.status)}.`;
     case "manaGained":
       switch (event.source.type) {
         case "barbarianKill":

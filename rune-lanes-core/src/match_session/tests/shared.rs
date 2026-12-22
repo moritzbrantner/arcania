@@ -235,6 +235,7 @@ fn assert_shared_spell_responses(phase: Phase) {
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     });
 
     let bolt = starter_card_templates()
@@ -355,6 +356,7 @@ fn lower_priority_spells_cannot_answer_pending_actions() {
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     });
 
     let bolt = starter_card_templates()

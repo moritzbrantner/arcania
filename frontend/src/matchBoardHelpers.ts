@@ -14,7 +14,7 @@ import type {
 } from "./types";
 import type { AnimatedPieceSnapshot, BoardAnimationCue, PieceAnimation } from "./boardAnimations";
 import type { BoardPiece } from "./appTypes";
-import { viewerSideLabel, heroTypeLabel } from "./labels";
+import { viewerSideLabel, heroTypeLabel, statusLabel } from "./labels";
 
 export function groupTilesByColumn(tiles: HexTile[]) {
   const columns = new Map<number, HexTile[]>();
@@ -123,7 +123,14 @@ export function tileTitle(
   }
 
   const owner = viewerSideLabel(piece.side, viewerSide);
-  return `${coordLabel}, occupied by ${owner} ${piece.pieceType}${sourceLabel}${dropLabel}`;
+  return `${coordLabel}, occupied by ${owner} ${piece.pieceType}${pieceStatusesLabel(piece)}${sourceLabel}${dropLabel}`;
+}
+
+/** Statuses on a piece with their remaining affected-player turns, e.g. ", Rooted for 2 turns". */
+export function pieceStatusesLabel(piece: Pick<BoardPiece, "statuses">) {
+  return (piece.statuses ?? [])
+    .map((status) => `, ${statusLabel(status.kind)} for ${status.remainingTurns} ${status.remainingTurns === 1 ? "turn" : "turns"}`)
+    .join("");
 }
 
 export function droppedItemsAt(match: MatchState, coord: HexCoord) {

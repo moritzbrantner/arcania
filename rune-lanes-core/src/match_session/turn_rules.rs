@@ -103,7 +103,7 @@ impl MatchState {
         }
     }
 
-    /// An owned piece with an Action Point steps to an adjacent, unoccupied
+    /// An owned, not Rooted piece with an Action Point steps to an adjacent, unoccupied
     /// arena Hex. Returns the moving piece.
     pub(super) fn movement_rules(
         &self,
@@ -115,6 +115,7 @@ impl MatchState {
             .piece_view(piece_id)
             .ok_or(broke(RuleId::PieceExists))?;
         require(piece.side == side, RuleId::PieceOwnership)?;
+        require(!piece.rooted, RuleId::PieceNotRooted)?;
         require(piece.ap_remaining > 0, RuleId::ActionPointCost)?;
         require(self.board.is_valid(to), RuleId::ArenaHex)?;
         require(piece.position.is_adjacent(to), RuleId::MovementAdjacency)?;

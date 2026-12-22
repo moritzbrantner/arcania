@@ -44,6 +44,13 @@ describe("match board helpers", () => {
       tileTitle({ coord: { q: 0, r: 0 } }, null, "player", 0, true),
     ).toContain("mana source");
   });
+
+  it("names statuses and their remaining turns on occupied tiles", () => {
+    const rooted = { ...unit("rooted", "opponent", { q: 0, r: 0 }, 1), statuses: [{ kind: "rooted" as const, remainingTurns: 2 }] };
+    expect(tileTitle({ coord: { q: 0, r: 0 } }, { ...rooted, items: [], statMarkers: [], pieceType: "unit" }, "player")).toBe(
+      "q 0, r 0, occupied by the opponent's unit, Rooted for 2 turns",
+    );
+  });
 });
 
 function baseMatch(): MatchState {

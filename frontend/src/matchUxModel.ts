@@ -13,7 +13,7 @@ import {
   piecesInMatch,
   topStackItem,
 } from "./matchBoardHelpers";
-import { itemActiveLabel, itemPassiveLabel, kindSummary, sideLabel, stackItemTitle } from "./labels";
+import { itemActiveLabel, itemPassiveLabel, kindSummary, sideLabel, stackItemTitle, statusLabel } from "./labels";
 import type {
   Building,
   Card,
@@ -749,6 +749,8 @@ function spellEffectSummary(effect: SpellKindEffect): string {
       return `Deals ${effect.amount} area damage within radius ${effect.radius}.`;
     case "lineDamage":
       return `Deals ${effect.amount} line damage.`;
+    case "applyStatus":
+      return `Makes an enemy ${statusLabel(effect.status)} for ${effect.turns} ${plural(effect.turns, "turn")}.`;
   }
 }
 
@@ -786,6 +788,7 @@ function spellEffectTone(effect: SpellKindEffect): ActionPreview["tone"] {
     case "damage":
     case "areaDamage":
     case "lineDamage":
+    case "applyStatus":
       return "attack";
     case "heal":
     case "buff":

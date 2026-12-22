@@ -8,7 +8,7 @@ use serde::Serialize;
 use crate::card_definitions::{CardDefinition, CardDefinitionValidationError};
 use crate::match_session::{
     BuffTargetPolicy, BuildingEffect, CardKind, EffectCondition, EffectStep, EffectTargetSelector,
-    ItemActiveEffect, ItemPassiveEffect, SpellEffect,
+    ItemActiveEffect, ItemPassiveEffect, SpellEffect, StatusKind,
 };
 
 /// What an editor may show for a definition before it is saved: the core's
@@ -115,6 +115,11 @@ fn spell_effect_text(effect: &SpellEffect) -> String {
         SpellEffect::LineDamage { amount } => {
             format!("Deal {amount} damage to enemies in a straight line.")
         }
+        SpellEffect::ApplyStatus {
+            status,
+            turns,
+            targets,
+        } => status_text(*status, *turns, *targets),
         SpellEffect::Sequence { steps } => steps
             .iter()
             .enumerate()
@@ -154,6 +159,24 @@ fn effect_step_text(step: &EffectStep) -> String {
         ),
         // Validation rejects other effects on the caster's Hero; Draw is caster-scoped anyway.
         effect => spell_effect_text(effect),
+    }
+}
+
+/// Names the status, who it can affect and how long it lasts, so the card shows
+/// every rule the status adds.
+fn status_text(status: StatusKind, turns: u8, targets: BuffTargetPolicy) -> String {
+    let target = targets_noun(targets);
+    let phases = if turns == 1 {
+        "its owner's current or next Movement Phase".to_string()
+    } else {
+        format!("{turns} of its owner's Movement Phases, starting with the current or next one")
+    };
+    match status {
+        StatusKind::Rooted => format!(
+            "Root an enemy {target} for {turns} {}: it cannot move during {phases}. \
+             It can still attack and act.",
+            plural(turns, "turn")
+        ),
     }
 }
 

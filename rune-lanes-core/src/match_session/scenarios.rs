@@ -251,6 +251,7 @@ fn unit(spec: UnitSpec) -> Unit {
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     }
 }
 

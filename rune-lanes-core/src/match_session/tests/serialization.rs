@@ -239,6 +239,7 @@ fn public_match_state_serializes_player_discard_count_after_spell_play() {
         has_attacked: false,
         items: Vec::new(),
         stat_markers: Vec::new(),
+        statuses: Vec::new(),
     });
     let card = starter_card_templates()
         .into_iter()
