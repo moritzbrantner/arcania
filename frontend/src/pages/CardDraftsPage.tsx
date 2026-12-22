@@ -12,6 +12,7 @@ import { focusedNumericField, NUMBER_STEP_LARGE, useCardWorkshopShortcuts } from
 import { CardDraftPreview, DraftCheckSummary, KIND_LABELS, useDraftCheck } from "./CardDraftPreview";
 import { CardRevisionComparison } from "./CardRevisionComparison";
 import { clearDraftAutosave, recoverDraftAutosaves, writeDraftAutosave } from "./cardDraftAutosave";
+import { CardDraftViewTabs } from "./CardDraftViewTabs";
 import { EMPTY_HISTORY, recordEdit, redo, undo, type DraftHistory } from "./cardDraftHistory";
 import { CARD_WORKSHOP_PATH, cardWorkshopPath, parseCardWorkshopRoute, type CardWorkshopRoute, type CardWorkshopView } from "./cardWorkshopRoute";
 import { routeFromPath, type NavigationGuard } from "../routes";
@@ -127,6 +128,7 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
       const draft = await createCardDraft({ ...structuredClone(source), id: `custom-${crypto.randomUUID()}` });
       if (!mounted.current) return;
       setState((current) => current.status === "ready" ? { ...current, drafts: [...current.drafts, draft] } : current);
+      setFocusDetailsFor(draft.id);
       onNavigate(cardWorkshopPath(draft.id, view, route.query));
     } catch (error) {
       if (mounted.current) setError(error instanceof Error ? error.message : failure);
@@ -265,6 +267,20 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
     if (draftId !== selectedId || nextView !== view) onNavigate(cardWorkshopPath(draftId, nextView, route.query));
   }
 
+  // Opening a Draft from the Library (or creating one) moves focus to its editor, which on the
+  // single-column mobile layout is otherwise far below the Library.
+  const detailsHeading = useRef<HTMLHeadingElement>(null);
+  const [focusDetailsFor, setFocusDetailsFor] = useState<number | null>(null);
+  function openDraft(draftId: number) {
+    setFocusDetailsFor(draftId);
+    showEditor(draftId, view);
+  }
+  useEffect(() => {
+    if (focusDetailsFor === null || focusDetailsFor !== selectedId) return;
+    detailsHeading.current?.focus();
+    setFocusDetailsFor(null);
+  }, [focusDetailsFor, selectedId]);
+
   const selectedEdit = selected ? edits[selected.id] : undefined;
   const editing = selected ? selectedEdit?.definition ?? selected.definition : undefined;
   const dirty = selectedEdit !== undefined;
@@ -318,7 +334,7 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
           <h2>Your Drafts</h2>
           {state.drafts.length === 0 ? <p>No Card Drafts yet. Start a new Card or duplicate an official Card to get started.</p> : <>
             <CardDraftLibrarySearch key={route.query} query={route.query} search={librarySearch} shown={listedDrafts.length} total={state.drafts.length} onSearch={(query) => onNavigate(cardWorkshopPath(selectedId, view, query))} />
-            <ul className="card-drafts-list">{listedDrafts.map((draft) => <li key={draft.id}><button className="secondary-link" aria-label={`Select ${draft.definition.name || "Unnamed Draft"}`} aria-pressed={selectedId === draft.id} onClick={() => showEditor(draft.id, view)}>{draft.definition.name || "Unnamed Draft"}<span>{draft.definition.cost} Mana · {KIND_LABELS[draft.definition.kind.type]}{draft.id in edits ? " · Unsaved changes" : ""}</span></button></li>)}</ul>
+            <ul className="card-drafts-list">{listedDrafts.map((draft) => <li key={draft.id}><button className="secondary-link" aria-label={`Select ${draft.definition.name || "Unnamed Draft"}`} aria-describedby={`card-draft-summary-${draft.id}`} aria-pressed={selectedId === draft.id} onClick={() => openDraft(draft.id)}>{draft.definition.name || "Unnamed Draft"}<span id={`card-draft-summary-${draft.id}`}>{draft.definition.cost} Mana · {KIND_LABELS[draft.definition.kind.type]}{draft.id in edits ? " · Unsaved changes" : ""}</span></button></li>)}</ul>
           </>}
           <h2>Start a new Card</h2>
           <label className="workshop-field"><span>Card kind</span><select disabled={busy !== null} value={templateKind} onChange={(event) => setTemplateKind(event.target.value as CardKind["type"])}>{NEW_CARD_TEMPLATES.map((template) => <option key={template.kind.type} value={template.kind.type}>{KIND_LABELS[template.kind.type]}</option>)}</select></label>
@@ -330,19 +346,17 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
         </section>
         <section aria-label="Draft details" className="card-drafts-details">
           {selected && editing ? <>
-            <h2>{selected.definition.name || "Unnamed Draft"}</h2>
+            <h2 ref={detailsHeading} tabIndex={-1} className="card-drafts-details-heading">{selected.definition.name || "Unnamed Draft"}</h2>
             <dl className="card-drafts-stats"><div><dt>Cost</dt><dd>{selected.definition.cost} Mana</dd></div><div><dt>Rarity</dt><dd>{rarityLabel(selected.definition.rarity)}</dd></div><div><dt>Kind</dt><dd>{KIND_LABELS[selected.definition.kind.type]}</dd></div></dl>
             <CardDraftPreview definition={editing} check={check} />
             <DraftCheckSummary check={check} />
             <h3>Edit Draft</h3>
             {route.unknownView !== null ? <p role="note">This link names an unknown editor view (“{route.unknownView}”), so the Form is shown.</p> : null}
-            <div className="card-draft-views" role="tablist" aria-label="Draft editor view">
-              <button type="button" role="tab" className="secondary-link" aria-selected={view === "form"} disabled={view !== "form" && sourceProblem !== null} onClick={() => showEditor(selected.id, "form")}>Form</button>
-              <button type="button" role="tab" className="secondary-link" aria-selected={view === "source"} onClick={() => showEditor(selected.id, "source")}>Source (JSON)</button>
-            </div>
-            {view === "form"
-              ? <CardDraftEditor definition={editing} disabled={saving} onChange={editDefinition} />
-              : <CardDraftSourceEditor key={selected.id} definition={editing} disabled={saving} onChange={editDefinition} onProblem={reportSourceProblem} />}
+            <CardDraftViewTabs view={view} locked={(next) => next === "form" && sourceProblem !== null} onSelect={(next) => showEditor(selected.id, next)}>
+              {view === "form"
+                ? <CardDraftEditor definition={editing} disabled={saving} onChange={editDefinition} />
+                : <CardDraftSourceEditor key={selected.id} definition={editing} disabled={saving} onChange={editDefinition} onProblem={reportSourceProblem} />}
+            </CardDraftViewTabs>
             <div className="card-draft-actions" role="group" aria-label="Edit history">
               <button type="button" className="secondary-link" aria-keyshortcuts="Control+Z Meta+Z" disabled={historyLocked || history.past.length === 0} onClick={() => stepHistory(selected, undo)}>Undo</button>
               <button type="button" className="secondary-link" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" disabled={historyLocked || history.future.length === 0} onClick={() => stepHistory(selected, redo)}>Redo</button>

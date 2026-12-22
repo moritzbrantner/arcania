@@ -9,7 +9,7 @@
 .card-drafts-library { display: grid; align-content: start; gap: 16px; }
 .card-drafts-library h2 { margin: 0; }
 .card-drafts-list { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
-.card-drafts-list button { display: grid; gap: 4px; width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.card-drafts-list button { display: grid; gap: 4px; justify-content: start; justify-items: start; width: 100%; padding-block: 8px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .card-drafts-list button[aria-pressed="true"] { border-color: var(--gold); background: var(--panel-strong); }
 .card-drafts-list span { font-size: 0.85rem; color: var(--muted); }
 .card-drafts-search { display: grid; gap: 8px; }
@@ -43,3 +43,10 @@
 .card-revision-comparison-table thead th { color: var(--muted); font-size: 0.85rem; font-weight: 600; }
 .card-revision-comparison-table tr.changed { background: var(--panel-strong); }
 .card-revision-comparison-table tr.changed td:last-child { color: var(--gold); font-weight: 600; }
+/* Keyboard focus uses the themed muted text colour (contrast in light, dark and high-contrast themes); opening a Draft focuses its heading. */
+.card-drafts-shell :is(button, input, select, textarea, a, [tabindex]):focus-visible { outline: 3px solid var(--muted); outline-offset: 2px; }
+.card-drafts-details-heading { scroll-margin-top: 16px; }
+.card-drafts-details-heading:focus:not(:focus-visible) { outline: none; }
+@media (max-width: 760px) {
+  .card-drafts-library, .card-drafts-details { padding: 16px; }
+}
