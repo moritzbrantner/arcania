@@ -15,6 +15,7 @@ const visualIdentity: CardVisualIdentity = {
   text: emberSquireCard.text,
   artPath: null,
   artAlt: "",
+  artCrop: null,
   rarity: "basic",
   status: "resolved",
   accentClass: "basic",
@@ -41,6 +42,24 @@ describe("CardButton", () => {
     rerender(<CardButton {...props} visualIdentity={{ ...artwork, artPath: "/replacement.svg" }} />);
     expect(screen.getByRole("img", { name: "Ember Squire art" })).toHaveAttribute("src", "/replacement.svg");
     expect(emberSquireCard).toEqual(cardBefore);
+  });
+
+  it("frames custom artwork around its authored focal point", () => {
+    render(
+      <CardButton
+        card={emberSquireCard}
+        visualIdentity={{
+          ...visualIdentity, artPath: "/custom.png", artAlt: "Ember Squire art",
+          artCrop: { focusX: 0.25, focusY: 0.75, zoom: 2 },
+        }}
+        selected={false}
+        disabled={false}
+        onClick={vi.fn()}
+      />,
+    );
+    const art = screen.getByRole("img", { name: "Ember Squire art" });
+    expect(art.style.objectPosition).toBe("25% 75%");
+    expect(art.style.transform).toBe("scale(2)");
   });
 
   it("keeps unavailable cards focusable while preventing drag submission", () => {

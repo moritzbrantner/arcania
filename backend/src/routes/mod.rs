@@ -75,6 +75,19 @@ pub fn create_app(store: SqliteMatchStore) -> Router {
             post(preview_card_definition),
         )
         .route("/api/card-revisions/{card_id}", get(card_revision_history))
+        .route(
+            "/api/card-artwork",
+            get(card_artwork_library).post(upload_card_artwork),
+        )
+        .route("/api/card-artwork/{asset_id}", get(card_artwork_image))
+        .route(
+            "/api/card-artwork-identities",
+            post(create_card_artwork_identity),
+        )
+        .route(
+            "/api/card-artwork-identities/{identity_id}",
+            patch(update_card_artwork_identity),
+        )
         .route("/api/card-evidence/run", post(run_card_evidence))
         .route(
             "/api/card-transfers/{cardId}/{revision}",
@@ -432,6 +445,120 @@ async fn card_revision_history(
         }
     };
     Json(history).into_response()
+}
+
+async fn card_artwork_library(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    let profile = match required_profile_from_headers(&state, &headers) {
+        Ok(profile) => profile,
+        Err(response) => return response,
+    };
+    let mut store = state
+        .store
+        .lock()
+        .expect("store lock should not be poisoned");
+    match CardWorkshop::new(store.connection_mut()).artwork_library_for_user(profile.id) {
+        Ok(library) => Json(library).into_response(),
+        Err(error) => card_workshop_error_response(error),
+    }
+}
+
+async fn upload_card_artwork(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> impl IntoResponse {
+    let profile = match required_profile_from_headers(&state, &headers) {
+        Ok(profile) => profile,
+        Err(response) => return response,
+    };
+    let media_type = headers
+        .get(axum::http::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok());
+    let mut store = state
+        .store
+        .lock()
+        .expect("store lock should not be poisoned");
+    match CardWorkshop::new(store.connection_mut())
+        .upload_artwork_for_user(profile.id, media_type, &body)
+    {
+        Ok(asset) => Json(asset).into_response(),
+        Err(error) => card_workshop_error_response(error),
+    }
+}
+
+/// Public by unguessable asset ID, like seat links, so `<img>` can load it without a bearer token.
+async fn card_artwork_image(
+    State(state): State<SharedState>,
+    Path(asset_id): Path<String>,
+) -> impl IntoResponse {
+    let mut store = state
+        .store
+        .lock()
+        .expect("store lock should not be poisoned");
+    match crate::card_workshop::artwork::load_artwork_image(store.connection_mut(), &asset_id) {
+        Ok(Some(image)) => (
+            [
+                (axum::http::header::CONTENT_TYPE, image.media_type),
+                (
+                    axum::http::header::CACHE_CONTROL,
+                    "public, max-age=31536000, immutable",
+                ),
+                (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            ],
+            image.bytes,
+        )
+            .into_response(),
+        Ok(None) => card_workshop_error_response(crate::card_workshop::CardWorkshopError::NotFound),
+        Err(error) => card_workshop_error_response(error),
+    }
+}
+
+async fn create_card_artwork_identity(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(request): Json<crate::card_workshop::artwork::CreateCardArtworkIdentityRequest>,
+) -> impl IntoResponse {
+    let profile = match required_profile_from_headers(&state, &headers) {
+        Ok(profile) => profile,
+        Err(response) => return response,
+    };
+    let mut store = state
+        .store
+        .lock()
+        .expect("store lock should not be poisoned");
+    match CardWorkshop::new(store.connection_mut())
+        .create_artwork_identity_for_user(profile.id, request)
+    {
+        Ok(identity) => Json(identity).into_response(),
+        Err(error) => card_workshop_error_response(error),
+    }
+}
+
+async fn update_card_artwork_identity(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Path(identity_id): Path<String>,
+    Json(request): Json<crate::card_workshop::artwork::UpdateCardArtworkIdentityRequest>,
+) -> impl IntoResponse {
+    let profile = match required_profile_from_headers(&state, &headers) {
+        Ok(profile) => profile,
+        Err(response) => return response,
+    };
+    let mut store = state
+        .store
+        .lock()
+        .expect("store lock should not be poisoned");
+    match CardWorkshop::new(store.connection_mut()).update_artwork_identity_for_user(
+        profile.id,
+        &identity_id,
+        request,
+    ) {
+        Ok(identity) => Json(identity).into_response(),
+        Err(error) => card_workshop_error_response(error),
+    }
 }
 
 async fn export_card_revision(

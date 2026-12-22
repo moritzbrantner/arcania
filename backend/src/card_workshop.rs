@@ -12,6 +12,7 @@ use rune_lanes_core::{
     PublishedCardRevisionError,
 };
 
+pub mod artwork;
 pub mod evidence;
 mod pack_transfers;
 pub mod scenarios;
@@ -99,6 +100,7 @@ pub enum CardWorkshopError {
     PackTransfer(rune_lanes_core::CardPackTransferError),
     IncompatibleStoredPack(rune_lanes_core::CardPackRevisionId),
     InvalidScenario(String),
+    InvalidArtwork(String),
     Evidence(crate::ai_lab::AiLabError),
     Scenario {
         command_index: Option<u32>,
@@ -139,7 +141,9 @@ impl fmt::Display for CardWorkshopError {
             Self::InvalidPublishedRevision(error) => error.fmt(formatter),
             Self::Transfer(error) => error.fmt(formatter),
             Self::PackTransfer(error) => error.fmt(formatter),
-            Self::InvalidScenario(error) => formatter.write_str(error),
+            Self::InvalidScenario(error) | Self::InvalidArtwork(error) => {
+                formatter.write_str(error)
+            }
             Self::Evidence(error) => error.fmt(formatter),
             Self::Scenario {
                 command_index,
@@ -595,10 +599,15 @@ fn read_draft_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<CardDraft> {
 }
 
 fn new_custom_catalog_id() -> String {
+    random_hex_id("custom-")
+}
+
+/// `prefix` followed by 24 random bytes as lowercase hex.
+fn random_hex_id(prefix: &str) -> String {
     let mut bytes = [0_u8; 24];
     UnwrapErr(SysRng).fill_bytes(&mut bytes);
-    let mut id = String::with_capacity("custom-".len() + bytes.len() * 2);
-    id.push_str("custom-");
+    let mut id = String::with_capacity(prefix.len() + bytes.len() * 2);
+    id.push_str(prefix);
     for byte in bytes {
         id.push_str(&format!("{byte:02x}"));
     }
@@ -643,5 +652,6 @@ pub fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     )?;
     transfers::migrate(connection)?;
     pack_transfers::migrate(connection)?;
+    artwork::migrate(connection)?;
     Ok(())
 }
