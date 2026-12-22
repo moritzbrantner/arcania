@@ -11,7 +11,7 @@ import type {
   HeroType,
 } from "./types";
 import { HERO_OPTIONS } from "./heroes";
-import type { CardArtworkCatalog } from "./cardArtworkCatalog";
+import type { ArtworkCrop, CardArtworkCatalog } from "./cardArtworkCatalog";
 
 export type VisualIdentityStatus = "resolved" | "legacyNameFallback" | "unknown";
 
@@ -25,6 +25,8 @@ export type CardVisualIdentity = {
   text: string;
   artPath: string | null;
   artAlt: string;
+  /** Authored crop of custom artwork; null keeps the default centered cover fit. */
+  artCrop: ArtworkCrop | null;
   accentClass: Rarity;
 };
 
@@ -88,8 +90,9 @@ export function createMatchVisualCatalog(
           return cardVisualFromSource(card, null);
         }
         const resolved = artworkCatalog?.resolve(artwork.cardRevision, artwork.visualIdentityId);
-        const artPath = resolved?.status === "resolved" ? browserRoutePath(resolved.artPath) : null;
-        return cardVisualFromSource(card, artPath);
+        return resolved?.status === "resolved"
+          ? cardVisualFromSource(card, browserRoutePath(resolved.artPath), resolved.crop)
+          : cardVisualFromSource(card, null);
       }
       const templateMatch = byTemplateId.get(card.templateId);
       if (templateMatch) {
@@ -145,6 +148,7 @@ export function createMatchVisualCatalog(
 function cardVisualFromSource(
   card: Card | CatalogCard | CardSummary,
   artPath: string | null,
+  artCrop: ArtworkCrop | null = null,
 ): CardVisualIdentity {
   return {
     status: artPath === null ? "unknown" : "resolved",
@@ -156,6 +160,7 @@ function cardVisualFromSource(
     text: textFromSource(card),
     artPath,
     artAlt: artPath === null ? `${card.name} art unavailable` : `${card.name} art`,
+    artCrop: artPath === null ? null : artCrop,
     accentClass: card.rarity,
   };
 }
@@ -174,6 +179,7 @@ function cardVisualFromCatalog(
     text: card.text,
     artPath: browserRoutePath(card.artPath),
     artAlt: `${card.name} art`,
+    artCrop: null,
     accentClass: card.rarity,
   };
 }

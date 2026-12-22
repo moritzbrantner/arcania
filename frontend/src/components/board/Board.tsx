@@ -10,6 +10,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { artworkCropStyle } from "../../cardArtworkCatalog";
 import type {
   CSSProperties,
   DragEvent as ReactDragEvent,
@@ -830,13 +831,15 @@ export function CardButton({
       onDragEnd={onDragEnd}
     >
       {showArtwork ? (
-        <img
-          key={artPath}
-          className="card-button-art"
-          src={artPath}
-          alt={visualIdentity.artAlt}
-          onError={() => setFailedArtPath(artPath)}
-        />
+        <span className="card-button-art">
+          <img
+            key={artPath}
+            src={artPath}
+            alt={visualIdentity.artAlt}
+            style={visualIdentity.artCrop ? artworkCropStyle(visualIdentity.artCrop) : undefined}
+            onError={() => setFailedArtPath(artPath)}
+          />
+        </span>
       ) : null}
       <span className="card-cost">{card.cost}</span>
       <strong>{card.name}</strong>

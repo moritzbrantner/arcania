@@ -296,8 +296,16 @@ The player-facing presentation that makes a Card, Unit, or Hero recognizable acr
 _Avoid_: skin, cosmetic data, asset lookup
 
 **Card artwork identity**:
-A named artwork choice for one exact published Card revision. Several Card artwork identities can represent the same revision without changing Card interactions.
+A named artwork choice for one exact published Card revision: an artwork asset (or none) and its crop. Several Card artwork identities can represent the same revision without changing Card interactions.
 _Avoid_: artwork revision, gameplay skin
+
+**Artwork crop**:
+The focal point that stays in view when artwork fills a Card frame, and the zoom around it.
+_Avoid_: art offset, thumbnail
+
+**Managed artwork asset**:
+An image an Account uploaded for its Card artwork identities, as opposed to built-in Card art.
+_Avoid_: avatar upload, texture
 
 **Targeting indicator**:
 A presentation-only board visual that shows the source, primary target, and optional affected footprint of a selected or queued attack or Spell.

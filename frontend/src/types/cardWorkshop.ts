@@ -1,4 +1,5 @@
 import type { CardRevisionId, CatalogCard } from "./index";
+import type { CardArtworkAsset, CardArtworkIdentity } from "../cardArtworkCatalog";
 
 export type CardDefinition = Pick<CatalogCard, "id" | "name" | "rarity" | "cost" | "text" | "kind"> & {
   taxonomy?: { faction?: string; element?: string; traits?: string[]; families?: string[] };
@@ -41,4 +42,10 @@ export type CardRevisionHistory = { cardId: string; revisions: PublishedCardRevi
 export type CardRevisionTransfer = {
   schemaVersion: 1;
   revision: { id: CardRevisionId; definition: CardDefinition };
+};
+
+/** `GET /api/card-artwork`: the Account's uploaded assets and Card artwork identities (a `CardArtworkCatalogData`). */
+export type CardArtworkLibrary = {
+  assets: CardArtworkAsset[];
+  identities: CardArtworkIdentity[];
 };
