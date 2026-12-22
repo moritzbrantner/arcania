@@ -12,6 +12,9 @@
 .card-drafts-list button { display: grid; gap: 4px; width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .card-drafts-list button[aria-pressed="true"] { border-color: var(--gold); background: var(--panel-strong); }
 .card-drafts-list span { font-size: 0.85rem; color: var(--muted); }
+.card-drafts-search { display: grid; gap: 8px; }
+.card-drafts-search p, .card-drafts-search ul { margin: 0; overflow-wrap: anywhere; }
+.card-drafts-search-help { font-size: 0.85rem; color: var(--muted); }
 .card-drafts-details h2, .card-drafts-details p, .card-drafts-details li { overflow-wrap: anywhere; }
 .card-drafts-stats { display: flex; flex-wrap: wrap; gap: 24px; }
 .card-drafts-stats dt { color: var(--muted); font-size: 0.85rem; }

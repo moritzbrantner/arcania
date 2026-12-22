@@ -614,6 +614,29 @@ test("the Card Workshop URL restores the selected Draft and editor tab, follows 
   await expect(details.getByRole("heading", { name: "Existing Guardian" })).toBeVisible();
 });
 
+test("mechanic-aware Library search filters Drafts, survives reload and explains invalid syntax", async ({ page }) => {
+  const state = await mockDraftApi(page);
+  state.drafts.push({ ...structuredClone(existingDraft), id: 12, definition: {
+    id: "custom-spell", name: "Ember Volley", rarity: "advanced", cost: 3, text: "Burns a target.",
+    kind: { type: "spell", range: 3, priority: 4, effect: { type: "damage", amount: 2 } }, taxonomy: { element: "fire" },
+  } as never });
+  await page.goto("/workshop/cards");
+  const library = page.getByRole("region", { name: "Account Drafts" });
+  const search = library.getByRole("searchbox", { name: "Search Drafts" });
+  await search.fill("effect:damage range>=2 tag:fire");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/q=effect%3Adamage\+range%3E%3D2\+tag%3Afire/);
+  await expect(library.getByRole("button", { name: "Select Ember Volley" })).toBeVisible();
+  await expect(library.getByRole("button", { name: "Select Existing Guardian" })).toHaveCount(0);
+  await page.reload();
+  await expect(search).toHaveValue("effect:damage range>=2 tag:fire");
+  await expect(library.getByRole("status")).toHaveText("Showing 1 of 2 Drafts.");
+  await search.fill("trigger:onPlay");
+  await search.press("Enter");
+  await expect(library.getByRole("alert")).toContainText("trigger: cannot be searched");
+  await expect(library.getByRole("button", { name: /^Select / })).toHaveCount(2);
+});
+
 function definitionText(definition: unknown) {
   return JSON.stringify(definition, null, 2);
 }
