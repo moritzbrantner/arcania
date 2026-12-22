@@ -59,6 +59,7 @@ pub(crate) fn card_workshop_error_response(error: CardWorkshopError) -> axum::re
         | CardWorkshopError::PublishedCardIdImmutable { .. } => StatusCode::CONFLICT,
         CardWorkshopError::InvalidDefinition { .. }
         | CardWorkshopError::InvalidScenario(_)
+        | CardWorkshopError::InvalidArtwork(_)
         | CardWorkshopError::InvalidPublishedRevision(_) => StatusCode::BAD_REQUEST,
         CardWorkshopError::Scenario {
             error: rune_lanes_core::event_sourcing::EventSourcingError::Rule(_),

@@ -3116,11 +3116,19 @@ h1 {
 }
 
 .card-button-art {
+  display: block;
+  overflow: hidden;
   width: calc(100% + 24px);
   height: 76px;
   margin: -16px -12px 2px;
-  object-fit: cover;
   background: #111412;
+}
+
+.card-button-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .card-button.artwork-fallback .card-text {

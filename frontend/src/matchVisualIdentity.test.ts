@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCardArtworkCatalog } from "./cardArtworkCatalog";
+import { CENTERED_ARTWORK_CROP, createCardArtworkCatalog } from "./cardArtworkCatalog";
 import { createMatchVisualCatalog } from "./matchVisualIdentity";
 import type {
   Card,
@@ -9,6 +9,8 @@ import type {
   Hero,
   HeroType,
 } from "./types";
+
+const look = { name: "Card art", crop: CENTERED_ARTWORK_CROP };
 
 const emberSquire = {
   id: "ember-squire",
@@ -57,10 +59,10 @@ describe("createMatchVisualCatalog", () => {
     const other = { cardId: "other-card", revision: 1 };
     const prepared = createCardArtworkCatalog({
       identities: [
-        { id: "valid", cardRevision: revision, artworkAssetId: "art" },
-        { id: "other", cardRevision: other, artworkAssetId: "art" },
-        { id: "missing", cardRevision: revision, artworkAssetId: "unavailable" },
-        { id: "absent", cardRevision: revision, artworkAssetId: null },
+        { id: "valid", cardRevision: revision, artworkAssetId: "art", ...look },
+        { id: "other", cardRevision: other, artworkAssetId: "art", ...look },
+        { id: "missing", cardRevision: revision, artworkAssetId: "unavailable", ...look },
+        { id: "absent", cardRevision: revision, artworkAssetId: null, ...look },
       ], assets: [{ id: "art", path: "/card-art/stoneguard.svg" }],
     }, [revision, other]);
     if (!prepared.ok) {
@@ -94,8 +96,8 @@ describe("createMatchVisualCatalog", () => {
     const revision = { cardId: "custom-squire", revision: 1 };
     const prepared = createCardArtworkCatalog({
       identities: [
-        { id: "original", cardRevision: revision, artworkAssetId: "red" },
-        { id: "alternate", cardRevision: revision, artworkAssetId: "blue" },
+        { id: "original", cardRevision: revision, artworkAssetId: "red", ...look },
+        { id: "alternate", cardRevision: revision, artworkAssetId: "blue", ...look },
       ],
       assets: [
         { id: "red", path: "/card-art/ember-squire.svg" },

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createCardArtworkCatalog } from "./cardArtworkCatalog";
+import { artworkCropStyle, createCardArtworkCatalog } from "./cardArtworkCatalog";
 
 const revision = { cardId: "ember-squire", revision: 1 };
+const look = { name: "Ember art", crop: { focusX: 0.5, focusY: 0.5, zoom: 1 } };
 const data = {
   identities: [
-    { id: "ember-original", cardRevision: revision, artworkAssetId: "original" },
-    { id: "ember-alternate", cardRevision: revision, artworkAssetId: "alternate" },
+    { id: "ember-original", cardRevision: revision, artworkAssetId: "original", ...look },
+    { id: "ember-alternate", cardRevision: revision, artworkAssetId: "alternate", ...look },
   ],
   assets: [
     { id: "original", path: "/card-art/ember-squire.svg" },
@@ -24,6 +25,7 @@ describe("Card artwork catalog", () => {
     source.assets[0].path = "/mutated-input.svg";
     source.identities[0].cardRevision.revision = 9;
     source.identities[0].artworkAssetId = "alternate";
+    source.identities[0].crop.zoom = 3;
     known[0].revision = 10;
     const exported = prepared.catalog.toJSON();
     const exportedAsset = exported.assets.find((asset) => asset.id === "original");
@@ -38,7 +40,7 @@ describe("Card artwork catalog", () => {
     Object.assign(resolved.cardRevision, { revision: 12 });
     expect(prepared.catalog.resolve(revision, "ember-original")).toEqual({
       status: "resolved", visualIdentityId: "ember-original", cardRevision: revision,
-      artPath: "/card-art/ember-squire.svg",
+      artPath: "/card-art/ember-squire.svg", crop: look.crop,
     });
     expect(prepared.catalog.toJSON()).toEqual(data);
   });
@@ -47,11 +49,11 @@ describe("Card artwork catalog", () => {
     const inputs: unknown[] = [
       null, [], {}, { identities: {}, assets: [] },
       { ...data, definition: { cost: 99 } },
-      { ...data, identities: [{ id: "", cardRevision: revision, artworkAssetId: null }] },
-      { ...data, identities: [{ id: "art", cardRevision: { ...revision, revision: 0 }, artworkAssetId: null }] },
-      { ...data, identities: [{ id: "art", cardRevision: { ...revision, revision: 1.5 }, artworkAssetId: null }] },
-      { ...data, identities: [{ id: "art", cardRevision: { ...revision, revision: 4294967296 }, artworkAssetId: null }] },
-      { ...data, identities: [{ id: "art", cardRevision: { ...revision, cardId: "" }, artworkAssetId: null }] },
+      { ...data, identities: [{ id: "", cardRevision: revision, artworkAssetId: null, ...look }] },
+      { ...data, identities: [{ id: "art", cardRevision: { ...revision, revision: 0 }, artworkAssetId: null, ...look }] },
+      { ...data, identities: [{ id: "art", cardRevision: { ...revision, revision: 1.5 }, artworkAssetId: null, ...look }] },
+      { ...data, identities: [{ id: "art", cardRevision: { ...revision, revision: 4294967296 }, artworkAssetId: null, ...look }] },
+      { ...data, identities: [{ id: "art", cardRevision: { ...revision, cardId: "" }, artworkAssetId: null, ...look }] },
       { ...data, identities: [{ id: "art", cardRevision: revision, artworkAssetId: 12 }] },
       { ...data, identities: [{ id: "art", cardRevision: revision, artworkAssetId: null, cost: 99 }] },
       { identities: [], assets: [{ id: "asset", path: " " }] },
@@ -71,7 +73,7 @@ describe("Card artwork catalog", () => {
 
   it("rejects duplicate visual and asset identities without silently overwriting either", () => {
     const result = createCardArtworkCatalog({
-      identities: [...data.identities, { id: "ember-original", cardRevision: revision, artworkAssetId: "alternate" }],
+      identities: [...data.identities, { id: "ember-original", cardRevision: revision, artworkAssetId: "alternate", ...look }],
       assets: [...data.assets, { id: "original", path: "/different.svg" }],
     }, [revision]);
     expect(result).toEqual({ ok: false, errors: [
@@ -84,7 +86,7 @@ describe("Card artwork catalog", () => {
     const unknown = { cardId: "ember-squire", revision: 2 };
     const result = createCardArtworkCatalog({
       assets: data.assets,
-      identities: [{ id: "ember-original", artworkAssetId: "original", cardRevision: unknown }],
+      identities: [{ id: "ember-original", artworkAssetId: "original", cardRevision: unknown, ...look }],
     }, [revision]);
     expect(result).toEqual({ ok: false, errors: [{
       code: "unknownRevision", visualIdentityId: "ember-original", cardRevision: unknown,
@@ -96,8 +98,8 @@ describe("Card artwork catalog", () => {
       ...data,
       identities: [
         ...data.identities,
-        { id: "missing-art", cardRevision: revision, artworkAssetId: "unavailable" },
-        { id: "no-art", cardRevision: revision, artworkAssetId: null },
+        { id: "missing-art", cardRevision: revision, artworkAssetId: "unavailable", ...look },
+        { id: "no-art", cardRevision: revision, artworkAssetId: null, ...look },
       ],
     }, [revision]);
     if (!prepared.ok) {
@@ -127,11 +129,11 @@ describe("Card artwork catalog", () => {
     const alternate = prepared.catalog.resolve(revision, "ember-alternate");
     expect(original).toEqual({
       status: "resolved", visualIdentityId: "ember-original", cardRevision: revision,
-      artPath: "/card-art/ember-squire.svg",
+      artPath: "/card-art/ember-squire.svg", crop: look.crop,
     });
     expect(alternate).toEqual({
       status: "resolved", visualIdentityId: "ember-alternate", cardRevision: revision,
-      artPath: "/card-art/ember-squire-alternate.svg",
+      artPath: "/card-art/ember-squire-alternate.svg", crop: look.crop,
     });
     expect(prepared.catalog.toJSON()).toEqual(data);
     const restored = createCardArtworkCatalog(JSON.parse(JSON.stringify(prepared.catalog)), [revision]);
@@ -140,5 +142,28 @@ describe("Card artwork catalog", () => {
       throw new Error("serialized catalog should prepare");
     }
     expect(restored.catalog.resolve(revision, "ember-alternate")).toEqual(alternate);
+  });
+
+  it("rejects crops outside the artwork or zoom bounds and missing names", () => {
+    for (const identity of [
+      { id: "art", cardRevision: revision, artworkAssetId: null, name: "Art", crop: { focusX: -0.1, focusY: 0.5, zoom: 1 } },
+      { id: "art", cardRevision: revision, artworkAssetId: null, name: "Art", crop: { focusX: 0.5, focusY: 1.1, zoom: 1 } },
+      { id: "art", cardRevision: revision, artworkAssetId: null, name: "Art", crop: { focusX: 0.5, focusY: 0.5, zoom: 0.5 } },
+      { id: "art", cardRevision: revision, artworkAssetId: null, name: "Art", crop: { focusX: 0.5, focusY: 0.5, zoom: 4.5 } },
+      { id: "art", cardRevision: revision, artworkAssetId: null, name: "Art", crop: { focusX: 0.5, focusY: 0.5 } },
+      { id: "art", cardRevision: revision, artworkAssetId: null, name: " ", crop: look.crop },
+      { id: "art", cardRevision: revision, artworkAssetId: null, crop: look.crop },
+    ]) {
+      expect(createCardArtworkCatalog({ identities: [identity], assets: [] }, [revision]).ok).toBe(false);
+    }
+  });
+
+  it("keeps the focal point in view and zooms around it", () => {
+    expect(artworkCropStyle({ focusX: 0.5, focusY: 0.5, zoom: 1 })).toEqual({
+      objectPosition: "50% 50%", transformOrigin: "50% 50%",
+    });
+    expect(artworkCropStyle({ focusX: 0.123, focusY: 1, zoom: 2.5 })).toEqual({
+      objectPosition: "12.3% 100%", transformOrigin: "12.3% 100%", transform: "scale(2.5)",
+    });
   });
 });
