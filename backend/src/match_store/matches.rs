@@ -195,6 +195,21 @@ impl SqliteMatchStore {
             .optional()
             .map_err(MatchStoreError::from)
     }
+
+    /// The owner of a Solo match, or `None` when `id` is missing or a Shared match.
+    pub fn solo_match_owner_user_id(
+        &self,
+        id: &str,
+    ) -> Result<Option<Option<i64>>, MatchStoreError> {
+        self.connection
+            .query_row(
+                "SELECT owner_user_id FROM matches WHERE id = ?1 AND mode = 'solo'",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(MatchStoreError::from)
+    }
 }
 
 /// Records the start of a new match: replay frame 0 and the genesis event, in the caller's

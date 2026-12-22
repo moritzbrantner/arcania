@@ -23,11 +23,11 @@ impl<'a> MatchAccess<'a> {
     }
 
     pub fn can_load_match(&self, actor: &Actor, match_id: &str) -> bool {
-        self.account_can_access_owned_match(actor, match_id)
+        self.actor_can_access_solo_match(actor, match_id)
     }
 
     pub fn can_apply_solo_action(&self, actor: &Actor, match_id: &str) -> bool {
-        self.account_can_access_owned_match(actor, match_id)
+        self.actor_can_access_solo_match(actor, match_id)
     }
 
     pub fn list_profile_matches(
@@ -37,8 +37,10 @@ impl<'a> MatchAccess<'a> {
         self.store.list_profile_matches(user_id)
     }
 
-    fn account_can_access_owned_match(&self, actor: &Actor, match_id: &str) -> bool {
-        match self.store.match_owner_user_id(match_id) {
+    /// The match-id routes show and play a match as `Side::Player`, so they only serve Solo
+    /// matches. A Shared match has no owner, but its state and actions belong to its seat links.
+    fn actor_can_access_solo_match(&self, actor: &Actor, match_id: &str) -> bool {
+        match self.store.solo_match_owner_user_id(match_id) {
             Ok(Some(Some(owner_user_id))) => {
                 matches!(actor, Actor::Account { user_id } if *user_id == owner_user_id)
             }
