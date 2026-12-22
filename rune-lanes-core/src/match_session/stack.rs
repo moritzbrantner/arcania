@@ -1,7 +1,7 @@
 use super::{
-    ActionTarget, Building, BuildingEffect, CardKind, CardSummary, HexCoord, MatchError,
-    MatchState, Phase, RecordedReplayFrame, ReplayEvent, Side, SpellEffect, StackAction, StackItem,
-    StatBonus, Team, card_interactions,
+    ActionTarget, Building, BuildingEffect, CardKind, CardSummary, EffectCondition, HexCoord,
+    MatchError, MatchState, Phase, RecordedReplayFrame, ReplayEvent, Side, SpellEffect,
+    StackAction, StackItem, StatBonus, Team, card_interactions,
 };
 
 impl MatchState {
@@ -278,24 +278,75 @@ impl MatchState {
         }
 
         // Legality above covers malformed sequences, so only bounded flat steps run here.
-        let steps = effect
-            .bounded_sequence_steps()
-            .unwrap_or(std::slice::from_ref(effect));
-        for step in steps {
-            let step_target_id = if card_interactions::is_targeted_step(step) {
-                target_id
-            } else {
-                &caster_hero_id
-            };
+        let Some(steps) = effect.bounded_sequence_steps() else {
             self.resolve_spell_step(
                 side,
                 &card.name,
-                step,
+                effect,
                 *range,
-                step_target_id,
+                target_id,
                 frames,
                 action_index,
             );
+            return;
+        };
+        for (index, step) in steps.iter().enumerate() {
+            if let Some(condition) = step.condition
+                && !self.effect_condition_holds(condition, target_id, target.is_hero)
+            {
+                self.log.insert(
+                    0,
+                    format!(
+                        "{} step {} skipped: condition not met.",
+                        card.name,
+                        index + 1
+                    ),
+                );
+                continue;
+            }
+            self.resolve_spell_step(
+                side,
+                &card.name,
+                &step.effect,
+                *range,
+                card_interactions::step_target_id(step, target_id, &caster_hero_id),
+                frames,
+                action_index,
+            );
+        }
+    }
+
+    /// Checks a step condition against the chosen target as it is now, after
+    /// the steps before it resolved. `chosen_is_hero` is the target's class when
+    /// the Spell resolved, which stays known after it leaves the board.
+    fn effect_condition_holds(
+        &self,
+        condition: EffectCondition,
+        chosen_id: &str,
+        chosen_is_hero: bool,
+    ) -> bool {
+        match condition {
+            EffectCondition::TargetIsHero | EffectCondition::TargetIsUnit => {
+                condition.admits_target_class(chosen_is_hero)
+            }
+            EffectCondition::TargetDestroyed => self.piece_view(chosen_id).is_none(),
+            EffectCondition::TargetDamaged => {
+                let hero = self
+                    .participants()
+                    .into_iter()
+                    .find(|participant| {
+                        !participant.knocked_out && participant.hero.id == chosen_id
+                    })
+                    .map(|participant| participant.hero.hp < participant.hero.max_hp);
+                hero.or_else(|| {
+                    self.board
+                        .units
+                        .iter()
+                        .find(|unit| unit.id == chosen_id)
+                        .map(|unit| unit.armor < unit.max_armor)
+                })
+                .unwrap_or(false)
+            }
         }
     }
 

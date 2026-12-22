@@ -20,7 +20,9 @@ mod stack;
 mod turn_flow;
 mod turn_rules;
 mod types;
-pub(crate) use card_interactions::sequence_has_reachable_target;
+pub(crate) use card_interactions::{
+    effect_can_target_caster_hero, sequence_has_reachable_target, step_condition_is_reachable,
+};
 pub use replay::*;
 pub use types::*;
 pub(crate) use types::{DestroyedUnit, PieceView, StatBonus};

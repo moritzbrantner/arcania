@@ -1,4 +1,5 @@
 import type { CardRevisionId, CatalogCard } from "./index";
+import type { CardArtworkAsset, CardArtworkIdentity } from "../cardArtworkCatalog";
 
 export type CardDefinition = Pick<CatalogCard, "id" | "name" | "rarity" | "cost" | "text" | "kind"> & {
   taxonomy?: { faction?: string; element?: string; traits?: string[]; families?: string[] };
@@ -9,7 +10,8 @@ export type CardDefinitionValidationError =
   | { code: "blankName" }
   | { code: "invalidTaxonomyTag" | "duplicateTaxonomyTag"; field: string; value: string }
   | { code: "negativeValue" | "nonPositiveValue"; field: string; value: number }
-  | { code: "zeroValue" | "emptyStatChange" | "emptyEffectSequence" | "nestedEffectSequence" | "incompatibleEffectSteps"; field: string }
+  | { code: "zeroValue" | "emptyStatChange" | "emptyEffectSequence" | "nestedEffectSequence" | "incompatibleEffectSteps"
+      | "illegalStepSelector" | "unreachableStepCondition"; field: string }
   | { code: "tooManyEffectSteps"; field: string; max: number };
 
 /** Core check of an unsaved definition; mechanical text is present only for a valid (executable) definition. */
@@ -40,4 +42,10 @@ export type CardRevisionHistory = { cardId: string; revisions: PublishedCardRevi
 export type CardRevisionTransfer = {
   schemaVersion: 1;
   revision: { id: CardRevisionId; definition: CardDefinition };
+};
+
+/** `GET /api/card-artwork`: the Account's uploaded assets and Card artwork identities (a `CardArtworkCatalogData`). */
+export type CardArtworkLibrary = {
+  assets: CardArtworkAsset[];
+  identities: CardArtworkIdentity[];
 };

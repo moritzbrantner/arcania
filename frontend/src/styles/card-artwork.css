@@ -1,0 +1,21 @@
+.card-artwork-section { display: grid; gap: 12px; margin-top: 24px; }
+.card-artwork-section h3, .card-artwork-studio h4 { margin: 0; }
+.card-artwork-section > p { margin: 0; color: var(--muted); }
+.card-artwork-section > button { justify-self: start; }
+.card-artwork-studio { display: grid; gap: 12px; }
+.card-artwork-crop { display: grid; gap: 10px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.card-artwork-crop:disabled { opacity: 0.6; }
+.card-artwork-crop input[type="range"] { width: 100%; }
+.card-artwork-crop > button { justify-self: start; }
+.card-artwork-focus { justify-self: start; width: min(100%, 320px); margin: 0; }
+.card-artwork-focus-image { position: relative; display: block; }
+.card-artwork-focus img { display: block; width: 100%; height: auto; image-rendering: auto; cursor: crosshair; background: #111412; }
+.card-artwork-focus figcaption { font-size: 0.85rem; color: var(--muted); }
+.card-artwork-focus-marker {
+  position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 2px solid var(--gold);
+  border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6); pointer-events: none;
+}
+.card-artwork-frame { display: grid; gap: 8px; justify-items: start; margin: 0; }
+.card-artwork-frame .card-button { margin-left: 0; }
+.card-artwork-frame figcaption { font-size: 0.85rem; color: var(--muted); }
+.card-artwork-hint { margin: 0; color: var(--muted); }

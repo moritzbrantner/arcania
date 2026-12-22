@@ -11,6 +11,7 @@ import { CardDraftEditor, CardDraftSourceEditor, stepNumericField } from "./Card
 import { focusedNumericField, NUMBER_STEP_LARGE, useCardWorkshopShortcuts } from "./cardWorkshopShortcuts";
 import { CardDraftPreview, DraftCheckSummary, KIND_LABELS, useDraftCheck } from "./CardDraftPreview";
 import { CardRevisionComparison } from "./CardRevisionComparison";
+import { CardArtworkSection } from "./CardArtworkStudio";
 import { clearDraftAutosave, recoverDraftAutosaves, writeDraftAutosave } from "./cardDraftAutosave";
 import { CardDraftViewTabs } from "./CardDraftViewTabs";
 import { EMPTY_HISTORY, recordEdit, redo, undo, type DraftHistory } from "./cardDraftHistory";
@@ -371,6 +372,7 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
             {selectedFeedback?.status === "error" ? <p role="alert">Draft was not saved: {selectedFeedback.message} Your unsaved edits are kept.</p> : null}
             {conflictMessage !== null ? <div role="alert"><p>This Draft changed elsewhere: {conflictMessage} Your unsaved edits are kept.</p><button className="secondary-link" disabled={saving} onClick={() => void loadLatest(selected)}>Load latest saved version</button></div> : null}
             <CardRevisionComparison cardId={selected.definition.id} definition={editing} dirty={dirty} draftRulesText={check.status === "checked" && check.validationErrors.length === 0 ? check.mechanicalText : null} sourceRevision={selected.sourceRevision} />
+            <CardArtworkSection cardId={selected.definition.id} systemCards={state.officialCards} />
           </> : <MissingDraftMessage route={routeDraft} hasDrafts={drafts.length > 0} />}
         </section>
       </div> : null}

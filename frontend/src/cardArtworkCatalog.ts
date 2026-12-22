@@ -1,9 +1,21 @@
 import type { CardRevisionId } from "./types/cards";
 
+/** Artwork crop inside the Card frame: the focal point (0..1 on both axes) stays visible and anchors the zoom. */
+export type ArtworkCrop = {
+  readonly focusX: number;
+  readonly focusY: number;
+  readonly zoom: number;
+};
+
+export const CENTERED_ARTWORK_CROP: ArtworkCrop = { focusX: 0.5, focusY: 0.5, zoom: 1 };
+export const MAX_ARTWORK_ZOOM = 4;
+
 export type CardArtworkIdentity = {
   readonly id: string;
+  readonly name: string;
   readonly cardRevision: CardRevisionId;
   readonly artworkAssetId: string | null;
+  readonly crop: ArtworkCrop;
 };
 
 export type CardArtworkAsset = {
@@ -22,6 +34,7 @@ export type CardArtworkResolution =
       readonly visualIdentityId: string;
       readonly cardRevision: CardRevisionId;
       readonly artPath: string;
+      readonly crop: ArtworkCrop;
     }
   | {
       readonly status: "fallback";
@@ -131,6 +144,7 @@ export function createCardArtworkCatalog(
           visualIdentityId: identity.id,
           cardRevision: { ...cardRevision },
           artPath: asset.path,
+          crop: { ...identity.crop },
         };
       },
       toJSON() {
@@ -138,6 +152,7 @@ export function createCardArtworkCatalog(
           identities: Array.from(identities.values(), (identity) => ({
             ...identity,
             cardRevision: { ...identity.cardRevision },
+            crop: { ...identity.crop },
           })),
           assets: Array.from(assets.values(), (asset) => ({ ...asset })),
         };
@@ -170,11 +185,17 @@ function parseCatalog(
     const path = `identities[${index}]`;
     if (
       !isRecord(value)
-      || !hasExactKeys(value, ["id", "cardRevision", "artworkAssetId"])
+      || !hasExactKeys(value, ["id", "name", "cardRevision", "artworkAssetId", "crop"])
       || !isNonBlankString(value.id)
+      || !isNonBlankString(value.name)
       || (value.artworkAssetId !== null && !isNonBlankString(value.artworkAssetId))
     ) {
-      invalidInput(errors, path, "Expected an identity ID, exact Card revision and artwork asset ID or null.");
+      invalidInput(errors, path, "Expected an identity ID, name, exact Card revision, artwork asset ID or null, and crop.");
+      continue;
+    }
+    const crop = parseCrop(value.crop);
+    if (crop === null) {
+      invalidInput(errors, `${path}.crop`, `Expected a focal point between 0 and 1 and zoom between 1 and ${MAX_ARTWORK_ZOOM}.`);
       continue;
     }
     const reference = value.cardRevision;
@@ -192,8 +213,10 @@ function parseCatalog(
     }
     identities.push({
       id: value.id,
+      name: value.name,
       cardRevision: { cardId: reference.cardId, revision: reference.revision },
       artworkAssetId: value.artworkAssetId,
+      crop,
     });
   }
   for (const [index, value] of rawAssets.entries()) {
@@ -212,6 +235,32 @@ function parseCatalog(
     return null;
   }
   return { identities, assets };
+}
+
+function parseCrop(value: unknown): ArtworkCrop | null {
+  if (!isRecord(value) || !hasExactKeys(value, ["focusX", "focusY", "zoom"])) {
+    return null;
+  }
+  const { focusX, focusY, zoom } = value;
+  const within = (number: unknown, min: number, max: number): number is number =>
+    typeof number === "number" && number >= min && number <= max;
+  return within(focusX, 0, 1) && within(focusY, 0, 1) && within(zoom, 1, MAX_ARTWORK_ZOOM)
+    ? { focusX, focusY, zoom }
+    : null;
+}
+
+/** CSS that keeps the focal point of cover-fitted artwork in view and zooms around it. */
+export function artworkCropStyle(crop: ArtworkCrop): { objectPosition: string; transformOrigin: string; transform?: string } {
+  const position = `${round(crop.focusX * 100)}% ${round(crop.focusY * 100)}%`;
+  return {
+    objectPosition: position,
+    transformOrigin: position,
+    ...(crop.zoom === 1 ? {} : { transform: `scale(${round(crop.zoom)})` }),
+  };
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

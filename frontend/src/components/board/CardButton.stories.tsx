@@ -1,16 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { createCardArtworkCatalog } from "../../cardArtworkCatalog";
+import { CENTERED_ARTWORK_CROP, createCardArtworkCatalog } from "../../cardArtworkCatalog";
 import { createMatchVisualCatalog } from "../../matchVisualIdentity";
 import { emberSquireCard } from "../board.fixtures";
 import { CardButton } from "./Board";
 
 const revision = { cardId: emberSquireCard.templateId, revision: 1 };
+const look = { name: "Ember art", crop: CENTERED_ARTWORK_CROP };
 const prepared = createCardArtworkCatalog({
   identities: [
-    { id: "original", cardRevision: revision, artworkAssetId: "red" },
-    { id: "alternate", cardRevision: revision, artworkAssetId: "blue" },
-    { id: "missing", cardRevision: revision, artworkAssetId: "unavailable" },
+    { id: "original", cardRevision: revision, artworkAssetId: "red", ...look },
+    { id: "alternate", cardRevision: revision, artworkAssetId: "blue", ...look },
+    { id: "missing", cardRevision: revision, artworkAssetId: "unavailable", ...look },
   ],
   assets: [
     { id: "red", path: "/card-art/ember-squire.svg" },

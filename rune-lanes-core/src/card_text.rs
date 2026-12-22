@@ -7,7 +7,8 @@ use serde::Serialize;
 
 use crate::card_definitions::{CardDefinition, CardDefinitionValidationError};
 use crate::match_session::{
-    BuffTargetPolicy, BuildingEffect, CardKind, ItemActiveEffect, ItemPassiveEffect, SpellEffect,
+    BuffTargetPolicy, BuildingEffect, CardKind, EffectCondition, EffectStep, EffectTargetSelector,
+    ItemActiveEffect, ItemPassiveEffect, SpellEffect,
 };
 
 /// What an editor may show for a definition before it is saved: the core's
@@ -118,18 +119,58 @@ fn spell_effect_text(effect: &SpellEffect) -> String {
             .iter()
             .enumerate()
             .map(|(index, step)| {
-                let text = spell_effect_text(step);
-                if index == 0 {
-                    return text;
-                }
-                let mut chars = text.chars();
-                chars.next().map_or(text.clone(), |first| {
-                    format!("Then {}{}", first.to_ascii_lowercase(), chars.as_str())
-                })
+                let text = effect_step_text(step);
+                let lead = match (index, step.condition) {
+                    (0, None) => return text,
+                    (0, Some(condition)) => condition_text(condition).to_string(),
+                    (_, None) => "Then".to_string(),
+                    (_, Some(condition)) => {
+                        format!("Then, {}", lowercase_first(condition_text(condition)))
+                    }
+                };
+                let separator = if step.condition.is_some() { ", " } else { " " };
+                format!("{lead}{separator}{}", lowercase_first(&text))
             })
             .collect::<Vec<_>>()
             .join(" "),
     }
+}
+
+fn effect_step_text(step: &EffectStep) -> String {
+    if step.selector != EffectTargetSelector::CasterHero {
+        return spell_effect_text(&step.effect);
+    }
+    match &step.effect {
+        SpellEffect::Heal { amount } => format!("Heal {amount} to your Hero."),
+        SpellEffect::StatBuff {
+            attack,
+            armor,
+            max_ap,
+            ..
+        } => format!(
+            "Your Hero gains {}.",
+            stat_list(*attack, *armor, i32::from(*max_ap))
+                .unwrap_or_else(|| "no stats".to_string())
+        ),
+        // Validation rejects other effects on the caster's Hero; Draw is caster-scoped anyway.
+        effect => spell_effect_text(effect),
+    }
+}
+
+fn condition_text(condition: EffectCondition) -> &'static str {
+    match condition {
+        EffectCondition::TargetIsHero => "If the target is a Hero",
+        EffectCondition::TargetIsUnit => "If the target is a Unit",
+        EffectCondition::TargetDamaged => "If the target is damaged",
+        EffectCondition::TargetDestroyed => "If the target was destroyed",
+    }
+}
+
+fn lowercase_first(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or_else(String::new, |first| {
+        format!("{}{}", first.to_ascii_lowercase(), chars.as_str())
+    })
 }
 
 fn item_active_text(active: &ItemActiveEffect) -> String {
@@ -293,14 +334,38 @@ mod tests {
             priority: 0,
             effect: SpellEffect::Sequence {
                 steps: vec![
-                    SpellEffect::Damage { amount: 2 },
-                    SpellEffect::Draw { amount: 1 },
+                    SpellEffect::Damage { amount: 2 }.into(),
+                    SpellEffect::Draw { amount: 1 }.into(),
                 ],
             },
         };
         assert_eq!(
             mechanical_text(&kind),
             "Priority 0. Range 2. Deal 2 damage to an enemy unit or hero. Then draw 1 card."
+        );
+    }
+
+    #[test]
+    fn sequence_text_names_selectors_and_conditions() {
+        let kind = CardKind::Spell {
+            range: 1,
+            priority: 0,
+            effect: SpellEffect::Sequence {
+                steps: vec![
+                    EffectStep::from(SpellEffect::Damage { amount: 1 })
+                        .when(EffectCondition::TargetDamaged),
+                    SpellEffect::Damage { amount: 2 }.into(),
+                    EffectStep::from(SpellEffect::Heal { amount: 2 })
+                        .with_selector(EffectTargetSelector::CasterHero)
+                        .when(EffectCondition::TargetDestroyed),
+                ],
+            },
+        };
+        assert_eq!(
+            mechanical_text(&kind),
+            "Priority 0. Range 1. If the target is damaged, deal 1 damage to an enemy unit or hero. \
+             Then deal 2 damage to an enemy unit or hero. \
+             Then, if the target was destroyed, heal 2 to your Hero."
         );
     }
 

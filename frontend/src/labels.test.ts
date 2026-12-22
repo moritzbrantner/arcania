@@ -46,3 +46,30 @@ describe("spell effect labels", () => {
     expect(kindSummary(card)).toBe("damage 2, then draw 1 rng 2 pri 0");
   });
 });
+
+describe("effect step labels", () => {
+  it("names each step's condition and caster-Hero selector", () => {
+    const card = {
+      id: "reap",
+      templateId: "reap",
+      name: "Reap",
+      rarity: "basic",
+      cost: 1,
+      text: "",
+      kind: {
+        type: "spell",
+        range: 1,
+        priority: 0,
+        effect: {
+          type: "sequence",
+          steps: [
+            { type: "damage", amount: 2 },
+            { type: "heal", amount: 2, selector: "casterHero", condition: { type: "targetDestroyed" } },
+          ],
+        },
+      },
+    } as const satisfies Card;
+
+    expect(kindSummary(card)).toBe("damage 2, then if destroyed heal 2 own hero rng 1 pri 0");
+  });
+});
