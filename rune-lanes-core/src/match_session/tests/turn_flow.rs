@@ -680,6 +680,55 @@ fn solo_ai_actions_wait_for_player_priority_response() {
 }
 
 #[test]
+fn player_item_response_leaves_the_solo_ai_action_open_for_more_responses() {
+    let mut game = pending_solo_response_game(Phase::Movement);
+    game.active_side = Side::Opponent;
+    game.priority_side = Some(Side::Player);
+    game.action_stack = vec![StackItem {
+        id: "pending".to_string(),
+        side: Side::Opponent,
+        priority: 0,
+        action: StackAction::Attack {
+            attacker_id: "opponent-hero".to_string(),
+            target_id: "player-hero".to_string(),
+        },
+    }];
+    game.player.hero.ap_remaining = 1;
+    game.player.hero.hp = 10;
+    game.player.hero.items.push(CarriedItem {
+        id: "charm".to_string(),
+        template_id: "healing-charm".to_string(),
+        name: "Healing Charm".to_string(),
+        passive: ItemPassiveEffect::StatBonus {
+            attack: 0,
+            armor: 0,
+            max_ap: 0,
+        },
+        active: Some(ItemActiveEffect::HealCarrier {
+            amount: 2,
+            priority: 2,
+        }),
+        active_used_this_turn: false,
+    });
+
+    game.apply_action(MatchActionRequest::ActivateItem {
+        carrier_id: "player-hero".to_string(),
+        item_id: "charm".to_string(),
+        target: None,
+    })
+    .expect("player can answer with an item");
+    assert_eq!(game.action_stack.len(), 2);
+    assert_eq!(game.priority_side, Some(Side::Opponent));
+
+    game.opponent.hand.clear();
+    game.apply_action(MatchActionRequest::AdvanceAi)
+        .expect("AI passes and the item resolves");
+    assert_eq!(game.player.hero.hp, 12);
+    assert_eq!(game.action_stack.len(), 1, "the attack is still pending");
+    assert_eq!(game.priority_side, Some(Side::Player));
+}
+
+#[test]
 fn turn_phase_actions_gate_movement_attack_card_play_and_end_turn() {
     let mut game = MatchState::new_with_seed(7);
     let card = player_unit_card(&game, "ember-squire");
