@@ -31,7 +31,8 @@ import type {
   UpdatePreferencesRequest,
 } from "../types";
 import { clearAuthToken, getAuthToken } from "../session";
-import type { CardDefinition, CardDefinitionPreview, CardDraft, CardRevisionHistory, CardRevisionTransfer } from "../types/cardWorkshop";
+import type { CardArtworkLibrary, CardDefinition, CardDefinitionPreview, CardDraft, CardRevisionHistory, CardRevisionTransfer } from "../types/cardWorkshop";
+import type { CardArtworkAsset, CardArtworkIdentity } from "../cardArtworkCatalog";
 import type { CardRevisionId } from "../types";
 
 type ApiError = {
@@ -51,12 +52,12 @@ export class ApiRequestError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getAuthToken();
   const response = await fetch(path, {
+    ...init,
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init?.headers,
     },
-    ...init,
   });
 
   if (!response.ok) {
@@ -371,6 +372,35 @@ export function updateCardDraft(draftId: number, version: number, definition: Ca
 /** Published revisions of the Account Card with this local Card ID, newest first. */
 export function loadCardRevisionHistory(cardId: string) {
   return request<CardRevisionHistory>(`/api/card-revisions/${encodeURIComponent(cardId)}`);
+}
+
+/** The Account's uploaded artwork and every Card artwork identity. */
+export function loadCardArtworkLibrary() {
+  return request<CardArtworkLibrary>("/api/card-artwork");
+}
+
+/** Uploads a PNG, JPEG or WebP image (at most 2 MiB) as a managed artwork asset. */
+export function uploadCardArtwork(file: Blob) {
+  return request<CardArtworkAsset>("/api/card-artwork", {
+    method: "POST",
+    headers: { "Content-Type": file.type },
+    body: file,
+  });
+}
+
+export function createCardArtworkIdentity(identity: Omit<CardArtworkIdentity, "id">) {
+  return request<CardArtworkIdentity>("/api/card-artwork-identities", {
+    method: "POST",
+    body: JSON.stringify(identity),
+  });
+}
+
+/** Changes only presentation; the identity stays bound to its exact published revision. */
+export function updateCardArtworkIdentity(id: string, presentation: Pick<CardArtworkIdentity, "name" | "artworkAssetId" | "crop">) {
+  return request<CardArtworkIdentity>(`/api/card-artwork-identities/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(presentation),
+  });
 }
 
 export function loadCardRevisionTransfer(id: CardRevisionId) {
