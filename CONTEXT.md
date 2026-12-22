@@ -30,6 +30,10 @@ A printed effect that happens once when a Unit enters the board.
 A card that creates an immediate effect from the caster hero instead of creating a unit.
 _Avoid_: tactic
 
+**Effect sequence**:
+A Spell effect made of up to eight primitive effect steps that resolve strictly in listed order against the Spell's one chosen target; each step sees the results of the steps before it, and a step whose target is gone is skipped. Draw steps always draw for the caster. Sequences cannot contain sequences.
+_Avoid_: combo, effect chain, effect script
+
 **Item card**:
 A Card that equips a Carried Item to an eligible allied Carrier.
 _Avoid_: equipment spell

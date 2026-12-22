@@ -87,6 +87,11 @@ export type SpellEffect =
   | {
       type: "lineDamage";
       amount: number;
+    }
+  | {
+      /** Ordered steps resolved by rune-lanes-core against one target; flat and bounded. */
+      type: "sequence";
+      steps: SpellEffect[];
     };
 
 export type ItemPassiveEffect = {

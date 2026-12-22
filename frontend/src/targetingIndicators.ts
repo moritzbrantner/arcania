@@ -1,5 +1,5 @@
 import type { BoardPiece } from "./appTypes";
-import type { Card, HexCoord, MatchState, Side, StackItem } from "./types";
+import type { Card, HexCoord, MatchState, Side, SpellEffect, StackItem } from "./types";
 import {
   distance,
   isLegalAttack,
@@ -216,7 +216,11 @@ function spellIndicator({
 }
 
 function spellTone(spell: SpellCardLike): TargetingIndicatorTone {
-  switch (spell.kind.effect.type) {
+  return effectTone(spell.kind.effect);
+}
+
+function effectTone(effect: SpellEffect): TargetingIndicatorTone {
+  switch (effect.type) {
     case "damage":
     case "areaDamage":
     case "lineDamage":
@@ -226,6 +230,8 @@ function spellTone(spell: SpellCardLike): TargetingIndicatorTone {
     case "statBuff":
     case "draw":
       return "supportSpell";
+    case "sequence":
+      return effect.steps.some((step) => effectTone(step) === "damageSpell") ? "damageSpell" : "supportSpell";
   }
 }
 
@@ -235,8 +241,21 @@ function spellFootprint(
   casterCoord: HexCoord,
   targetCoord: HexCoord,
 ): HexCoord[] {
-  const effect = spell.kind.effect;
+  return effectFootprint(match, spell.kind.effect, spell.kind.range, casterCoord, targetCoord);
+}
+
+function effectFootprint(
+  match: MatchState,
+  effect: SpellEffect,
+  range: number,
+  casterCoord: HexCoord,
+  targetCoord: HexCoord,
+): HexCoord[] {
   switch (effect.type) {
+    case "sequence": {
+      const coords = effect.steps.flatMap((step) => effectFootprint(match, step, range, casterCoord, targetCoord));
+      return coords.filter((coord, index) => coords.findIndex((other) => sameCoord(other, coord)) === index);
+    }
     case "areaDamage":
       return match.board.tiles
         .map((tile) => tile.coord)
@@ -251,7 +270,7 @@ function spellFootprint(
       return match.board.tiles
         .map((tile) => tile.coord)
         .filter((coord) => !sameCoord(coord, casterCoord) && !sameCoord(coord, targetCoord))
-        .filter((coord) => distance(casterCoord, coord) <= spell.kind.range)
+        .filter((coord) => distance(casterCoord, coord) <= range)
         .filter((coord) => lineDirection(casterCoord, coord)?.q === direction.q)
         .filter((coord) => lineDirection(casterCoord, coord)?.r === direction.r);
     }
