@@ -233,6 +233,10 @@ impl MatchState {
         trial
     }
 
+    pub(crate) fn set_skip_replay_frames(&mut self, skip: bool) {
+        self.skip_replay_frames = skip;
+    }
+
     pub fn initial_replay_frame(&self) -> RecordedReplayFrame {
         RecordedReplayFrame {
             action_index: None,

@@ -209,6 +209,10 @@ impl SqliteMatchStore {
 
         let connection = Connection::open(path)?;
         connection.pragma_update(None, "foreign_keys", "ON")?;
+        // A rollback journal syncs several files per commit, and every match action commits while
+        // holding the store lock. WAL syncs one file and is just as durable at the default
+        // `synchronous = FULL`.
+        connection.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
         schema::prepare_connection(&connection)?;
 
         Ok(Self { connection })
