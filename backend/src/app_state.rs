@@ -16,7 +16,12 @@ pub(crate) struct AppState {
 }
 
 impl AppState {
-    pub(crate) fn new(store: SqliteMatchStore) -> Self {
+    pub(crate) fn new(mut store: SqliteMatchStore) -> Self {
+        // Seat connections live in this process, so none survived a restart. Without this, a
+        // seat that never returns would stay "connected" and its match could never be claimed.
+        store
+            .mark_all_shared_seats_disconnected()
+            .expect("shared seat presence should reset");
         Self {
             store: Mutex::new(store),
             live_matches: Mutex::new(HashMap::new()),

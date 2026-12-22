@@ -212,13 +212,11 @@ impl ReplayEvent {
         match (visibility, self) {
             (
                 ReplayVisibility::Public,
-                Self::CardDrawn {
-                    side: Side::Opponent,
-                    hidden,
-                    ..
-                },
-            ) if *hidden => Self::CardDrawn {
-                side: Side::Opponent,
+                // Every opposing draw goes to a hidden hand, whether the turn, a Spell or an
+                // Item drew it, so the recorded `hidden` flag does not decide this.
+                Self::CardDrawn { side, .. },
+            ) if side.team() == Team::Opponent => Self::CardDrawn {
+                side: *side,
                 card: None,
                 hidden: true,
             },

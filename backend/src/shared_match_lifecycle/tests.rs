@@ -6,15 +6,44 @@ use crate::app_state::AppState;
 use crate::match_store::{SharedMatchStatus, SqliteMatchStore};
 
 fn lifecycle(name: &str) -> SharedMatchLifecycle {
+    lifecycle_at(&database_path(name))
+}
+
+/// A server process on `path`; calling it again models a restart.
+fn lifecycle_at(path: &std::path::Path) -> SharedMatchLifecycle {
+    let store = SqliteMatchStore::new(path).expect("store should open");
+    SharedMatchLifecycle::new(Arc::new(AppState::new(store)))
+}
+
+fn database_path(name: &str) -> std::path::PathBuf {
     let suffix = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_nanos())
         .unwrap_or(0);
-    let path = std::env::temp_dir().join(format!(
+    std::env::temp_dir().join(format!(
         "rune-lanes-shared-lifecycle-{name}-{suffix}.sqlite3"
-    ));
-    let store = SqliteMatchStore::new(path).expect("store should open");
-    SharedMatchLifecycle::new(Arc::new(AppState::new(store)))
+    ))
+}
+
+#[test]
+fn a_seat_that_never_returns_after_a_restart_can_be_claimed() {
+    let path = database_path("restart");
+    let before = lifecycle_at(&path);
+    let created = active_duel(&before);
+    let _open_seats = [&created.player_token, &created.opponent_token].map(|token| {
+        before
+            .connect(&created.match_id, token)
+            .expect("seat should connect")
+    });
+
+    // The process stops without running any disconnect.
+    let after = lifecycle_at(&path);
+    let player = after
+        .connect(&created.match_id, &created.player_token)
+        .expect("player seat should reconnect");
+    let claim = r#"{"type":"claimForfeit","requestId":"f1"}"#;
+    assert!(rejected_message(&player.handle_text(claim, unix_timestamp())).is_some());
+    assert!(accepted(&player.handle_text(claim, unix_timestamp() + 600)));
 }
 
 fn join<'a>(match_id: &'a str, seat_token: &'a str, hero_type: HeroType) -> SharedSeatJoin<'a> {
