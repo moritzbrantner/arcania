@@ -948,13 +948,18 @@ async fn register_account(
             .into_response();
     }
 
+    // Hash before locking: it takes longer than a match action needs the store.
+    let password_hash = match identity::hash_password(&request.password) {
+        Ok(password_hash) => password_hash,
+        Err(error) => return identity_error_response(error),
+    };
     let session = {
         let mut store = state
             .store
             .lock()
             .expect("store lock should not be poisoned");
         let mut identity = IdentityModule::new(store.connection_mut());
-        match identity.register(&email, &normalized_email, &request.password) {
+        match identity.register(&email, &normalized_email, &password_hash) {
             Ok(Some(session)) => session,
             Ok(None) => {
                 return (
@@ -980,15 +985,28 @@ async fn login_account(
         return invalid_credentials_response();
     };
 
+    let candidate = {
+        let mut store = state
+            .store
+            .lock()
+            .expect("store lock should not be poisoned");
+        match IdentityModule::new(store.connection_mut()).login_candidate(&normalized_email) {
+            Ok(Some(candidate)) => candidate,
+            Ok(None) => return invalid_credentials_response(),
+            Err(error) => return identity_error_response(error),
+        }
+    };
+    // The store is unlocked here so that checking a password does not hold up matches.
+    if !candidate.password_matches(&request.password) {
+        return invalid_credentials_response();
+    }
     let session = {
         let mut store = state
             .store
             .lock()
             .expect("store lock should not be poisoned");
-        let mut identity = IdentityModule::new(store.connection_mut());
-        match identity.login(&normalized_email, &request.password) {
-            Ok(Some(session)) => session,
-            Ok(None) => return invalid_credentials_response(),
+        match IdentityModule::new(store.connection_mut()).create_session(candidate.profile) {
+            Ok(session) => session,
             Err(error) => return identity_error_response(error),
         }
     };
