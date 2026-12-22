@@ -541,6 +541,22 @@ async fn shared_match_join_exposes_only_the_viewer_seat_hand() {
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
+    // Both seat links contain the match id, so the Solo routes must not reveal the first
+    // seat's hand or play its turn for whoever knows it.
+    let (status, solo_view) = json_request(
+        app.clone(),
+        Request::builder()
+            .uri(format!("/api/matches/{match_id}"))
+            .body(Body::empty())
+            .expect("request should build"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(solo_view.get("matchState").is_none());
+    let (status, _) =
+        post_match_action(app.clone(), match_id, r#"{"type":"startAttackPhase"}"#).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
     let (status, archive) = json_request(
         app,
         Request::builder()
