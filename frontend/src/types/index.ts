@@ -89,10 +89,19 @@ export type SpellEffect =
       amount: number;
     }
   | {
-      /** Ordered steps resolved by rune-lanes-core against one target; flat and bounded. */
+      /** Ordered steps resolved by rune-lanes-core; flat and bounded. */
       type: "sequence";
-      steps: SpellEffect[];
+      steps: EffectStep[];
     };
+
+/** Which piece a sequence step acts on; omitted means the Spell's chosen target. Draw steps always act for the caster. */
+export type EffectTargetSelector = "chosen" | "casterHero";
+
+/** Check on the chosen target made by rune-lanes-core as the step is about to resolve; a failed check skips the step. */
+export type EffectCondition = { type: "targetIsHero" | "targetIsUnit" | "targetDamaged" | "targetDestroyed" };
+
+/** One sequence step: a primitive effect with its selector and condition beside it, as the core serializes it. */
+export type EffectStep = SpellEffect & { selector?: EffectTargetSelector; condition?: EffectCondition };
 
 export type ItemPassiveEffect = {
   type: "statBonus";

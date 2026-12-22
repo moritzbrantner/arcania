@@ -343,18 +343,22 @@ impl SoloAiPolicy {
     }
 }
 
+/// A sequence whose steps all act for the caster targets the caster like Draw.
+static CASTER_SCOPED_LEAD: SpellEffect = SpellEffect::Draw { amount: 1 };
+
 /// The step whose targeting a sequence's target choice follows: its first
-/// targeted step, else its first (Draw) step. Plain effects lead themselves.
+/// unconditional step on the chosen target, else its first conditional one,
+/// else Draw for an all-caster sequence. Plain effects lead themselves.
 fn sequence_lead_step(effect: &SpellEffect) -> &SpellEffect {
-    effect
-        .bounded_sequence_steps()
-        .and_then(|steps| {
-            steps
-                .iter()
-                .find(|step| card_interactions::is_targeted_step(step))
-                .or_else(|| steps.first())
-        })
-        .unwrap_or(effect)
+    let Some(steps) = effect.bounded_sequence_steps() else {
+        return effect;
+    };
+    let mut on_chosen = steps.iter().filter(|step| step.acts_on_chosen_target());
+    let lead = on_chosen
+        .clone()
+        .find(|step| step.condition.is_none())
+        .or_else(|| on_chosen.next());
+    lead.map_or(&CASTER_SCOPED_LEAD, |step| &step.effect)
 }
 
 fn legal_spell_targets_for_ai<'a>(

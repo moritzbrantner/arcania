@@ -138,6 +138,7 @@ fn card_play_event_names(frames: &[RecordedReplayFrame]) -> Vec<&'static str> {
 
 mod cards;
 mod combat;
+mod effect_selectors;
 mod effect_sequences;
 mod replay;
 mod serialization;

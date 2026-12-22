@@ -6,6 +6,8 @@ import type {
   DeckChoice,
   MatchSummary,
   ProgressionResponse,
+  EffectCondition,
+  EffectStep,
   SpellEffect,
   ReplayEvent,
   Side,
@@ -58,8 +60,21 @@ function spellEffectShortLabel(effect: SpellEffect): string {
     case "lineDamage":
       return `line ${effect.amount}`;
     case "sequence":
-      return effect.steps.map(spellEffectShortLabel).join(", then ");
+      return effect.steps.map(effectStepShortLabel).join(", then ");
   }
+}
+
+const STEP_CONDITION_SHORT_LABELS: Record<EffectCondition["type"], string> = {
+  targetIsHero: "if hero",
+  targetIsUnit: "if unit",
+  targetDamaged: "if damaged",
+  targetDestroyed: "if destroyed",
+};
+
+function effectStepShortLabel(step: EffectStep): string {
+  const condition = step.condition ? `${STEP_CONDITION_SHORT_LABELS[step.condition.type]} ` : "";
+  const selector = step.selector === "casterHero" && step.type !== "draw" ? " own hero" : "";
+  return `${condition}${spellEffectShortLabel(step)}${selector}`;
 }
 
 export function buildingEffectLabel(effect: BuildingEffect) {
