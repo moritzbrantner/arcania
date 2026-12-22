@@ -422,6 +422,10 @@ The surface for authoring custom Cards. Its Account authoring flow browses owned
 An Account-owned editable complete Card definition with a version for concurrent-update detection and a stable catalog identity for publication and experiments. A Draft may contain validation errors; publication requires a valid definition.
 _Avoid_: mutable published Card, latest Card revision
 
+**Draft autosave**:
+Unsaved edits of a Card Draft kept on the author's device, with the saved Draft version they were made against, so they can be recovered after a reload or crash. A Draft autosave never saves or publishes the Draft; saving stays explicit and is rejected when the Draft has a newer saved version until the edits are rebased onto it.
+_Avoid_: auto-publish, server autosave
+
 **New-card template**:
 A core-owned starting Card definition for one buildable Card kind (Unit, Spell, Item, Building) that the Card workshop copies into a new Draft with a fresh custom ID. It adds no gameplay semantics and is unrelated to the catalog card template a Deck recipe counts.
 _Avoid_: card template, blank card

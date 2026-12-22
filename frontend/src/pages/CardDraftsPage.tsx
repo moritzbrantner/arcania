@@ -10,6 +10,7 @@ import type { CardDefinition, CardDraft } from "../types/cardWorkshop";
 import { CardDraftEditor, CardDraftSourceEditor } from "./CardDraftEditor";
 import { CardDraftPreview, DraftCheckSummary, KIND_LABELS, useDraftCheck } from "./CardDraftPreview";
 import { CardRevisionComparison } from "./CardRevisionComparison";
+import { clearDraftAutosave, recoverDraftAutosaves, writeDraftAutosave } from "./cardDraftAutosave";
 import { EMPTY_HISTORY, recordEdit, redo, undo, type DraftHistory } from "./cardDraftHistory";
 import { CARD_WORKSHOP_PATH, cardWorkshopPath, parseCardWorkshopRoute, type CardWorkshopRoute, type CardWorkshopView } from "./cardWorkshopRoute";
 import { routeFromPath, type NavigationGuard } from "../routes";
@@ -27,7 +28,13 @@ type SaveFeedback =
   | { draftId: number; status: "saved" | "error"; message: string }
   | { draftId: number; status: "conflict"; message: string };
 
-const LEAVE_WITH_UNSAVED = "You have unsaved Card Draft changes. Leave the Card Workshop and discard them?";
+/** Unsaved edits of one Draft and the saved Draft they were made against; saving sends the base version. */
+type DraftEdit = { definition: CardDefinition; base: { version: number; definition: CardDefinition } };
+
+/** Edits restored from this device's autosave after a reload or crash, with when they were autosaved. */
+type RecoveredEdit = { savedAt: number };
+
+const LEAVE_WITH_UNSAVED = "You have unsaved Card Draft changes. They stay autosaved on this device and are recovered when you return. Leave the Card Workshop?";
 const DISCARD_SOURCE = "The JSON source does not parse and will be discarded. Continue?";
 
 /** The selected Draft and editor tab live in the URL (`search`); unsaved edits stay in page state. */
@@ -47,8 +54,10 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
   const [templateKind, setTemplateKind] = useState<CardKind["type"]>(NEW_CARD_TEMPLATES[0].kind.type);
   const [busy, setBusy] = useState<"template" | "duplicate" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Unsaved edits per Draft survive selection changes, failed saves and conflict recovery.
-  const [edits, setEdits] = useState<Record<number, CardDefinition>>({});
+  // Unsaved edits per Draft survive selection changes, failed saves, conflict recovery and (autosaved) reloads.
+  const [edits, setEdits] = useState<Record<number, DraftEdit>>({});
+  const [recovered, setRecovered] = useState<Record<number, RecoveredEdit>>({});
+  const [autosaveFailed, setAutosaveFailed] = useState(false);
   // Exact undo/redo per Draft over the edited definition; it never saves, so Save Draft stays the only write.
   const [histories, setHistories] = useState<Record<number, DraftHistory>>({});
   const [saving, setSaving] = useState(false);
@@ -71,12 +80,41 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
         if (cancelled) return;
         setState({ status: "ready", drafts: response.drafts, officialCards: catalog.cards });
         setOfficialId(catalog.cards[0]?.templateId ?? "");
+        recoverAutosaves(response.drafts);
       })
       .catch((error: unknown) => {
         if (!cancelled) setState({ status: "error", message: error instanceof Error ? error.message : "Could not load Card Drafts." });
       });
     return () => { cancelled = true; };
   }, [reload]);
+
+  /** Restores autosaved edits for Drafts without edits in this page; never saves or publishes them. */
+  function recoverAutosaves(loaded: CardDraft[]) {
+    const autosaves = recoverDraftAutosaves(currentUser.id, loaded);
+    if (autosaves.length === 0) return;
+    setEdits((current) => {
+      const next = { ...current };
+      for (const { draftId, definition, base } of autosaves) next[draftId] ??= { definition, base };
+      return next;
+    });
+    setRecovered((current) => {
+      const next = { ...current };
+      for (const { draftId, savedAt } of autosaves) next[draftId] ??= { savedAt };
+      return next;
+    });
+  }
+
+  // Autosave: every change to unsaved edits is written to this device at once, so a crash loses nothing.
+  const autosaved = useRef<Record<number, DraftEdit>>({});
+  useEffect(() => {
+    let failed = false;
+    for (const [id, edit] of Object.entries(edits)) {
+      if (autosaved.current[Number(id)] !== edit && !writeDraftAutosave(currentUser.id, Number(id), { ...edit, savedAt: Date.now() })) failed = true;
+    }
+    for (const id of Object.keys(autosaved.current)) if (!(id in edits)) clearDraftAutosave(currentUser.id, Number(id));
+    autosaved.current = edits;
+    if (failed) setAutosaveFailed(true);
+  }, [edits, currentUser.id]);
 
   async function createDraftFrom(action: "template" | "duplicate", loadSource: () => Promise<CardDefinition>, failure: string) {
     if (state.status !== "ready" || busy) return;
@@ -110,37 +148,49 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
     setState((current) => current.status === "ready" ? { ...current, drafts: current.drafts.map((existing) => existing.id === draft.id ? draft : existing) } : current);
   }
 
+  function forgetRecovery(draftId: number) {
+    setRecovered(({ [draftId]: _recovered, ...rest }) => rest);
+  }
+
   function discardEdits(draft: CardDraft) {
     // Discarding is itself an undoable step back to the saved definition.
     const present = edits[draft.id];
-    if (present) setHistories((current) => ({ ...current, [draft.id]: { ...recordEdit(current[draft.id] ?? EMPTY_HISTORY, present, draft.definition), lastField: null } }));
+    if (present) setHistories((current) => ({ ...current, [draft.id]: { ...recordEdit(current[draft.id] ?? EMPTY_HISTORY, present.definition, draft.definition), lastField: null } }));
     setEdits(({ [draft.id]: _discarded, ...rest }) => rest);
+    forgetRecovery(draft.id);
     setFeedback(null);
   }
 
-  /** Shows `definition` as the edited state; matching the saved definition exactly means no unsaved changes. */
+  /**
+   * Shows `definition` as the edited state; matching the saved definition exactly means no unsaved changes. Edits keep
+   * the saved Draft they were first made against, so a save never overwrites a newer version.
+   */
   function showDefinition(draft: CardDraft, definition: CardDefinition) {
-    setEdits(({ [draft.id]: _previous, ...rest }) => sameJson(definition, draft.definition) ? rest : { ...rest, [draft.id]: definition });
+    setEdits(({ [draft.id]: previous, ...rest }) => sameJson(definition, draft.definition) && (!previous || previous.base.version === draft.version)
+      ? rest
+      : { ...rest, [draft.id]: { definition, base: previous?.base ?? savedBase(draft) } });
     setFeedback((current) => current?.status === "saved" ? null : current);
   }
 
   function stepHistory(draft: CardDraft, step: typeof undo) {
-    const result = step(histories[draft.id] ?? EMPTY_HISTORY, edits[draft.id] ?? draft.definition);
+    const result = step(histories[draft.id] ?? EMPTY_HISTORY, edits[draft.id]?.definition ?? draft.definition);
     if (!result) return;
     setHistories((current) => ({ ...current, [draft.id]: result.history }));
     showDefinition(draft, result.definition);
   }
 
   async function save(draft: CardDraft) {
-    const definition = edits[draft.id];
-    if (!definition || saving || check.status === "blocked") return;
+    const edit = edits[draft.id];
+    if (!edit || saving || check.status === "blocked") return;
     setSaving(true);
     setFeedback(null);
     try {
-      const saved = await updateCardDraft(draft.id, draft.version, definition);
+      // The base version, not the shown one: edits recovered against an older version are rejected as a conflict.
+      const saved = await updateCardDraft(draft.id, edit.base.version, edit.definition);
       if (!mounted.current) return;
       replaceDraft(saved);
       setEdits(({ [draft.id]: _saved, ...rest }) => rest);
+      forgetRecovery(draft.id);
       // Saving is a step boundary: later edits never coalesce into a step from before the save.
       setHistories(({ [draft.id]: history, ...rest }) => history ? { ...rest, [draft.id]: { ...history, lastField: null } } : rest);
       setFeedback({ draftId: draft.id, status: "saved", message: `Draft saved (version ${saved.version}).` });
@@ -165,9 +215,10 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
       // Reapply only the fields edited here so the other change to untouched fields survives the next save.
       setEdits(({ [draft.id]: local, ...rest }) => {
         if (!local) return rest;
-        const rebased = rebaseEdits(draft.definition, local, latest.definition) as CardDefinition;
-        return sameJson(rebased, latest.definition) ? rest : { ...rest, [draft.id]: rebased };
+        const rebased = rebaseEdits(local.base.definition, local.definition, latest.definition) as CardDefinition;
+        return sameJson(rebased, latest.definition) ? rest : { ...rest, [draft.id]: { definition: rebased, base: savedBase(latest) } };
       });
+      forgetRecovery(draft.id);
       setFeedback({ draftId: draft.id, status: "saved", message: `Loaded saved version ${latest.version}. Your unsaved edits are reapplied on top of it.` });
     } catch (error) {
       if (mounted.current) setFeedback({ draftId: draft.id, status: "conflict", message: error instanceof Error ? error.message : "Could not load the latest Draft." });
@@ -201,27 +252,35 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
     return () => onNavigationGuard(null);
   }, [onNavigationGuard]);
 
+  // Autosaved edits survive a reload, so the browser only warns when this device could not store them.
   useEffect(() => {
-    if (!hasUnsaved) return;
+    if (!hasUnsaved || !autosaveFailed) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [hasUnsaved]);
+  }, [hasUnsaved, autosaveFailed]);
 
   function showEditor(draftId: number | null, nextView: CardWorkshopView) {
     if (draftId !== selectedId || nextView !== view) onNavigate(cardWorkshopPath(draftId, nextView, route.query));
   }
 
-  const editing = selected ? edits[selected.id] ?? selected.definition : undefined;
-  const dirty = selected ? selected.id in edits : false;
+  const selectedEdit = selected ? edits[selected.id] : undefined;
+  const editing = selected ? selectedEdit?.definition ?? selected.definition : undefined;
+  const dirty = selectedEdit !== undefined;
   const selectedFeedback = selected && feedback?.draftId === selected.id ? feedback : null;
+  const selectedRecovery = selected && dirty ? recovered[selected.id] : undefined;
+  // Edits made against an older saved version (recovered after a save elsewhere) are rebased only when the author asks.
+  const staleBase = selected && selectedEdit && selectedEdit.base.version !== selected.version ? selectedEdit.base.version : null;
+  const conflictMessage = selectedFeedback?.status === "conflict"
+    ? selectedFeedback.message
+    : staleBase !== null && selected ? `Your recovered edits were made against version ${staleBase}, but the Draft is now saved as version ${selected.version}.` : null;
   const check = useDraftCheck(editing, { dirty, validationErrors: selected?.validationErrors ?? [] });
   const history = selected ? histories[selected.id] ?? EMPTY_HISTORY : EMPTY_HISTORY;
   const historyLocked = saving || sourceProblem !== null;
   function editDefinition(definition: CardDefinition) {
     if (!selected || !editing) return;
     setHistories((current) => ({ ...current, [selected.id]: recordEdit(current[selected.id] ?? EMPTY_HISTORY, editing, definition) }));
-    setEdits((current) => ({ ...current, [selected.id]: definition }));
+    setEdits((current) => ({ ...current, [selected.id]: { definition, base: current[selected.id]?.base ?? savedBase(selected) } }));
     setFeedback((current) => current?.status === "saved" ? null : current);
   }
   return (
@@ -268,9 +327,11 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
               <button className="primary-button" disabled={!dirty || saving || check.status === "blocked" || (view === "source" && sourceProblem !== null)} onClick={() => void save(selected)}>{saving ? "Saving…" : "Save Draft"}</button>
               {dirty ? <button className="secondary-link" disabled={saving} onClick={() => discardEdits(selected)}>Discard unsaved changes</button> : null}
             </div>
+            {dirty ? <p className="card-draft-autosave">{saving ? "Saving Draft…" : autosaveFailed ? "Unsaved changes. This device could not autosave them." : "Unsaved changes · autosaved on this device."}</p> : null}
+            {selectedRecovery && staleBase === null ? <p role="note">Recovered unsaved edits autosaved {new Date(selectedRecovery.savedAt).toLocaleString()}. They are not saved until you choose Save Draft.</p> : null}
             {selectedFeedback?.status === "saved" ? <p role="status">{selectedFeedback.message}</p> : null}
             {selectedFeedback?.status === "error" ? <p role="alert">Draft was not saved: {selectedFeedback.message} Your unsaved edits are kept.</p> : null}
-            {selectedFeedback?.status === "conflict" ? <div role="alert"><p>This Draft changed elsewhere: {selectedFeedback.message} Your unsaved edits are kept.</p><button className="secondary-link" disabled={saving} onClick={() => void loadLatest(selected)}>Load latest saved version</button></div> : null}
+            {conflictMessage !== null ? <div role="alert"><p>This Draft changed elsewhere: {conflictMessage} Your unsaved edits are kept.</p><button className="secondary-link" disabled={saving} onClick={() => void loadLatest(selected)}>Load latest saved version</button></div> : null}
             <CardRevisionComparison cardId={selected.definition.id} definition={editing} dirty={dirty} draftRulesText={check.status === "checked" && check.validationErrors.length === 0 ? check.mechanicalText : null} sourceRevision={selected.sourceRevision} />
           </> : <MissingDraftMessage route={routeDraft} hasDrafts={drafts.length > 0} />}
         </section>
@@ -284,6 +345,10 @@ function MissingDraftMessage({ route, hasDrafts }: { route: CardWorkshopRoute["d
   if (route.status === "malformed") return <div role="alert"><p>This Card Workshop link names an invalid Draft (“{route.raw}”).</p><p>{next}</p></div>;
   if (route.status === "id") return <div role="alert"><p>Draft {route.id} is not one of your Drafts. It may have been deleted or belong to another Account.</p><p>{next}</p></div>;
   return <p>Select a Draft to see its saved details.</p>;
+}
+
+function savedBase(draft: CardDraft): DraftEdit["base"] {
+  return { version: draft.version, definition: draft.definition };
 }
 
 function sameJson(left: unknown, right: unknown) {
