@@ -808,6 +808,7 @@ mod tests {
                 attack: 1,
                 armor: 1,
                 max_ap: 1,
+                hooks: Vec::new(),
             },
         )
     }

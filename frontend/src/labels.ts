@@ -2,6 +2,7 @@ import { HERO_OPTIONS } from "./heroes";
 import type {
   Card,
   BuildingEffect,
+  CardHook,
   CatalogCard,
   DeckChoice,
   MatchSummary,
@@ -17,7 +18,7 @@ import type {
 
 export function kindSummary(card: Card | CatalogCard) {
   if (card.kind.type === "unit") {
-    return `${card.kind.attack}/${card.kind.armor} ap ${card.kind.maxAp}`;
+    return [`${card.kind.attack}/${card.kind.armor} ap ${card.kind.maxAp}`, ...cardHookShortLabels(card.kind.hooks ?? [])].join(" · ");
   }
 
   if (card.kind.type === "item") {
@@ -75,6 +76,14 @@ function effectStepShortLabel(step: EffectStep): string {
   const condition = step.condition ? `${STEP_CONDITION_SHORT_LABELS[step.condition.type]} ` : "";
   const selector = step.selector === "casterHero" && step.type !== "draw" ? " own hero" : "";
   return `${condition}${spellEffectShortLabel(step)}${selector}`;
+}
+
+/** Unit card hooks in resolution order: summon hooks before play hooks. */
+function cardHookShortLabels(hooks: CardHook[]): string[] {
+  return (["summon", "play"] as const).flatMap((event) => {
+    const hook = hooks.find((candidate) => candidate.on === event);
+    return hook ? [`on ${event}: ${hook.steps.map(effectStepShortLabel).join(", then ")}`] : [];
+  });
 }
 
 export function buildingEffectLabel(effect: BuildingEffect) {

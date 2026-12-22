@@ -103,6 +103,12 @@ export type EffectCondition = { type: "targetIsHero" | "targetIsUnit" | "targetD
 /** One sequence step: a primitive effect with its selector and condition beside it, as the core serializes it. */
 export type EffectStep = SpellEffect & { selector?: EffectTargetSelector; condition?: EffectCondition };
 
+/** When a Unit card hook runs: summon hooks resolve first, then play hooks, both after the Unit entered the board. */
+export type CardHookEvent = "summon" | "play";
+
+/** Ordered effect steps a Unit card runs on `on`; the `chosen` selector acts on the summoned Unit. */
+export type CardHook = { on: CardHookEvent; steps: EffectStep[] };
+
 export type ItemPassiveEffect = {
   type: "statBonus";
   attack: number;
@@ -141,6 +147,7 @@ export type CardKind =
       attack: number;
       armor: number;
       maxAp: number;
+      hooks?: CardHook[];
     }
   | {
       type: "spell";

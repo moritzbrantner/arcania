@@ -42,6 +42,10 @@ _Avoid_: step target, scope
 An optional check on the Spell's chosen target that rune-lanes-core makes as the step is about to resolve: the target is a Hero, is a Unit, is damaged, or was destroyed. A failed check skips the step. A step on the chosen target whose condition rules out a target's class does not stop the Spell from targeting that class. Conditions that can never hold when the step is reached fail validation.
 _Avoid_: trigger, filter, if-clause
 
+**Card hook**:
+Effect steps a custom Unit card runs as it resolves, after the Unit entered the board: its summon hook, then its play hook, at most one of each. Steps follow the Effect sequence rules with the summoned Unit in place of the chosen target, so they may heal or buff that Unit, heal or buff the caster's Hero, or draw. A Unit card that cannot resolve runs no hook. Hooks never fire other hooks. Summon hooks are meant to also run for Units that enter without being played from hand; play hooks never do.
+_Avoid_: battlecry, trigger, on-enter effect
+
 **Item card**:
 A Card that equips a Carried Item to an eligible allied Carrier.
 _Avoid_: equipment spell

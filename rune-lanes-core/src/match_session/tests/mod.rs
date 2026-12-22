@@ -136,6 +136,7 @@ fn card_play_event_names(frames: &[RecordedReplayFrame]) -> Vec<&'static str> {
         .collect()
 }
 
+mod card_hooks;
 mod cards;
 mod combat;
 mod effect_selectors;
