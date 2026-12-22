@@ -10,6 +10,7 @@ import type { CardDefinition, CardDraft } from "../types/cardWorkshop";
 import { CardDraftEditor, CardDraftSourceEditor } from "./CardDraftEditor";
 import { CardDraftPreview, DraftCheckSummary, KIND_LABELS, useDraftCheck } from "./CardDraftPreview";
 import { CardRevisionComparison } from "./CardRevisionComparison";
+import { EMPTY_HISTORY, recordEdit, redo, undo, type DraftHistory } from "./cardDraftHistory";
 import { CARD_WORKSHOP_PATH, cardWorkshopPath, parseCardWorkshopRoute, type CardWorkshopRoute, type CardWorkshopView } from "./cardWorkshopRoute";
 import { routeFromPath, type NavigationGuard } from "../routes";
 // Core-owned starting definitions (validated by rune-lanes-core tests); React only copies them.
@@ -48,6 +49,8 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
   const [error, setError] = useState<string | null>(null);
   // Unsaved edits per Draft survive selection changes, failed saves and conflict recovery.
   const [edits, setEdits] = useState<Record<number, CardDefinition>>({});
+  // Exact undo/redo per Draft over the edited definition; it never saves, so Save Draft stays the only write.
+  const [histories, setHistories] = useState<Record<number, DraftHistory>>({});
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<SaveFeedback | null>(null);
   // Form and JSON source edit the same definition; source text that does not parse blocks leaving the tab and saving.
@@ -107,9 +110,25 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
     setState((current) => current.status === "ready" ? { ...current, drafts: current.drafts.map((existing) => existing.id === draft.id ? draft : existing) } : current);
   }
 
-  function discardEdits(draftId: number) {
-    setEdits(({ [draftId]: _discarded, ...rest }) => rest);
+  function discardEdits(draft: CardDraft) {
+    // Discarding is itself an undoable step back to the saved definition.
+    const present = edits[draft.id];
+    if (present) setHistories((current) => ({ ...current, [draft.id]: { ...recordEdit(current[draft.id] ?? EMPTY_HISTORY, present, draft.definition), lastField: null } }));
+    setEdits(({ [draft.id]: _discarded, ...rest }) => rest);
     setFeedback(null);
+  }
+
+  /** Shows `definition` as the edited state; matching the saved definition exactly means no unsaved changes. */
+  function showDefinition(draft: CardDraft, definition: CardDefinition) {
+    setEdits(({ [draft.id]: _previous, ...rest }) => sameJson(definition, draft.definition) ? rest : { ...rest, [draft.id]: definition });
+    setFeedback((current) => current?.status === "saved" ? null : current);
+  }
+
+  function stepHistory(draft: CardDraft, step: typeof undo) {
+    const result = step(histories[draft.id] ?? EMPTY_HISTORY, edits[draft.id] ?? draft.definition);
+    if (!result) return;
+    setHistories((current) => ({ ...current, [draft.id]: result.history }));
+    showDefinition(draft, result.definition);
   }
 
   async function save(draft: CardDraft) {
@@ -122,6 +141,8 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
       if (!mounted.current) return;
       replaceDraft(saved);
       setEdits(({ [draft.id]: _saved, ...rest }) => rest);
+      // Saving is a step boundary: later edits never coalesce into a step from before the save.
+      setHistories(({ [draft.id]: history, ...rest }) => history ? { ...rest, [draft.id]: { ...history, lastField: null } } : rest);
       setFeedback({ draftId: draft.id, status: "saved", message: `Draft saved (version ${saved.version}).` });
     } catch (error) {
       if (!mounted.current) return;
@@ -139,6 +160,8 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
       const latest = await loadCardDraft(draft.id);
       if (!mounted.current) return;
       replaceDraft(latest);
+      // Earlier steps were edits against an older saved version; undoing to them would silently revert the other change.
+      setHistories(({ [draft.id]: _stale, ...rest }) => rest);
       // Reapply only the fields edited here so the other change to untouched fields survives the next save.
       setEdits(({ [draft.id]: local, ...rest }) => {
         if (!local) return rest;
@@ -193,8 +216,11 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
   const dirty = selected ? selected.id in edits : false;
   const selectedFeedback = selected && feedback?.draftId === selected.id ? feedback : null;
   const check = useDraftCheck(editing, { dirty, validationErrors: selected?.validationErrors ?? [] });
+  const history = selected ? histories[selected.id] ?? EMPTY_HISTORY : EMPTY_HISTORY;
+  const historyLocked = saving || sourceProblem !== null;
   function editDefinition(definition: CardDefinition) {
-    if (!selected) return;
+    if (!selected || !editing) return;
+    setHistories((current) => ({ ...current, [selected.id]: recordEdit(current[selected.id] ?? EMPTY_HISTORY, editing, definition) }));
     setEdits((current) => ({ ...current, [selected.id]: definition }));
     setFeedback((current) => current?.status === "saved" ? null : current);
   }
@@ -234,9 +260,13 @@ export function CardDraftsPage({ currentUser, search = "", onNavigate, onNavigat
             {view === "form"
               ? <CardDraftEditor definition={editing} disabled={saving} onChange={editDefinition} />
               : <CardDraftSourceEditor key={selected.id} definition={editing} disabled={saving} onChange={editDefinition} onProblem={reportSourceProblem} />}
+            <div className="card-draft-actions" role="group" aria-label="Edit history">
+              <button type="button" className="secondary-link" disabled={historyLocked || history.past.length === 0} onClick={() => stepHistory(selected, undo)}>Undo</button>
+              <button type="button" className="secondary-link" disabled={historyLocked || history.future.length === 0} onClick={() => stepHistory(selected, redo)}>Redo</button>
+            </div>
             <div className="card-draft-actions">
               <button className="primary-button" disabled={!dirty || saving || check.status === "blocked" || (view === "source" && sourceProblem !== null)} onClick={() => void save(selected)}>{saving ? "Saving…" : "Save Draft"}</button>
-              {dirty ? <button className="secondary-link" disabled={saving} onClick={() => discardEdits(selected.id)}>Discard unsaved changes</button> : null}
+              {dirty ? <button className="secondary-link" disabled={saving} onClick={() => discardEdits(selected)}>Discard unsaved changes</button> : null}
             </div>
             {selectedFeedback?.status === "saved" ? <p role="status">{selectedFeedback.message}</p> : null}
             {selectedFeedback?.status === "error" ? <p role="alert">Draft was not saved: {selectedFeedback.message} Your unsaved edits are kept.</p> : null}
