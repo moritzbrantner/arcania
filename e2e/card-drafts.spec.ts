@@ -637,6 +637,39 @@ test("mechanic-aware Library search filters Drafts, survives reload and explains
   await expect(library.getByRole("button", { name: /^Select / })).toHaveCount(2);
 });
 
+test("autosaved edits survive a reload, are never saved on their own and never overwrite a newer saved Draft", async ({ page }) => {
+  const state = await mockDraftApi(page);
+  await page.goto("/workshop/cards?draft=10");
+  const details = page.getByRole("region", { name: "Draft details" });
+  await details.getByLabel("Card name").fill("Recovered Guardian");
+  await expect(details.getByText("Unsaved changes · autosaved on this device.")).toBeVisible();
+
+  // Reload recovers the edits without writing them.
+  await page.reload();
+  await expect(details.getByLabel("Card name")).toHaveValue("Recovered Guardian");
+  await expect(details.getByRole("note")).toContainText("Recovered unsaved edits autosaved");
+  expect(state.updates).toHaveLength(0);
+
+  // Another tab saves a newer version; the next reload recovers the edits as a conflict.
+  Object.assign(state.drafts[0], { version: 3, definition: { ...state.drafts[0].definition, cost: 7 } });
+  await page.reload();
+  await expect(details.getByRole("alert")).toContainText("made against version 2, but the Draft is now saved as version 3");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("alert")).toContainText("current version is 3");
+  expect(state.drafts[0].definition.name).toBe("Existing Guardian");
+
+  await details.getByRole("button", { name: "Load latest saved version" }).click();
+  await expect(details.getByLabel("Mana cost")).toHaveValue("7");
+  await details.getByRole("button", { name: "Save Draft" }).click();
+  await expect(details.getByRole("status")).toHaveText("Draft saved (version 4).");
+  expect(state.updates.at(-1)).toEqual({ draftId: 10, version: 3, definition: { ...existingDraft.definition, name: "Recovered Guardian", cost: 7 } });
+
+  // Nothing is left to recover once saved.
+  await page.reload();
+  await expect(details.getByRole("heading", { name: "Recovered Guardian" })).toBeVisible();
+  await expect(details.getByText("Unsaved changes · autosaved on this device.")).toHaveCount(0);
+});
+
 function definitionText(definition: unknown) {
   return JSON.stringify(definition, null, 2);
 }
