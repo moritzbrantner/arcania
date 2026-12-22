@@ -1,5 +1,134 @@
 use super::*;
 
+fn two_v_two(hero_types: [HeroType; 4]) -> MatchState {
+    let deck = |side| {
+        crate::deck_library::deck_from_snapshot(side, &crate::deck_library::starter_deck_snapshot())
+            .expect("starter deck should build")
+    };
+    MatchState::new_shared_two_v_two_with_progression_loadouts(
+        hero_types[0],
+        hero_types[1],
+        hero_types[2],
+        hero_types[3],
+        deck(Side::Player),
+        deck(Side::Opponent),
+        deck(Side::PlayerTwo),
+        deck(Side::OpponentTwo),
+        MatchProgressionLoadout::default(),
+        MatchProgressionLoadout::default(),
+        MatchProgressionLoadout::default(),
+        MatchProgressionLoadout::default(),
+    )
+}
+
+fn pass_until_stack_is_empty(game: &mut MatchState) {
+    while !game.action_stack.is_empty() {
+        let side = game.priority_side.expect("a pending stack has priority");
+        assert!(
+            !game.player_ref(side).knocked_out,
+            "{side:?} is knocked out and cannot pass"
+        );
+        game.apply_action_recording_for_side(side, MatchActionRequest::PassPriority, 0)
+            .expect("the side with priority can pass");
+    }
+}
+
+#[test]
+fn two_v_two_turn_moves_on_when_the_active_hero_is_knocked_out() {
+    let mut game = two_v_two([HeroType::Runekeeper; 4]);
+    game.player.hero.hp = 1;
+    let next_to_player = game.player.hero.position.neighbors()[2];
+    game.board.units.push(board_unit(
+        "guard",
+        Side::Opponent,
+        next_to_player,
+        3,
+        1,
+        20,
+    ));
+    enter_attack_phase(&mut game);
+    let attacker_id = game.player.hero.id.clone();
+
+    game.apply_action_recording_for_side(
+        Side::Player,
+        MatchActionRequest::Attack {
+            attacker_id,
+            target_id: "guard".to_string(),
+        },
+        0,
+    )
+    .expect("hero can attack the adjacent unit");
+    pass_until_stack_is_empty(&mut game);
+
+    assert!(game.player.knocked_out);
+    assert_eq!(game.winner, None);
+    assert_eq!(game.active_side, Side::Opponent);
+    assert_eq!(game.phase, Phase::Movement);
+    game.apply_action_recording_for_side(Side::Opponent, MatchActionRequest::StartAttackPhase, 1)
+        .expect("the next participant can play");
+}
+
+#[test]
+fn two_v_two_priority_moves_on_when_its_holder_is_knocked_out() {
+    let mut game = two_v_two([HeroType::Runekeeper; 4]);
+    game.opponent.hero.hp = 0;
+    let player_hero_id = game.player.hero.id.clone();
+    let from = game.player.hero.position;
+    game.push_stack_item(
+        Side::Player,
+        0,
+        StackAction::MovePiece {
+            piece_id: player_hero_id,
+            from,
+            to: from.neighbors()[2],
+        },
+    );
+    game.priority_side = Some(Side::Opponent);
+
+    game.check_winner(&mut Vec::new(), None);
+
+    assert!(game.opponent.knocked_out);
+    assert_eq!(game.priority_side, Some(Side::OpponentTwo));
+    pass_until_stack_is_empty(&mut game);
+    assert_eq!(game.active_side, Side::Player);
+}
+
+#[test]
+fn two_v_two_second_seat_barbarian_gains_mana_from_a_kill() {
+    let mut game = two_v_two([
+        HeroType::Runekeeper,
+        HeroType::Runekeeper,
+        HeroType::Barbarian,
+        HeroType::Runekeeper,
+    ]);
+    game.active_side = Side::PlayerTwo;
+    enter_attack_phase(&mut game);
+    let barbarian = game.player_ref(Side::PlayerTwo).hero.clone();
+    let target = barbarian
+        .position
+        .neighbors()
+        .into_iter()
+        .find(|coord| game.board.is_valid(*coord) && !game.is_occupied(*coord))
+        .expect("a free neighboring hex");
+    game.board
+        .units
+        .push(board_unit("prey", Side::Opponent, target, 0, 1, 1));
+    let mana = game.player_ref(Side::PlayerTwo).mana;
+
+    game.apply_action_recording_for_side(
+        Side::PlayerTwo,
+        MatchActionRequest::Attack {
+            attacker_id: barbarian.id,
+            target_id: "prey".to_string(),
+        },
+        0,
+    )
+    .expect("barbarian can attack the adjacent unit");
+    pass_until_stack_is_empty(&mut game);
+
+    assert_eq!(game.player_ref(Side::PlayerTwo).mana, mana + 2);
+}
+
 #[test]
 fn shared_turn_start_refreshes_only_the_active_side_mana() {
     let mut game = MatchState::new_with_seed_hero_types_and_mode(
