@@ -106,5 +106,9 @@ function diagnosticMessage(error: CardDefinitionValidationError): string {
     case "nonPositiveValue": return `${field} must be positive (value: ${error.value}).`;
     case "zeroValue": return `${field} cannot be zero.`;
     case "emptyStatChange": return `${field} has no effective stat change.`;
+    case "emptyEffectSequence": return `${field} needs at least one step.`;
+    case "tooManyEffectSteps": return `${field} allows at most ${error.max} steps.`;
+    case "nestedEffectSequence": return `${field} cannot be another sequence.`;
+    case "incompatibleEffectSteps": return `${field} have no single target every step accepts.`;
   }
 }

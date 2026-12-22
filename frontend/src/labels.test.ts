@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { eventDetail, eventTitle } from "./labels";
+import type { Card } from "./types";
+import { eventDetail, eventTitle, kindSummary } from "./labels";
 
 describe("labels", () => {
   it("renders Barbarian kill mana replay events", () => {
@@ -16,5 +17,32 @@ describe("labels", () => {
 
     expect(eventTitle(event)).toBe("You gained mana");
     expect(eventDetail(event)).toBe("player-hero gained 2 mana from destroying opponent-unit.");
+  });
+});
+
+describe("spell effect labels", () => {
+  it("lists sequence steps in resolution order", () => {
+    const card = {
+      id: "strike-then-study",
+      templateId: "strike-then-study",
+      name: "Strike then Study",
+      rarity: "basic",
+      cost: 1,
+      text: "",
+      kind: {
+        type: "spell",
+        range: 2,
+        priority: 0,
+        effect: {
+          type: "sequence",
+          steps: [
+            { type: "damage", amount: 2 },
+            { type: "draw", amount: 1 },
+          ],
+        },
+      },
+    } as const satisfies Card;
+
+    expect(kindSummary(card)).toBe("damage 2, then draw 1 rng 2 pri 0");
   });
 });

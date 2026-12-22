@@ -729,8 +729,12 @@ function effectSummary(kind: CardKind) {
   }
 }
 
-function spellEffectSummary(effect: Extract<CardKind, { type: "spell" }>["effect"]) {
+type SpellKindEffect = Extract<CardKind, { type: "spell" }>["effect"];
+
+function spellEffectSummary(effect: SpellKindEffect): string {
   switch (effect.type) {
+    case "sequence":
+      return effect.steps.map(spellEffectSummary).join(" Then ");
     case "heal":
       return `Heals ${effect.amount}.`;
     case "buff":
@@ -769,22 +773,28 @@ function buildingEffectTone(effect: Building["effect"]): ActionPreview["tone"] {
 
 function toneForCard(card: Card): ActionPreview["tone"] {
   if (card.kind.type === "spell") {
-    switch (card.kind.effect.type) {
-      case "damage":
-      case "areaDamage":
-      case "lineDamage":
-        return "attack";
-      case "heal":
-      case "buff":
-      case "statBuff":
-      case "draw":
-        return "support";
-    }
+    return spellEffectTone(card.kind.effect);
   }
   if (card.kind.type === "item") {
     return "support";
   }
   return "neutral";
+}
+
+function spellEffectTone(effect: SpellKindEffect): ActionPreview["tone"] {
+  switch (effect.type) {
+    case "damage":
+    case "areaDamage":
+    case "lineDamage":
+      return "attack";
+    case "heal":
+    case "buff":
+    case "statBuff":
+    case "draw":
+      return "support";
+    case "sequence":
+      return effect.steps.some((step) => spellEffectTone(step) === "attack") ? "attack" : "support";
+  }
 }
 
 function prioritizedReasons(reasons: ActionAvailabilityReason[]) {

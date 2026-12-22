@@ -1,7 +1,7 @@
 use super::{
     ActionTarget, Building, BuildingEffect, CardKind, CardSummary, HexCoord, MatchError,
-    MatchState, Phase, RecordedReplayFrame, ReplayEvent, Side, StackAction, StackItem, StatBonus,
-    Team, card_interactions,
+    MatchState, Phase, RecordedReplayFrame, ReplayEvent, Side, SpellEffect, StackAction, StackItem,
+    StatBonus, Team, card_interactions,
 };
 
 impl MatchState {
@@ -253,7 +253,7 @@ impl MatchState {
         frames: &mut Vec<RecordedReplayFrame>,
         action_index: Option<u32>,
     ) {
-        let CardKind::Spell { effect, .. } = &card.kind else {
+        let CardKind::Spell { range, effect, .. } = &card.kind else {
             return;
         };
         let Some(target) = self.piece_view(target_id) else {
@@ -277,23 +277,66 @@ impl MatchState {
             return;
         }
 
+        // Legality above covers malformed sequences, so only bounded flat steps run here.
+        let steps = effect
+            .bounded_sequence_steps()
+            .unwrap_or(std::slice::from_ref(effect));
+        for step in steps {
+            let step_target_id = if card_interactions::is_targeted_step(step) {
+                target_id
+            } else {
+                &caster_hero_id
+            };
+            self.resolve_spell_step(
+                side,
+                &card.name,
+                step,
+                *range,
+                step_target_id,
+                frames,
+                action_index,
+            );
+        }
+    }
+
+    /// Resolves one primitive effect against the current state, so each step of a
+    /// sequence observes the results of the steps before it. A step whose target
+    /// has left the board or stopped being legal is skipped.
+    #[allow(clippy::too_many_arguments)]
+    fn resolve_spell_step(
+        &mut self,
+        side: Side,
+        card_name: &str,
+        step: &SpellEffect,
+        range: u8,
+        target_id: &str,
+        frames: &mut Vec<RecordedReplayFrame>,
+        action_index: Option<u32>,
+    ) {
+        let caster_position = self.player_ref(side).hero.position;
+        let caster_hero_id = self.player_ref(side).hero.id.clone();
         let enemy_pieces = self.pieces_for_opposing_team(side);
         let progression = self.player_ref(side).progression.clone();
-        let Ok(resolved_spell) = card_interactions::resolve_spell(
-            &card,
-            side,
-            caster_position,
-            &caster_hero_id,
-            &target,
-            &enemy_pieces,
-            &progression,
-        ) else {
+        let resolved_spell = self.piece_view(target_id).and_then(|target| {
+            card_interactions::resolve_spell_effect(
+                step,
+                range,
+                side,
+                caster_position,
+                &caster_hero_id,
+                &target,
+                &enemy_pieces,
+                &progression,
+            )
+            .ok()
+        });
+        let Some(resolved_spell) = resolved_spell else {
             self.log
-                .insert(0, format!("{} had no legal target.", card.name));
+                .insert(0, format!("{card_name} had no legal target."));
             return;
         };
 
-        self.apply_resolved_spell(side, resolved_spell, &card.name, frames, action_index);
+        self.apply_resolved_spell(side, resolved_spell, card_name, frames, action_index);
     }
 
     fn resolve_item_card(
