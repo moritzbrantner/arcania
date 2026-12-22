@@ -238,7 +238,7 @@ impl EventSourcedMatch {
         // Validation intentionally runs on a clone. The authoritative aggregate
         // only changes when the resulting event is evolved after a successful
         // append to the event store.
-        let mut candidate = self.state.clone();
+        let mut candidate = self.state.legality_trial_clone();
         command.clone().execute_compatibility(
             &mut candidate,
             CommandContext {
@@ -296,7 +296,7 @@ impl EventSourcedMatch {
             });
         }
 
-        let mut candidate = self.state.clone();
+        let mut candidate = self.state.legality_trial_clone();
         candidate.finish_solo_ai_turn_recording(metadata.side, metadata.action_index)?;
 
         Ok(CommandDecision::Append(EventEnvelope {
@@ -403,17 +403,24 @@ impl EventSourcedMatch {
 
         let state = MatchState::from_snapshot_json(initial_snapshot_json)?;
         first.ruleset_version.validate_state(&state)?;
-        let mut aggregate = Self {
+        Self {
             state,
             version: first.aggregate_version,
             ruleset_version: first.ruleset_version.clone(),
             applied_commands: HashMap::new(),
-        };
-
-        for event in &events[1..] {
-            aggregate.evolve(event)?;
         }
-        Ok(aggregate)
+        .replay_history(&events[1..])
+    }
+
+    /// Evolves through already persisted events. Their replay frames were stored when the events
+    /// were appended, so none are recorded again.
+    fn replay_history(mut self, events: &[EventEnvelope]) -> Result<Self, EventSourcingError> {
+        self.state.set_skip_replay_frames(true);
+        for event in events {
+            self.evolve(event)?;
+        }
+        self.state.set_skip_replay_frames(false);
+        Ok(self)
     }
 
     pub fn snapshot(&self) -> Result<AggregateSnapshot, EventSourcingError> {
@@ -480,16 +487,13 @@ impl EventSourcedMatch {
 
         let state = MatchState::from_snapshot_json(&snapshot.state_snapshot_json)?;
         snapshot.ruleset_version.validate_state(&state)?;
-        let mut aggregate = Self {
+        Self {
             state,
             version: snapshot.aggregate_version,
             ruleset_version: snapshot.ruleset_version.clone(),
             applied_commands,
-        };
-        for event in tail_events {
-            aggregate.evolve(event)?;
         }
-        Ok(aggregate)
+        .replay_history(tail_events)
     }
 
     fn validate_command_metadata(
@@ -982,6 +986,29 @@ mod tests {
             from_snapshot.state().to_snapshot_json().unwrap()
         );
         assert_eq!(full.version(), from_snapshot.version());
+
+        // Rehydration records no replay frames, but new events on top of it still do.
+        let end_turn = append(
+            aggregate
+                .decide(
+                    metadata("end", aggregate.version(), 2),
+                    GameCommand::EndTurn,
+                )
+                .expect("ending the turn should be accepted"),
+        );
+        let frames = |mut aggregate: EventSourcedMatch| {
+            aggregate
+                .evolve(&end_turn)
+                .expect("event should evolve")
+                .replay_frames
+                .into_iter()
+                .map(|frame| frame.snapshot_json)
+                .collect::<Vec<_>>()
+        };
+        let live = frames(aggregate.clone());
+        assert!(!live.is_empty());
+        assert_eq!(frames(full), live);
+        assert_eq!(frames(from_snapshot), live);
     }
 
     #[test]

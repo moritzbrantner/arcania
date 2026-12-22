@@ -212,7 +212,9 @@ creation and after each successful action.
 
 SQLite data defaults to `data/rune-lanes.sqlite3`, which is ignored by git. Set
 `RUNE_LANES_DB_PATH=/path/to/rune-lanes.sqlite3` to use a different database,
-including isolated temporary databases for tests or local experiments.
+including isolated temporary databases for tests or local experiments. The database
+uses WAL mode: back it up with `sqlite3 <db> ".backup <file>"`, not by copying the
+main file alone.
 
 ## Card evidence reports
 
