@@ -10,6 +10,7 @@ import { storyCardDrafts, storyCardRevisionHistories } from "./CardDraftsPage.fi
 import type { CardDefinition, CardDefinitionPreview, CardDraft } from "../types/cardWorkshop";
 
 beforeEach(() => {
+  localStorage.clear();
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (input === "/api/card-drafts") return Response.json({ drafts: storyCardDrafts });
     if (input === "/api/catalog/cards") return Response.json({ cards: catalogCards });
@@ -247,4 +248,110 @@ it("keeps history across an explicit save, so undo after saving leaves unsaved c
   expect(screen.getByRole("button", { name: "Select Ember Squire" })).toHaveTextContent("Unsaved changes");
   expect(details.getByRole("button", { name: "Save Draft" })).toBeEnabled();
   expect(fetch.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1);
+});
+
+/** Stands in for the Draft API's version check: PATCH succeeds only against the current version. */
+function versionedDraftApi(initial: CardDraft) {
+  const fetch = vi.mocked(window.fetch);
+  const original = fetch.getMockImplementation()!;
+  const server = { draft: structuredClone(initial) };
+  fetch.mockImplementation(async (input, init) => {
+    if (input === "/api/card-drafts") return Response.json({ drafts: [server.draft, storyCardDrafts[1]] });
+    if (input === `/api/card-drafts/${initial.id}` && init?.method === "PATCH") {
+      const { version, definition } = JSON.parse(String(init.body));
+      if (version !== server.draft.version) return Response.json({ message: `Card draft changed since version ${version}; current version is ${server.draft.version}.` }, { status: 409 });
+      server.draft = { ...server.draft, version: server.draft.version + 1, definition };
+      return Response.json(server.draft);
+    }
+    if (input === `/api/card-drafts/${initial.id}`) return Response.json(server.draft);
+    return original(input, init);
+  });
+  return server;
+}
+
+function patches() {
+  return vi.mocked(window.fetch).mock.calls.filter(([, init]) => init?.method === "PATCH").map(([, init]) => JSON.parse(String(init?.body)));
+}
+
+it("recovers autosaved edits after a reload without saving them, then saves them explicitly", async () => {
+  const user = userEvent.setup();
+  versionedDraftApi(storyCardDrafts[0]);
+  const first = renderStory(meta, Ready);
+  let details = within(await screen.findByRole("region", { name: "Draft details" }));
+  expect(details.queryByText(/autosaved on this device/)).toBeNull();
+  await user.clear(details.getByLabelText("Card name"));
+  await user.type(details.getByLabelText("Card name"), "Ember Squire");
+  expect(details.getByText("Unsaved changes · autosaved on this device.")).toBeVisible();
+  // A crash or reload: the page goes away without saving.
+  first.unmount();
+
+  renderStory(meta, Ready);
+  details = within(await screen.findByRole("region", { name: "Draft details" }));
+  expect(await details.findByLabelText("Card name")).toHaveValue("Ember Squire");
+  expect(screen.getByRole("button", { name: "Select Ember Draft" })).toHaveTextContent("Unsaved changes");
+  expect(details.getByRole("note")).toHaveTextContent("Recovered unsaved edits autosaved");
+  expect(patches()).toHaveLength(0);
+
+  await user.click(details.getByRole("button", { name: "Save Draft" }));
+  expect(await details.findByText("Draft saved (version 2).")).toBeVisible();
+  expect(patches()).toEqual([{ version: 1, definition: { ...storyCardDrafts[0].definition, name: "Ember Squire" } }]);
+  expect(details.queryByRole("note")).toBeNull();
+  cleanup();
+
+  // Saved edits leave nothing to recover.
+  renderStory(meta, Ready);
+  details = within(await screen.findByRole("region", { name: "Draft details" }));
+  expect(await details.findByRole("heading", { name: "Ember Squire" })).toBeVisible();
+  expect(details.queryByText(/autosaved on this device/)).toBeNull();
+});
+
+it("discarding recovered edits clears the autosave", async () => {
+  const user = userEvent.setup();
+  const first = renderStory(meta, Ready);
+  let details = within(await screen.findByRole("region", { name: "Draft details" }));
+  await user.clear(details.getByLabelText("Unit attack"));
+  await user.type(details.getByLabelText("Unit attack"), "5");
+  first.unmount();
+
+  const second = renderStory(meta, Ready);
+  details = within(await screen.findByRole("region", { name: "Draft details" }));
+  expect(await details.findByLabelText("Unit attack")).toHaveValue(5);
+  await user.click(details.getByRole("button", { name: "Discard unsaved changes" }));
+  expect(details.getByLabelText("Unit attack")).toHaveValue(1);
+  second.unmount();
+
+  renderStory(meta, Ready);
+  details = within(await screen.findByRole("region", { name: "Draft details" }));
+  expect(await details.findByLabelText("Unit attack")).toHaveValue(1);
+  expect(screen.getByRole("button", { name: "Select Ember Draft" })).not.toHaveTextContent("Unsaved changes");
+});
+
+it("never lets recovered edits overwrite a newer saved Draft and rebases them only on request", async () => {
+  const user = userEvent.setup();
+  const server = versionedDraftApi(storyCardDrafts[0]);
+  const first = renderStory(meta, Ready);
+  let details = within(await screen.findByRole("region", { name: "Draft details" }));
+  await user.clear(details.getByLabelText("Card name"));
+  await user.type(details.getByLabelText("Card name"), "Ember Squire");
+  first.unmount();
+
+  // Another tab saved a different field while this one was gone.
+  server.draft = { ...server.draft, version: 2, definition: { ...server.draft.definition, cost: 4 } };
+  renderStory(meta, Ready);
+  details = within(await screen.findByRole("region", { name: "Draft details" }));
+  expect(await details.findByLabelText("Card name")).toHaveValue("Ember Squire");
+  expect(details.getByRole("alert")).toHaveTextContent("Your recovered edits were made against version 1, but the Draft is now saved as version 2.");
+
+  // Saving anyway goes through the Draft API's version check and is rejected, not applied.
+  await user.click(details.getByRole("button", { name: "Save Draft" }));
+  expect(await details.findByText(/current version is 2/)).toBeVisible();
+  expect(server.draft.definition.name).toBe("Ember Draft");
+
+  await user.click(details.getByRole("button", { name: "Load latest saved version" }));
+  expect(await details.findByText(/Loaded saved version 2/)).toBeVisible();
+  expect(details.getByLabelText("Card name")).toHaveValue("Ember Squire");
+  expect(details.getByLabelText("Mana cost")).toHaveValue(4);
+  await user.click(details.getByRole("button", { name: "Save Draft" }));
+  expect(await details.findByText("Draft saved (version 3).")).toBeVisible();
+  expect(patches().at(-1)).toEqual({ version: 2, definition: { ...storyCardDrafts[0].definition, name: "Ember Squire", cost: 4 } });
 });
