@@ -1,7 +1,11 @@
 use super::*;
 use crate::{CardCatalog, CardDefinition, PublishedCardRevision};
 
-fn sequence_spell(id: &str, range: u8, steps: Vec<SpellEffect>) -> CardDefinition {
+fn sequence_spell(
+    id: &str,
+    range: u8,
+    steps: impl IntoIterator<Item = impl Into<EffectStep>>,
+) -> CardDefinition {
     CardDefinition {
         taxonomy: Default::default(),
         id: id.to_string(),
@@ -12,7 +16,9 @@ fn sequence_spell(id: &str, range: u8, steps: Vec<SpellEffect>) -> CardDefinitio
         kind: CardKind::Spell {
             range,
             priority: 1,
-            effect: SpellEffect::Sequence { steps },
+            effect: SpellEffect::Sequence {
+                steps: steps.into_iter().map(Into::into).collect(),
+            },
         },
     }
 }
@@ -140,7 +146,7 @@ fn single_step_sequence_matches_the_plain_effect() {
             priority: 1,
             effect: SpellEffect::Damage { amount: 2 },
         },
-        ..sequence_spell("plain-bolt", 1, Vec::new())
+        ..sequence_spell("plain-bolt", 1, Vec::<EffectStep>::new())
     };
     let mut plain_game = game_with_enemy(3);
     let plain_frames =
@@ -176,7 +182,7 @@ fn malformed_sequences_have_no_legal_target_and_never_execute() {
         Vec::new(),
         vec![damage.clone(); MAX_SPELL_EFFECT_SEQUENCE_STEPS + 1],
         vec![SpellEffect::Sequence {
-            steps: vec![damage.clone()],
+            steps: vec![damage.clone().into()],
         }],
     ];
 

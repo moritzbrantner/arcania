@@ -469,21 +469,113 @@ pub enum SpellEffect {
     LineDamage {
         amount: i32,
     },
-    /// Ordered composition of primitive effects against the spell's one chosen
-    /// target; steps resolve strictly in list order. Draw steps are caster-scoped.
+    /// Ordered composition of primitive effects; steps resolve strictly in list
+    /// order. Each step picks its target with an [`EffectTargetSelector`] and may
+    /// be gated by an [`EffectCondition`]. Draw steps are caster-scoped.
     /// At most [`MAX_SPELL_EFFECT_SEQUENCE_STEPS`] steps and no nested sequences:
     /// validation rejects anything else and the core never executes it.
     Sequence {
-        steps: Vec<SpellEffect>,
+        steps: Vec<EffectStep>,
     },
 }
 
 /// Upper bound on steps in one [`SpellEffect::Sequence`].
 pub const MAX_SPELL_EFFECT_SEQUENCE_STEPS: usize = 8;
 
+/// One step of an effect sequence: a primitive effect plus which piece it acts
+/// on and when it runs. Serializes flat, so `{"type": "damage", "amount": 2}`
+/// is an unconditional step on the chosen target.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EffectStep {
+    #[serde(flatten)]
+    pub effect: SpellEffect,
+    #[serde(default, skip_serializing_if = "EffectTargetSelector::is_chosen")]
+    pub selector: EffectTargetSelector,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition: Option<EffectCondition>,
+}
+
+impl EffectStep {
+    /// Acts on `selector` instead of the chosen target.
+    pub fn with_selector(mut self, selector: EffectTargetSelector) -> Self {
+        self.selector = selector;
+        self
+    }
+
+    /// Runs only when `condition` holds as the step is about to resolve.
+    pub fn when(mut self, condition: EffectCondition) -> Self {
+        self.condition = Some(condition);
+        self
+    }
+
+    /// Whether this step acts on the Spell's chosen target. Draw steps always
+    /// act for the caster, whatever their selector says.
+    pub fn acts_on_chosen_target(&self) -> bool {
+        self.selector == EffectTargetSelector::Chosen
+            && !matches!(self.effect, SpellEffect::Draw { .. })
+    }
+}
+
+impl From<SpellEffect> for EffectStep {
+    /// An unconditional step on the chosen target.
+    fn from(effect: SpellEffect) -> Self {
+        Self {
+            effect,
+            selector: EffectTargetSelector::Chosen,
+            condition: None,
+        }
+    }
+}
+
+/// Which piece an effect step acts on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum EffectTargetSelector {
+    /// The one piece chosen when the Spell is played.
+    #[default]
+    Chosen,
+    /// The casting side's own Hero.
+    CasterHero,
+}
+
+impl EffectTargetSelector {
+    fn is_chosen(&self) -> bool {
+        *self == Self::Chosen
+    }
+}
+
+/// A check on the Spell's chosen target, made as its step is about to resolve,
+/// so it sees the results of the steps before it. A step whose condition fails
+/// is skipped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", deny_unknown_fields, rename_all = "camelCase")]
+pub enum EffectCondition {
+    /// The chosen target is a Hero.
+    TargetIsHero,
+    /// The chosen target is a Unit.
+    TargetIsUnit,
+    /// The chosen target is on the board below its max Unit armor or Hero HP.
+    TargetDamaged,
+    /// The chosen target has left the board (destroyed or knocked out).
+    TargetDestroyed,
+}
+
+impl EffectCondition {
+    /// Whether a chosen target of this class can ever meet the condition. The
+    /// damaged/destroyed checks depend on resolution, so any class may meet them.
+    pub fn admits_target_class(self, is_hero: bool) -> bool {
+        match self {
+            Self::TargetIsHero => is_hero,
+            Self::TargetIsUnit => !is_hero,
+            Self::TargetDamaged | Self::TargetDestroyed => true,
+        }
+    }
+}
+
 impl SpellEffect {
     /// Steps of a well-formed sequence: non-empty, bounded, and flat.
-    pub fn bounded_sequence_steps(&self) -> Option<&[SpellEffect]> {
+    pub fn bounded_sequence_steps(&self) -> Option<&[EffectStep]> {
         let Self::Sequence { steps } = self else {
             return None;
         };
@@ -491,7 +583,7 @@ impl SpellEffect {
             && steps.len() <= MAX_SPELL_EFFECT_SEQUENCE_STEPS
             && !steps
                 .iter()
-                .any(|step| matches!(step, Self::Sequence { .. })))
+                .any(|step| matches!(step.effect, Self::Sequence { .. })))
         .then_some(steps.as_slice())
     }
 }

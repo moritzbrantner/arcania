@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { BuffTargetPolicy, BuildingEffect, CardKind, ItemActiveEffect, Rarity, SpellEffect } from "../types";
+import type { BuffTargetPolicy, BuildingEffect, CardKind, EffectCondition, EffectStep, EffectTargetSelector, ItemActiveEffect, Rarity, SpellEffect } from "../types";
 import type { CardDefinition } from "../types/cardWorkshop";
 import { NUMERIC_FIELD_ATTRIBUTE } from "./cardWorkshopShortcuts";
 
@@ -172,6 +172,7 @@ export function CardDraftEditor({ definition, disabled, onChange }: {
     {mechanics.length > 0 ? <div className="workshop-fields">
       {mechanics.map((field) => <IntegerField key={field.label} field={field} disabled={disabled} onChange={onChange} />)}
       {kind.type === "spell" && kind.effect.type === "statBuff" ? <TargetPolicyField label="Effect targets" value={kind.effect.targets} disabled={disabled} onChange={(targets) => onChange(withSpellTargets(definition, targets))} /> : null}
+      {kind.type === "spell" && kind.effect.type === "sequence" ? kind.effect.steps.map((step, index) => <StepRoutingFields key={index} step={step} index={index} disabled={disabled} onChange={(next) => onChange(withSequenceStep(definition, index, next))} />) : null}
       {kind.type === "building" && "targets" in kind.effect ? <TargetPolicyField label="Effect targets" value={kind.effect.targets} disabled={disabled} onChange={(targets) => onChange(withBuildingTargets(definition, targets))} /> : null}
       {kind.type === "item" ? <TargetPolicyField label="Item targets" value={kind.targets ?? "unitsOnly"} disabled={disabled} onChange={(targets) => onChange({ ...definition, kind: { ...kind, targets } })} /> : null}
     </div> : null}
@@ -182,6 +183,40 @@ function withSpellTargets(definition: CardDefinition, targets: BuffTargetPolicy)
   const kind = definition.kind;
   if (kind.type !== "spell" || kind.effect.type !== "statBuff") return definition;
   return { ...definition, kind: { ...kind, effect: { ...kind.effect, targets } } };
+}
+
+export const STEP_SELECTOR_LABELS: Record<EffectTargetSelector, string> = { chosen: "Chosen target", casterHero: "Caster's Hero" };
+
+export const STEP_CONDITION_LABELS: Record<EffectCondition["type"], string> = {
+  targetIsHero: "If the target is a Hero", targetIsUnit: "If the target is a Unit",
+  targetDamaged: "If the target is damaged", targetDestroyed: "If the target was destroyed",
+};
+
+function withSequenceStep(definition: CardDefinition, index: number, step: EffectStep): CardDefinition {
+  const kind = definition.kind;
+  if (kind.type !== "spell" || kind.effect.type !== "sequence") return definition;
+  const steps = kind.effect.steps.map((old, at) => (at === index ? step : old));
+  return { ...definition, kind: { ...kind, effect: { ...kind.effect, steps } } };
+}
+
+/**
+ * Which piece a sequence step acts on and when it runs. Written as the core's data contract (default selector and
+ * no condition are omitted); whether the combination is legal is reported by rune-lanes-core, not decided here.
+ */
+function StepRoutingFields({ step, index, disabled, onChange }: {
+  step: EffectStep; index: number; disabled: boolean; onChange: (step: EffectStep) => void;
+}) {
+  const { selector: _selector, condition: _condition, ...effect } = step;
+  const withRouting = (selector: EffectTargetSelector | undefined, condition: EffectCondition | undefined): EffectStep => ({
+    ...(effect as SpellEffect),
+    ...(selector && selector !== "chosen" ? { selector } : {}),
+    ...(condition ? { condition } : {}),
+  });
+  const conditionValue = step.condition?.type ?? "always";
+  return <>
+    {step.type === "draw" ? null : <label className="workshop-field"><span>Step {index + 1} acts on</span><select disabled={disabled} value={step.selector ?? "chosen"} onChange={(event) => onChange(withRouting(event.target.value as EffectTargetSelector, step.condition))}>{(Object.keys(STEP_SELECTOR_LABELS) as EffectTargetSelector[]).map((value) => <option key={value} value={value}>{STEP_SELECTOR_LABELS[value]}</option>)}</select></label>}
+    <label className="workshop-field"><span>Step {index + 1} runs</span><select disabled={disabled} value={conditionValue} onChange={(event) => onChange(withRouting(step.selector, event.target.value === "always" ? undefined : { type: event.target.value as EffectCondition["type"] }))}><option value="always">Always</option>{(Object.keys(STEP_CONDITION_LABELS) as EffectCondition["type"][]).map((value) => <option key={value} value={value}>{STEP_CONDITION_LABELS[value]}</option>)}</select></label>
+  </>;
 }
 
 function withBuildingTargets(definition: CardDefinition, targets: BuffTargetPolicy): CardDefinition {
