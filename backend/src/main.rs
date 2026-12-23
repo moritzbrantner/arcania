@@ -12,10 +12,11 @@ async fn main() {
 }
 
 async fn serve(app: Router) {
-    let port = std::env::var("PORT")
-        .ok()
-        .and_then(|value| value.parse::<u16>().ok())
-        .unwrap_or(4000);
+    let port = std::env::var("PORT").map_or(4000, |value| {
+        value
+            .parse::<u16>()
+            .expect("PORT should be a TCP port number")
+    });
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let listener = tokio::net::TcpListener::bind(addr)
         .await
