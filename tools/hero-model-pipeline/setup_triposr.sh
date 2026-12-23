@@ -38,7 +38,7 @@ PY
 
 PYTHON_BIN="$(find_python || true)"
 if [[ -z "$PYTHON_BIN" ]]; then
-  CONDA_BIN="$(command -v conda || command -v /home/moenarch/miniconda3/condabin/conda || true)"
+  CONDA_BIN="${CONDA_EXE:-$(command -v conda || true)}"
   if [[ -n "$CONDA_BIN" ]]; then
     mkdir -p "$WORK_DIR"
     if [[ ! -x "$BOOTSTRAP_PYTHON_DIR/bin/python" ]]; then
