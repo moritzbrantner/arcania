@@ -472,6 +472,7 @@ test("Solo profile earns once, unlocks a Rune and restores a backup", async ({
   await dialog.getByLabel("Restore profile").fill(backup);
   await dialog.getByRole("button", { name: "Merge backup" }).click();
   await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
   await expect(
     page.getByRole("button", { name: /Profile · Juniper · Lv 2/ }),
   ).toBeVisible();
