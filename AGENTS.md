@@ -55,7 +55,7 @@ General engineering rules (git and merging, commits, testing, ADRs, docs, depend
 
 ## Shared foundations
 
-- Shared foundations (`game-server`, `physics-engine`, `3d-lab`, …) are checked out beside this repo under `~/privat/`. Fix defects there and bump the pin here (DEP-003).
+- Shared foundations (`game-server`, `physics-engine`, `3d-lab`, …) are checked out beside this repo. Fix defects there and bump the pin here (DEP-003).
 - `input-bindings` packages are pinned in `frontend/package.json` to exact commits of its `dist/*` branches, never a branch name or the Pages bundle URL. To bump, take the commits from the `Package distribution` run summary on `input-bindings` `main` and `bun add` all three packages at matching commits.
 
 ## Done means
