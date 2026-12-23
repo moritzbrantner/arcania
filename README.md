@@ -160,7 +160,7 @@ Start the frontend in another shell:
 bun run dev:hosted
 ```
 
-The frontend proxies `/api` to `http://localhost:4000`.
+The frontend proxies `/api` to `http://localhost:4000`. Set `PORT` for both commands to use another backend port.
 
 ## Routes
 
