@@ -287,7 +287,8 @@ ARCANIA_E2E_PORT=18573 scripts/ci-local.sh
 bun run ci:local
 ```
 
-`bun install` configures Git to run `.githooks/pre-push`, which executes the
-same local CI script before a push reaches GitHub. If GitHub Actions cannot run
+This is the script the shared CI workflow runs; there is no need to run it
+before a push. `bun install` configures Git to run `.githooks/pre-push`, which
+only checks the Rust formatting. If GitHub Actions cannot run
 because of a billing or spending limit, a passing `bun run ci:local` is the
 project's local signal that the shared CI workflow would have passed.
