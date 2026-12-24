@@ -1,27 +1,31 @@
-use std::net::SocketAddr;
+use std::error::Error;
+use std::process::ExitCode;
 
-use axum::Router;
+use backend::config::ServerConfig;
 use backend::match_store::SqliteMatchStore;
-use backend::routes::create_app;
+use backend::routes::{create_app, frontend_files};
 
 #[tokio::main]
-async fn main() {
-    let store = SqliteMatchStore::from_environment().expect("match database should open");
-    let app = create_app(store);
-    serve(app).await;
+async fn main() -> ExitCode {
+    match run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("backend stopped: {error}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
-async fn serve(app: Router) {
-    let port = std::env::var("PORT").map_or(4000, |value| {
-        value
-            .parse::<u16>()
-            .expect("PORT should be a TCP port number")
-    });
-    let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let listener = tokio::net::TcpListener::bind(addr)
+async fn run() -> Result<(), Box<dyn Error>> {
+    let config = ServerConfig::from_environment()?;
+    let store = SqliteMatchStore::new(&config.database_path)
+        .map_err(|error| format!("match database {:?}: {error}", config.database_path))?;
+    let app = create_app(store).fallback_service(frontend_files(&config.frontend_dir));
+    let listener = tokio::net::TcpListener::bind(config.listen)
         .await
-        .expect("backend port should be available");
+        .map_err(|error| format!("cannot listen on {}: {error}", config.listen))?;
 
-    println!("backend listening on http://{addr}");
-    axum::serve(listener, app).await.expect("server should run");
+    println!("backend listening on http://{}", listener.local_addr()?);
+    axum::serve(listener, app).await?;
+    Ok(())
 }

@@ -6,8 +6,8 @@ use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 
 use crate::match_session::{RecordedReplayFrame, Side};
 use crate::progression;
+use crate::stored_values::side_to_db;
 
-use super::db_values::SideDbValue;
 use super::{MatchStoreError, SqliteMatchStore, replays};
 
 const SNAPSHOT_INTERVAL: u64 = 32;
@@ -126,7 +126,7 @@ impl SqliteMatchStore {
             if let Some(winner) = forfeit_winner {
                 transaction.execute(
                     "UPDATE shared_matches SET status = 'forfeited', forfeit_winner = ?2, updated_at = unixepoch() WHERE match_id = ?1",
-                    params![id, winner.to_db()],
+                    params![id, side_to_db(winner)],
                 )?;
             } else {
                 transaction.execute(
