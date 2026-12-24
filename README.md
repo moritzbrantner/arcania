@@ -56,6 +56,8 @@ Pending stack actions freeze ordinary movement, attacks, proactive Cards, and ph
 - React frontend with Vite and TypeScript
 - Bun for frontend package scripts
 
+[docs/architecture.md](docs/architecture.md) explains how the parts fit together.
+
 ## Commands, queries, and rules
 
 Rune Lanes uses CQRS as an in-process domain boundary around the event-sourced
@@ -173,7 +175,7 @@ The backend reads these environment variables once at startup and stops with a m
 | `RUNE_LANES_DB_PATH` | `data/rune-lanes.sqlite3` | SQLite database, relative to the working directory. |
 | `RUNE_LANES_FRONTEND_DIR` | `frontend/dist` | Built frontend, relative to the working directory. |
 
-Settings of the frontend build and the browser tests are listed in [`.env.example`](.env.example).
+[`.env.example`](.env.example) lists every environment variable, including those of the frontend build and the browser tests.
 
 ## Routes
 
@@ -220,8 +222,8 @@ matches can choose from predefined AI deck recipes.
 The backend creates matches through `POST /api/matches`, loads them through
 `GET /api/matches/:matchId`, and applies playable actions through
 `POST /api/matches/:matchId/actions`. New matches receive short readable IDs
-such as `rl-lx5n2w`, and the full match snapshot is stored in SQLite after
-creation and after each successful action.
+such as `rl-lx5n2w`. Each accepted action appends an event to the match's stream in
+SQLite and updates the derived match snapshot in the same transaction.
 
 SQLite data defaults to `data/rune-lanes.sqlite3`, which is ignored by git. Set
 `RUNE_LANES_DB_PATH` to use a different database for local experiments. The database
