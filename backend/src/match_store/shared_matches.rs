@@ -2,8 +2,8 @@ use rusqlite::{OptionalExtension, Transaction, params};
 
 use crate::deck_library::{self, DeckRecipeSnapshot};
 use crate::match_session::{HeroType, MatchProgressionLoadout, MatchState, Side, Team};
+use crate::stored_values::{hero_type_from_db, hero_type_to_db, side_from_db, side_to_db};
 
-use super::db_values::*;
 use super::ids::*;
 use super::matches::record_match_start;
 use super::{
@@ -184,7 +184,7 @@ impl SqliteMatchStore {
             params![
                 id,
                 seat_token,
-                hero_type.to_db(),
+                hero_type_to_db(hero_type),
                 deck_recipe.name,
                 serde_json::to_string(&deck_recipe)?,
                 participant_user_id,
@@ -488,9 +488,9 @@ fn insert_shared_seat(
         ),
         params![
             match_id,
-            side.to_db(),
+            side_to_db(side),
             seat_token,
-            hero_type.map(HeroType::to_db)
+            hero_type.map(hero_type_to_db)
         ],
     )?;
     Ok(())

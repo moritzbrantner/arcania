@@ -70,7 +70,9 @@ impl SharedMatchLifecycle {
         creator_user_id: Option<i64>,
         format: SharedMatchFormat,
     ) -> Result<CreatedSharedMatch, MatchStoreError> {
-        self.store().create_shared_match(creator_user_id, format)
+        self.state
+            .lock_store()
+            .create_shared_match(creator_user_id, format)
     }
 
     /// Loads the seat's side-specific view and records that the seat was seen.
@@ -79,7 +81,7 @@ impl SharedMatchLifecycle {
         match_id: &str,
         seat_token: &str,
     ) -> Result<StoredSharedMatch, SharedLifecycleError> {
-        let mut store = self.store();
+        let mut store = self.state.lock_store();
         store.mark_shared_seat_seen(match_id, seat_token)?;
         store
             .load_shared_match_for_seat(match_id, seat_token)?
@@ -93,7 +95,8 @@ impl SharedMatchLifecycle {
         seat_token: &str,
     ) -> Result<bool, MatchStoreError> {
         Ok(self
-            .store()
+            .state
+            .lock_store()
             .load_shared_match_for_seat(match_id, seat_token)?
             .is_some())
     }
@@ -105,7 +108,7 @@ impl SharedMatchLifecycle {
         join: SharedSeatJoin<'_>,
     ) -> Result<StoredSharedMatch, SharedLifecycleError> {
         let shared = {
-            let mut store = self.store();
+            let mut store = self.state.lock_store();
             let loadout = resolve_shared_seat_loadout(
                 &mut store,
                 SharedSeatLoadoutRequest {
@@ -142,20 +145,16 @@ impl SharedMatchLifecycle {
         seat_token: &str,
     ) -> Result<SharedSeatConnection, SessionError> {
         let lease = self.state.connect_shared_seat(match_id, seat_token)?;
-        let _ = self.store().mark_shared_seat_seen(match_id, seat_token);
+        let _ = self
+            .state
+            .lock_store()
+            .mark_shared_seat_seen(match_id, seat_token);
         Ok(SharedSeatConnection {
             state: self.state.clone(),
             match_id: match_id.to_string(),
             seat_token: seat_token.to_string(),
             lease,
         })
-    }
-
-    fn store(&self) -> std::sync::MutexGuard<'_, crate::match_store::SqliteMatchStore> {
-        self.state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned")
     }
 }
 
@@ -195,9 +194,7 @@ impl SharedSeatConnection {
     pub(crate) fn snapshot(&self) -> Option<SharedServerMessage> {
         let shared = self
             .state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned")
+            .lock_store()
             .load_shared_match_for_seat(&self.match_id, &self.seat_token)
             .ok()
             .flatten()?;
@@ -236,9 +233,7 @@ impl SharedSeatConnection {
             SharedClientMessage::Heartbeat => {
                 let Some(result) = self.while_current(|| {
                     self.state
-                        .store
-                        .lock()
-                        .expect("store lock should not be poisoned")
+                        .lock_store()
                         .mark_shared_seat_seen(&self.match_id, &self.seat_token)
                 }) else {
                     return Self::closed();
@@ -265,9 +260,7 @@ impl SharedSeatConnection {
         }
         let _ = self
             .state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned")
+            .lock_store()
             .mark_shared_seat_disconnected(&self.match_id, &self.seat_token);
         self.state.notify_match(&self.match_id);
     }
@@ -301,11 +294,7 @@ impl SharedSeatConnection {
     }
 
     fn apply_action(&self, action: MatchActionRequest) -> Result<SharedMatchResponse, String> {
-        let mut store = self
-            .state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
+        let mut store = self.state.lock_store();
         MatchCommands::new(&mut store)
             .apply_shared_seat_action(&self.match_id, &self.seat_token, action)
             .map(|applied| SharedMatchResponse::from(applied.shared_match))
@@ -315,11 +304,7 @@ impl SharedSeatConnection {
     /// The forfeit claim: allowed once every opposing seat has been disconnected for the
     /// claim delay (policy in `MatchCommands::claim_shared_forfeit`).
     fn claim_forfeit(&self, now: i64) -> Result<SharedMatchResponse, String> {
-        let mut store = self
-            .state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
+        let mut store = self.state.lock_store();
         MatchCommands::new(&mut store)
             .claim_shared_forfeit(&self.match_id, &self.seat_token, now)
             .map(|applied| SharedMatchResponse::from(applied.shared_match))

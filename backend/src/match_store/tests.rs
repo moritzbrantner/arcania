@@ -1,6 +1,8 @@
 use super::*;
 use crate::deck_library;
 use rusqlite::params;
+use std::env;
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn test_db_path(name: &str) -> PathBuf {
@@ -279,12 +281,4 @@ fn two_v_two_shared_match_starts_after_all_four_seats_join() {
     assert_eq!(state.active_side, Side::Player);
 
     let _ = fs::remove_file(path);
-}
-
-#[test]
-fn database_path_override_uses_given_value() {
-    assert_eq!(
-        database_path_from_override(Some(OsString::from("/tmp/rune-lanes-test.sqlite3"))),
-        PathBuf::from("/tmp/rune-lanes-test.sqlite3")
-    );
 }

@@ -1,5 +1,6 @@
 use rusqlite::Connection;
 
+use crate::sqlite_schema::{add_column_if_missing, column_exists, drop_column_if_exists};
 use crate::{card_workshop, deck_library, identity, progression};
 
 use super::MatchStoreError;
@@ -126,54 +127,6 @@ CREATE TABLE IF NOT EXISTS match_event_snapshots (
     discard_legacy_hero_matches(connection, had_legacy_seat_hero)?;
     drop_column_if_exists(connection, "match_seats", "wizard_type")?;
 
-    Ok(())
-}
-
-fn add_column_if_missing(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-    definition: &str,
-) -> Result<(), MatchStoreError> {
-    let mut statement = connection.prepare(&format!("PRAGMA table_info({table})"))?;
-    let columns = statement.query_map([], |row| row.get::<_, String>(1))?;
-    for existing in columns {
-        if existing? == column {
-            return Ok(());
-        }
-    }
-
-    connection.execute(
-        &format!("ALTER TABLE {table} ADD COLUMN {column} {definition}"),
-        [],
-    )?;
-    Ok(())
-}
-
-fn column_exists(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-) -> Result<bool, MatchStoreError> {
-    let mut statement = connection.prepare(&format!("PRAGMA table_info({table})"))?;
-    let columns = statement.query_map([], |row| row.get::<_, String>(1))?;
-    for existing in columns {
-        if existing? == column {
-            return Ok(true);
-        }
-    }
-
-    Ok(false)
-}
-
-fn drop_column_if_exists(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-) -> Result<(), MatchStoreError> {
-    if column_exists(connection, table, column)? {
-        let _ = connection.execute(&format!("ALTER TABLE {table} DROP COLUMN {column}"), []);
-    }
     Ok(())
 }
 

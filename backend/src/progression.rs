@@ -5,6 +5,10 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use crate::match_session::{HeroType, MatchProgressionEffects, Side};
+use crate::sqlite_schema::{
+    add_column_if_missing, column_exists, drop_column_if_exists, table_exists,
+};
+use crate::stored_values::hero_type_to_db;
 
 mod awards;
 #[allow(
@@ -695,65 +699,6 @@ pub fn seed_experienced_local_mastery(
                 crate::identity::EXPERIENCED_LOCAL_XP
             ],
         )?;
-    }
-    Ok(())
-}
-
-fn add_column_if_missing(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-    definition: &str,
-) -> Result<(), ProgressionError> {
-    let mut statement = connection.prepare(&format!("PRAGMA table_info({table})"))?;
-    let columns = statement.query_map([], |row| row.get::<_, String>(1))?;
-    for existing in columns {
-        if existing? == column {
-            return Ok(());
-        }
-    }
-
-    connection.execute(
-        &format!("ALTER TABLE {table} ADD COLUMN {column} {definition}"),
-        [],
-    )?;
-    Ok(())
-}
-
-fn table_exists(connection: &Connection, table: &str) -> Result<bool, ProgressionError> {
-    let exists: Option<i64> = connection
-        .query_row(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1",
-            params![table],
-            |row| row.get(0),
-        )
-        .optional()?;
-    Ok(exists.is_some())
-}
-
-fn column_exists(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-) -> Result<bool, ProgressionError> {
-    let mut statement = connection.prepare(&format!("PRAGMA table_info({table})"))?;
-    let columns = statement.query_map([], |row| row.get::<_, String>(1))?;
-    for existing in columns {
-        if existing? == column {
-            return Ok(true);
-        }
-    }
-
-    Ok(false)
-}
-
-fn drop_column_if_exists(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-) -> Result<(), ProgressionError> {
-    if column_exists(connection, table, column)? {
-        let _ = connection.execute(&format!("ALTER TABLE {table} DROP COLUMN {column}"), []);
     }
     Ok(())
 }

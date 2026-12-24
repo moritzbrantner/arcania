@@ -777,30 +777,3 @@ pub(super) fn hero_types() -> Vec<HeroType> {
         HeroType::Builder,
     ]
 }
-
-pub(super) fn hero_type_to_db(hero_type: HeroType) -> &'static str {
-    match hero_type {
-        HeroType::Runekeeper => "runekeeper",
-        HeroType::Pyromancer => "pyromancer",
-        HeroType::Chronomancer => "chronomancer",
-        HeroType::Warden => "warden",
-        HeroType::Battlemage => "battlemage",
-        HeroType::Barbarian => "barbarian",
-        HeroType::Archer => "archer",
-        HeroType::Builder => "builder",
-    }
-}
-
-pub(super) fn hero_type_from_db(value: &str) -> Option<HeroType> {
-    match value {
-        "runekeeper" => Some(HeroType::Runekeeper),
-        "pyromancer" => Some(HeroType::Pyromancer),
-        "chronomancer" => Some(HeroType::Chronomancer),
-        "warden" => Some(HeroType::Warden),
-        "battlemage" => Some(HeroType::Battlemage),
-        "barbarian" => Some(HeroType::Barbarian),
-        "archer" => Some(HeroType::Archer),
-        "builder" => Some(HeroType::Builder),
-        _ => None,
-    }
-}

@@ -1,12 +1,9 @@
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
 use crate::match_session::{HeroType, MatchState, Side};
-use crate::match_store::side_from_db;
+use crate::stored_values::{hero_type_from_db, hero_type_to_db, side_from_db};
 
-use super::catalog::{
-    appearance_definitions_for_hero, hero_type_from_db, hero_type_to_db, rune_definitions,
-    summary_for_xp,
-};
+use super::catalog::{appearance_definitions_for_hero, rune_definitions, summary_for_xp};
 use super::{
     HeroProgression, HeroProgressionDelta, MatchRewardSummary, MatchUnlockCallout,
     ProgressionDelta, ProgressionError, ProgressionModule, ProgressionSummary,

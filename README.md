@@ -162,6 +162,19 @@ bun run dev:hosted
 
 The frontend proxies `/api` to `http://localhost:4000`. Set `PORT` for both commands to use another backend port.
 
+### Server settings
+
+The backend reads these environment variables once at startup and stops with a message if a value is not usable.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `4000` | TCP port. The frontend development proxy reads it too. |
+| `RUNE_LANES_BIND_ADDRESS` | `127.0.0.1` | IP address to listen on. Use `0.0.0.0` or `::` only behind a trusted proxy or container port mapping: the API allows every origin. |
+| `RUNE_LANES_DB_PATH` | `data/rune-lanes.sqlite3` | SQLite database, relative to the working directory. |
+| `RUNE_LANES_FRONTEND_DIR` | `frontend/dist` | Built frontend, relative to the working directory. |
+
+Settings of the frontend build and the browser tests are listed in [`.env.example`](.env.example).
+
 ## Routes
 
 - `/` opens the public dashboard.
@@ -211,8 +224,7 @@ such as `rl-lx5n2w`, and the full match snapshot is stored in SQLite after
 creation and after each successful action.
 
 SQLite data defaults to `data/rune-lanes.sqlite3`, which is ignored by git. Set
-`RUNE_LANES_DB_PATH=/path/to/rune-lanes.sqlite3` to use a different database,
-including isolated temporary databases for tests or local experiments. The database
+`RUNE_LANES_DB_PATH` to use a different database for local experiments. The database
 uses WAL mode: back it up with `sqlite3 <db> ".backup <file>"`, not by copying the
 main file alone.
 
@@ -254,12 +266,12 @@ archive.
 For a single-origin production run, build the frontend and start the backend:
 
 ```sh
-bun run --cwd frontend build
+bun run build:hosted
 cargo run -p backend
 ```
 
 The backend serves `/api`, WebSocket routes, and built frontend files from
-`frontend/dist`, falling back to `index.html` for app routes.
+`RUNE_LANES_FRONTEND_DIR`, falling back to `index.html` for app routes.
 
 ## Checks
 

@@ -6,6 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::deck_recipe_legality::{self, DeckRecipeLegalityError, normalize_requested_cards};
 use crate::match_session::{Card, HeroType, Side};
+use crate::sqlite_schema::{
+    add_column_if_missing, column_exists, drop_column_if_exists, table_exists,
+};
+use crate::stored_values::{hero_type_from_db_or_default, hero_type_to_db};
 
 pub const DECK_LIMIT_PER_ACCOUNT: usize = 30;
 pub use crate::deck_recipe_legality::{
@@ -405,7 +409,7 @@ impl<'a> DeckLibrary<'a> {
                 row.get::<_, i64>(0)?,
                 row.get::<_, String>(1)?,
                 row.get::<_, i64>(2)? == 1,
-                hero_type_from_db(&row.get::<_, String>(3)?),
+                hero_type_from_db_or_default(&row.get::<_, String>(3)?),
                 row.get::<_, String>(4)?,
                 row.get::<_, i64>(5)?,
                 row.get::<_, i64>(6)?,
@@ -450,7 +454,7 @@ impl<'a> DeckLibrary<'a> {
                         row.get::<_, i64>(0)?,
                         row.get::<_, String>(1)?,
                         row.get::<_, i64>(2)? == 1,
-                        hero_type_from_db(&row.get::<_, String>(3)?),
+                        hero_type_from_db_or_default(&row.get::<_, String>(3)?),
                         row.get::<_, String>(4)?,
                         row.get::<_, i64>(5)?,
                         row.get::<_, i64>(6)?,
@@ -705,89 +709,6 @@ fn clear_default_deck(
         params![user_id],
     )?;
     Ok(())
-}
-
-fn add_column_if_missing(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-    definition: &str,
-) -> Result<bool, DeckLibraryError> {
-    let columns = connection
-        .prepare(&format!("PRAGMA table_info({table})"))?
-        .query_map([], |row| row.get::<_, String>(1))?
-        .collect::<Result<Vec<_>, _>>()?;
-    if columns.iter().any(|existing| existing == column) {
-        return Ok(false);
-    }
-    connection.execute_batch(&format!(
-        "ALTER TABLE {table} ADD COLUMN {column} {definition};"
-    ))?;
-    Ok(true)
-}
-
-fn table_exists(connection: &Connection, table: &str) -> Result<bool, DeckLibraryError> {
-    let exists: Option<i64> = connection
-        .query_row(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1",
-            params![table],
-            |row| row.get(0),
-        )
-        .optional()?;
-    Ok(exists.is_some())
-}
-
-fn column_exists(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-) -> Result<bool, DeckLibraryError> {
-    let mut statement = connection.prepare(&format!("PRAGMA table_info({table})"))?;
-    let columns = statement.query_map([], |row| row.get::<_, String>(1))?;
-    for existing in columns {
-        if existing? == column {
-            return Ok(true);
-        }
-    }
-
-    Ok(false)
-}
-
-fn drop_column_if_exists(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-) -> Result<(), DeckLibraryError> {
-    if column_exists(connection, table, column)? {
-        let _ = connection.execute(&format!("ALTER TABLE {table} DROP COLUMN {column}"), []);
-    }
-    Ok(())
-}
-
-fn hero_type_to_db(hero_type: HeroType) -> &'static str {
-    match hero_type {
-        HeroType::Runekeeper => "runekeeper",
-        HeroType::Pyromancer => "pyromancer",
-        HeroType::Chronomancer => "chronomancer",
-        HeroType::Warden => "warden",
-        HeroType::Battlemage => "battlemage",
-        HeroType::Barbarian => "barbarian",
-        HeroType::Archer => "archer",
-        HeroType::Builder => "builder",
-    }
-}
-
-fn hero_type_from_db(value: &str) -> HeroType {
-    match value {
-        "pyromancer" => HeroType::Pyromancer,
-        "chronomancer" => HeroType::Chronomancer,
-        "warden" => HeroType::Warden,
-        "battlemage" => HeroType::Battlemage,
-        "barbarian" => HeroType::Barbarian,
-        "archer" => HeroType::Archer,
-        "builder" => HeroType::Builder,
-        _ => HeroType::Runekeeper,
-    }
 }
 
 fn load_deck_cards(
