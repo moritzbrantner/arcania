@@ -8,6 +8,7 @@ rust-version = "1.98"
 
 [workspace.dependencies]
 argon2 = "0.6"
+base64 = "0.22"
 axum = { version = "0.8", features = ["ws"] }
 futures-util = "0.3"
 game-server = { git = "https://github.com/moritzbrantner/game-server.git", rev = "7b2937e799c94f809dc9a5760f105acc7a8c57a1" }

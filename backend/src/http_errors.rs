@@ -56,7 +56,8 @@ pub(crate) fn card_workshop_error_response(error: CardWorkshopError) -> axum::re
         CardWorkshopError::NotFound => StatusCode::NOT_FOUND,
         CardWorkshopError::VersionConflict { .. }
         | CardWorkshopError::CardIdConflict(_)
-        | CardWorkshopError::PublishedCardIdImmutable { .. } => StatusCode::CONFLICT,
+        | CardWorkshopError::PublishedCardIdImmutable { .. }
+        | CardWorkshopError::ArtworkConflict => StatusCode::CONFLICT,
         CardWorkshopError::InvalidDefinition { .. }
         | CardWorkshopError::InvalidScenario(_)
         | CardWorkshopError::InvalidArtwork(_)

@@ -1,3 +1,4 @@
+use super::pack_artwork::{self, CardPackArtworkImportPreview, CardPackArtworkTransfer};
 use super::{CardWorkshop, CardWorkshopError, transfers};
 use rune_lanes_core::{
     CardPackCatalog, CardPackImport, CardPackImportPreview, CardPackManifest, CardPackRevisionId,
@@ -11,36 +12,41 @@ impl CardWorkshop<'_> {
     pub fn preview_pack_for_user(
         &self,
         user_id: i64,
-        transfer: &CardPackTransfer,
-    ) -> Result<CardPackImportPreview, CardWorkshopError> {
+        transfer: &CardPackArtworkTransfer,
+    ) -> Result<CardPackArtworkImportPreview, CardWorkshopError> {
         let catalogs = load_catalogs(self.connection, user_id)?;
-        Ok(catalogs.prepare_import(transfer).preview)
+        Ok(CardPackArtworkImportPreview {
+            pack: catalogs.prepare_import(transfer.pack()).preview,
+            artwork: pack_artwork::preview_artwork(self.connection, user_id, transfer.artwork())?,
+        })
     }
+
     pub fn export_pack_for_user(
         &self,
         user_id: i64,
         id: &CardPackRevisionId,
-    ) -> Result<CardPackTransfer, CardWorkshopError> {
+    ) -> Result<CardPackArtworkTransfer, CardWorkshopError> {
         let catalogs = load_catalogs(self.connection, user_id)?;
-        Ok(CardPackTransfer::export(
-            &catalogs.account,
-            &catalogs.cards.account,
-            id,
-        )?)
+        let pack = CardPackTransfer::export(&catalogs.account, &catalogs.cards.account, id)?;
+        let artwork = pack_artwork::export_artwork(self.connection, user_id, &pack)?;
+        CardPackArtworkTransfer::new(pack, artwork).map_err(CardWorkshopError::InvalidArtwork)
     }
 
     pub fn import_pack_for_user(
         &mut self,
         user_id: i64,
-        transfer: CardPackTransfer,
-    ) -> Result<CardPackImportPreview, CardWorkshopError> {
+        transfer: CardPackArtworkTransfer,
+    ) -> Result<CardPackArtworkImportPreview, CardWorkshopError> {
         let transaction = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let catalogs = load_catalogs(&transaction, user_id)?;
-        let prepared = catalogs.prepare_import(&transfer);
+        let prepared = catalogs.prepare_import(transfer.pack());
         prepared.global.check_conflicts()?;
         let preview = prepared.preview;
+        let artwork_transfer = transfer.artwork();
+        let artwork = pack_artwork::preview_artwork(&transaction, user_id, artwork_transfer)?;
+        let transfer = transfer.pack();
         for (card, disposition) in transfer.cards().revisions().zip(&preview.cards) {
             if disposition.status == CardRevisionImportStatus::NewRevision {
                 transaction.execute(
@@ -57,8 +63,12 @@ impl CardWorkshop<'_> {
                 )?;
             }
         }
+        pack_artwork::install_artwork(&transaction, user_id, artwork_transfer, &artwork)?;
         transaction.commit()?;
-        Ok(preview)
+        Ok(CardPackArtworkImportPreview {
+            pack: preview,
+            artwork,
+        })
     }
 }
 

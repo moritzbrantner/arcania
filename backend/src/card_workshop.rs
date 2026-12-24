@@ -14,6 +14,7 @@ use rune_lanes_core::{
 
 pub mod artwork;
 pub mod evidence;
+pub mod pack_artwork;
 mod pack_transfers;
 pub mod scenarios;
 mod transfers;
@@ -101,6 +102,7 @@ pub enum CardWorkshopError {
     IncompatibleStoredPack(rune_lanes_core::CardPackRevisionId),
     InvalidScenario(String),
     InvalidArtwork(String),
+    ArtworkConflict,
     Evidence(crate::ai_lab::AiLabError),
     Scenario {
         command_index: Option<u32>,
@@ -144,6 +146,9 @@ impl fmt::Display for CardWorkshopError {
             Self::InvalidScenario(error) | Self::InvalidArtwork(error) => {
                 formatter.write_str(error)
             }
+            Self::ArtworkConflict => formatter.write_str(
+                "Card pack artwork conflicts with artwork already installed for this Account.",
+            ),
             Self::Evidence(error) => error.fmt(formatter),
             Self::Scenario {
                 command_index,

@@ -126,6 +126,7 @@ version = "0.1.0"
 dependencies = [
  "argon2",
  "axum",
+ "base64",
  "futures-util",
  "game-server",
  "rand 0.10.5",

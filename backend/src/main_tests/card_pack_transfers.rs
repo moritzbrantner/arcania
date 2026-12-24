@@ -1,7 +1,7 @@
 use super::card_transfers::{publish_transfer_fixture, transfer_request};
 use super::*;
 
-fn pack_document(revision: &serde_json::Value) -> serde_json::Value {
+pub(super) fn pack_document(revision: &serde_json::Value) -> serde_json::Value {
     let companion = rune_lanes_core::PublishedCardRevision::new(
         rune_lanes_core::starter_card_definitions().remove(1),
         1,
