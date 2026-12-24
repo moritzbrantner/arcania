@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "storybook/test";
-import { CardButton } from "./Board";
+import { CardButton } from "./CardButton";
 import { emberSquireCard } from "../board.fixtures";
 import type { CardVisualIdentity } from "../../matchVisualIdentity";
 
