@@ -1,1 +1,295 @@
-/* 3D board styles are currently defined in routes.css and will move here incrementally. */
+.board-renderer-notice {
+  justify-self: stretch;
+  width: min(720px, 100%);
+  margin: 0 0 14px;
+  border: 1px solid rgba(217, 184, 79, 0.42);
+  border-radius: 8px;
+  padding: 10px 14px;
+  color: #fffaf0;
+  background: rgba(10, 13, 13, 0.72);
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.board-3d-shell {
+  position: relative;
+  width: min(100%, 980px);
+  min-width: min(100%, 720px);
+  height: clamp(520px, 62vh, 760px);
+  border: 1px solid rgba(247, 243, 234, 0.18);
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(88, 183, 161, 0.16), transparent 44%),
+    #101312;
+  cursor: grab;
+  overflow: hidden;
+}
+
+.board-3d-shell:active {
+  cursor: grabbing;
+}
+
+.board-3d-shell canvas {
+  display: block;
+}
+
+.board-3d-hit-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.targeting-indicator-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.targeting-indicator-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.targeting-indicator-line {
+  fill: none;
+  stroke-width: 4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.88;
+  filter: drop-shadow(0 4px 9px rgba(0, 0, 0, 0.42));
+}
+
+.targeting-indicator-attack .targeting-indicator-line {
+  stroke: rgba(239, 127, 116, 0.94);
+}
+
+.targeting-indicator-damageSpell .targeting-indicator-line {
+  stroke: rgba(217, 184, 79, 0.94);
+}
+
+.targeting-indicator-supportSpell .targeting-indicator-line {
+  stroke: rgba(87, 196, 190, 0.94);
+}
+
+.targeting-indicator-arrowhead.targeting-indicator-attack {
+  fill: rgba(239, 127, 116, 0.94);
+}
+
+.targeting-indicator-arrowhead.targeting-indicator-damageSpell {
+  fill: rgba(217, 184, 79, 0.94);
+}
+
+.targeting-indicator-arrowhead.targeting-indicator-supportSpell {
+  fill: rgba(87, 196, 190, 0.94);
+}
+
+.targeting-indicator-marker {
+  position: absolute;
+  display: block;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.targeting-indicator-source {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fffaf0;
+  box-shadow:
+    0 0 0 3px rgba(10, 13, 13, 0.68),
+    0 0 18px rgba(255, 250, 240, 0.28);
+}
+
+.targeting-indicator-primary {
+  width: 62px;
+  height: 62px;
+  border: 3px solid currentColor;
+  box-shadow:
+    inset 0 0 0 2px rgba(10, 13, 13, 0.68),
+    0 0 0 2px rgba(10, 13, 13, 0.58),
+    0 0 24px currentColor;
+}
+
+.targeting-indicator-footprint {
+  width: 54px;
+  height: 54px;
+  border: 2px dashed currentColor;
+  background: currentColor;
+  opacity: 0.24;
+  box-shadow: 0 0 18px currentColor;
+}
+
+.targeting-indicator-marker.targeting-indicator-attack {
+  color: rgba(239, 127, 116, 0.96);
+}
+
+.targeting-indicator-marker.targeting-indicator-damageSpell {
+  color: rgba(217, 184, 79, 0.96);
+}
+
+.targeting-indicator-marker.targeting-indicator-supportSpell {
+  color: rgba(87, 196, 190, 0.96);
+}
+
+.board-3d-hit-target {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  min-height: 48px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #fffaf0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+}
+
+.board-3d-hit-target.occupied {
+  min-height: 60px;
+  background: rgba(10, 13, 13, 0.46);
+  box-shadow: inset 0 0 0 1px rgba(255, 250, 240, 0.08);
+}
+
+.board-3d-hit-target.occupied-player {
+  border-color: rgba(119, 179, 111, 0.58);
+}
+
+.board-3d-hit-target.occupied-opponent {
+  border-color: rgba(209, 102, 90, 0.58);
+}
+
+.board-3d-hit-target.legal {
+  border-color: var(--gold);
+  background: rgba(217, 184, 79, 0.24);
+  box-shadow: 0 0 0 2px rgba(217, 184, 79, 0.18);
+}
+
+.board-3d-hit-target.mana-source {
+  border-color: rgba(217, 184, 79, 0.58);
+}
+
+.board-3d-hit-target.selected-piece {
+  border-color: #fffaf0;
+  box-shadow: 0 0 0 2px rgba(255, 250, 240, 0.32);
+}
+
+.board-3d-hit-target.keyboard-focused {
+  border-color: var(--teal);
+  background: rgba(87, 196, 190, 0.24);
+  box-shadow:
+    0 0 0 3px rgba(87, 196, 190, 0.34),
+    0 0 22px rgba(87, 196, 190, 0.28);
+}
+
+.board-3d-hit-target.tutorial-highlight,
+.hex-tile.tutorial-highlight {
+  z-index: 3;
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 3px rgba(217, 184, 79, 0.42),
+    0 0 28px rgba(217, 184, 79, 0.36);
+}
+
+.board-3d-hit-target.tutorial-highlight-secondary,
+.hex-tile.tutorial-highlight-secondary {
+  border-color: var(--teal);
+  box-shadow:
+    0 0 0 3px rgba(87, 196, 190, 0.34),
+    0 0 24px rgba(87, 196, 190, 0.26);
+}
+
+.board-3d-hit-target.tutorial-highlight-danger,
+.hex-tile.tutorial-highlight-danger {
+  border-color: rgba(239, 127, 116, 0.92);
+  box-shadow:
+    0 0 0 3px rgba(239, 127, 116, 0.34),
+    0 0 26px rgba(239, 127, 116, 0.28);
+}
+
+.board-3d-hit-target:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.board-3d-hit-target:not(:disabled):hover,
+.board-3d-hit-target:focus-visible {
+  border-color: transparent;
+  outline: none;
+}
+
+.board-3d-hit-target span,
+.board-3d-hit-target strong,
+.board-3d-hit-target em {
+  display: inline-grid;
+  place-items: center;
+  max-width: 48px;
+  border-radius: 999px;
+  padding: 2px 5px;
+  background: rgba(10, 13, 13, 0.78);
+  font-size: 0.62rem;
+  font-style: normal;
+  font-weight: 950;
+  line-height: 1;
+}
+
+.board-3d-hit-target strong {
+  color: var(--gold);
+}
+
+.board-3d-hit-target.mana-source span:first-child {
+  color: #101312;
+  background: var(--gold);
+}
+
+.board-3d-fallback {
+  display: grid;
+  place-items: center;
+  width: min(100%, 980px);
+  min-height: 520px;
+  border: 1px solid rgba(217, 184, 79, 0.42);
+  border-radius: 8px;
+  color: #fffaf0;
+  background: rgba(10, 13, 13, 0.78);
+  font-weight: 900;
+}
+
+.board-visual-mode-quick {
+  display: inline-flex;
+  gap: 0;
+  align-items: center;
+  min-height: 38px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.board-visual-mode-quick button {
+  min-width: 42px;
+  min-height: 30px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font-weight: 950;
+}
+
+.board-visual-mode-quick button.active {
+  color: #1a160d;
+  background: var(--gold);
+}
+
+.board-visual-mode-quick button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}

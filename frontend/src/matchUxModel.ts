@@ -3,6 +3,7 @@ import {
   buildingAt,
   buildingEffectIsActivated,
   commandProjectionForViewer,
+  coordKey,
   distance,
   handForSide,
   isLegalAttack,
@@ -11,6 +12,7 @@ import {
   pieceAt,
   pieceById,
   piecesInMatch,
+  sameCoord,
   topStackItem,
 } from "./matchBoardHelpers";
 import { itemActiveLabel, itemPassiveLabel, kindSummary, sideLabel, stackItemTitle, statusLabel } from "./labels";
@@ -855,14 +857,6 @@ function pieceLabel(pieceId: string) {
 
 function coordDetail(coord: HexCoord) {
   return `q ${coord.q}, r ${coord.r}`;
-}
-
-function coordKey(coord: HexCoord) {
-  return `${coord.q}:${coord.r}`;
-}
-
-function sameCoord(a: HexCoord, b: HexCoord) {
-  return a.q === b.q && a.r === b.r;
 }
 
 function plural(count: number, singular: string) {

@@ -1,1 +1,595 @@
-/* Board styles are currently defined in routes.css and will move here incrementally. */
+.hex-board {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  min-width: var(--hex-board-min-width);
+  padding: 24px 0;
+}
+
+.hex-board-field {
+  position: relative;
+  width: max-content;
+  min-width: var(--hex-board-min-width);
+}
+
+.hex-board-field .targeting-indicator-layer {
+  z-index: 3;
+}
+
+.hex-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-left: var(--hex-column-overlap);
+}
+
+.hex-column:first-child {
+  margin-left: 0;
+}
+
+.hex-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--hex-width);
+  height: var(--hex-height);
+  margin: var(--hex-vertical-overlap) 0;
+  border: 1px solid rgba(247, 243, 234, 0.18);
+  color: inherit;
+  background:
+    radial-gradient(circle at 50% 54%, rgba(217, 184, 79, 0.07), transparent 34%),
+    linear-gradient(140deg, rgba(255, 255, 255, 0.08), transparent 48%),
+    linear-gradient(320deg, rgba(88, 183, 161, 0.08), transparent 52%),
+    rgba(10, 13, 13, 0.42);
+  clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.hex-tile::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  z-index: 0;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hex-tile::after {
+  content: "";
+  position: absolute;
+  inset: 14px 18px;
+  z-index: 0;
+  border: 1px solid rgba(217, 184, 79, 0.1);
+  border-radius: 999px;
+  background:
+    linear-gradient(90deg, transparent 18%, rgba(247, 243, 234, 0.1) 19%, transparent 22%),
+    linear-gradient(150deg, transparent 54%, rgba(0, 0, 0, 0.16) 55%, transparent 59%);
+  opacity: 0.62;
+  pointer-events: none;
+}
+
+.hex-tile.hex-sigil-axis::after {
+  border-color: rgba(217, 184, 79, 0.18);
+  background:
+    linear-gradient(90deg, transparent 15%, rgba(217, 184, 79, 0.18) 16%, transparent 20%),
+    linear-gradient(0deg, transparent 47%, rgba(217, 184, 79, 0.16) 48%, transparent 52%),
+    radial-gradient(circle at 50% 50%, rgba(217, 184, 79, 0.12), transparent 46%);
+}
+
+.hex-tile.hex-sigil-center::after {
+  inset: 18px 24px;
+  border-color: rgba(217, 184, 79, 0.3);
+  box-shadow:
+    inset 0 0 0 8px rgba(217, 184, 79, 0.04),
+    0 0 26px rgba(217, 184, 79, 0.12);
+}
+
+.hex-tile.hex-sigil-edge {
+  background:
+    linear-gradient(0deg, rgba(247, 243, 234, 0.06), transparent 24%),
+    radial-gradient(circle at 50% 54%, rgba(217, 184, 79, 0.07), transparent 34%),
+    linear-gradient(140deg, rgba(255, 255, 255, 0.08), transparent 48%),
+    rgba(10, 13, 13, 0.48);
+}
+
+.hex-tile.occupied::before {
+  opacity: 1;
+}
+
+.hex-tile.occupied-player::before {
+  background:
+    radial-gradient(circle at 24% 50%, rgba(119, 179, 111, 0.42), transparent 38%),
+    linear-gradient(90deg, rgba(119, 179, 111, 0.24), transparent 54%);
+}
+
+.hex-tile.occupied-opponent::before {
+  background:
+    radial-gradient(circle at 76% 50%, rgba(209, 102, 90, 0.42), transparent 38%),
+    linear-gradient(270deg, rgba(209, 102, 90, 0.24), transparent 54%);
+}
+
+.hex-tile.mana-source {
+  border-color: rgba(217, 184, 79, 0.44);
+}
+
+.hex-tile.building {
+  box-shadow: inset 0 0 0 1px rgba(247, 243, 234, 0.08);
+}
+
+.hex-tile.building-ready:not(.building-exhausted) .building-marker {
+  animation: building-ready-breathe 3.8s ease-in-out infinite;
+}
+
+.hex-tile.building-exhausted .building-marker {
+  filter: saturate(0.62) brightness(0.78);
+}
+
+.hex-tile.building-aura .building-marker {
+  box-shadow:
+    0 0 0 2px rgba(88, 183, 161, 0.14),
+    0 0 20px rgba(88, 183, 161, 0.16);
+}
+
+.hex-tile.building-occupied-player .building-marker {
+  border-color: rgba(119, 179, 111, 0.82);
+}
+
+.hex-tile.building-occupied-opponent .building-marker {
+  border-color: rgba(209, 102, 90, 0.82);
+}
+
+.hex-tile > * {
+  position: relative;
+  z-index: 1;
+}
+
+.hex-tile.legal {
+  border-color: var(--gold);
+  background:
+    linear-gradient(140deg, rgba(217, 184, 79, 0.22), transparent 56%),
+    rgba(33, 43, 39, 0.9);
+}
+
+.hex-tile.selected-piece {
+  border-color: #fffaf0;
+  box-shadow: inset 0 0 0 2px rgba(255, 250, 240, 0.55);
+}
+
+.hex-tile.keyboard-focused {
+  border-color: var(--teal);
+  box-shadow:
+    inset 0 0 0 3px rgba(87, 196, 190, 0.48),
+    0 0 24px rgba(87, 196, 190, 0.24);
+}
+
+.tutorial-highlight {
+  position: relative;
+  z-index: 4;
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(217, 184, 79, 0.22);
+}
+
+.tutorial-highlight-secondary {
+  outline-color: var(--teal);
+  box-shadow: 0 0 0 4px rgba(87, 196, 190, 0.2);
+}
+
+.tutorial-highlight-danger {
+  outline-color: rgba(239, 127, 116, 0.96);
+  box-shadow: 0 0 0 4px rgba(239, 127, 116, 0.2);
+}
+
+.hex-tile:not(:disabled):hover {
+  border-color: var(--teal);
+}
+
+.mana-source-marker,
+.building-marker {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  z-index: 2;
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 250, 240, 0.58);
+  background: var(--gold);
+  color: #101312;
+  font-size: 0.68rem;
+  font-weight: 950;
+  line-height: 1;
+}
+
+.building-marker {
+  width: 32px;
+  height: 28px;
+  border-radius: 9px;
+  background:
+    radial-gradient(circle at 50% 35%, rgba(255, 250, 240, 0.28), transparent 32%),
+    rgba(27, 31, 29, 0.86);
+  color: #fffaf0;
+  box-shadow:
+    inset 0 -5px 0 rgba(0, 0, 0, 0.22),
+    0 8px 20px rgba(0, 0, 0, 0.28);
+}
+
+.building-marker-base {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 4px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.34;
+}
+
+.building-marker-glyph {
+  position: relative;
+  z-index: 1;
+  color: inherit;
+  font-size: 0.72rem;
+}
+
+.building-accent-mana .building-marker,
+.building-marker.building-accent-mana,
+.board-3d-hit-target.building-accent-mana span:first-child {
+  color: #d9b84f;
+}
+
+.building-accent-armorAura .building-marker,
+.building-marker.building-accent-armorAura,
+.board-3d-hit-target.building-accent-armorAura span:first-child {
+  color: #7aa7d9;
+}
+
+.building-accent-attackAura .building-marker,
+.building-marker.building-accent-attackAura,
+.board-3d-hit-target.building-accent-attackAura span:first-child {
+  color: #d1665a;
+}
+
+.building-accent-damage .building-marker,
+.building-marker.building-accent-damage,
+.board-3d-hit-target.building-accent-damage span:first-child {
+  color: #ffcf7a;
+}
+
+.building-accent-healing .building-marker,
+.building-marker.building-accent-healing,
+.board-3d-hit-target.building-accent-healing span:first-child {
+  color: #58b7a1;
+}
+
+.building-visual-mana-well .building-marker-base,
+.building-marker.building-visual-mana-well .building-marker-base {
+  height: 12px;
+  border-radius: 999px;
+}
+
+.building-marker.building-visual-stone-bastion {
+  border-radius: 5px 5px 9px 9px;
+}
+
+.building-marker.building-visual-watchtower {
+  width: 26px;
+  height: 34px;
+  border-radius: 7px 7px 4px 4px;
+}
+
+.building-marker.building-visual-war-foundry {
+  transform: skewX(-8deg);
+}
+
+.building-marker.building-visual-healing-font {
+  border-radius: 999px 999px 10px 10px;
+}
+
+.hex-occupant-marker {
+  position: absolute;
+  top: 50%;
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 22px;
+  border: 1px solid rgba(255, 250, 240, 0.36);
+  border-radius: 999px;
+  color: #fffaf0;
+  background: rgba(10, 13, 13, 0.82);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+  font-size: 0.62rem;
+  font-weight: 950;
+  letter-spacing: 0;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.hex-occupant-marker.player {
+  left: 12px;
+  border-color: rgba(119, 179, 111, 0.72);
+  background:
+    linear-gradient(90deg, rgba(119, 179, 111, 0.58), rgba(10, 13, 13, 0.86));
+}
+
+.hex-occupant-marker.opponent {
+  right: 12px;
+  border-color: rgba(209, 102, 90, 0.72);
+  background:
+    linear-gradient(270deg, rgba(209, 102, 90, 0.58), rgba(10, 13, 13, 0.86));
+}
+
+.piece-token {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 2px;
+  width: var(--token-size);
+  min-height: var(--token-size);
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  color: var(--green);
+  background: rgba(16, 19, 18, 0.88);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  transition:
+    transform 160ms ease,
+    filter 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.piece-token.piece-anim-move {
+  animation: piece-move-in 520ms cubic-bezier(0.2, 0.82, 0.18, 1);
+}
+
+.piece-token.piece-anim-summon {
+  animation: piece-summon 520ms cubic-bezier(0.2, 0.82, 0.18, 1);
+}
+
+.piece-token.piece-anim-destroy {
+  animation: piece-destroy 520ms ease-in forwards;
+}
+
+.piece-token.piece-anim-attack {
+  animation: piece-attack 420ms ease-out;
+}
+
+.piece-token.piece-anim-damage {
+  animation: piece-damage 420ms ease-out;
+}
+
+.piece-token.piece-anim-heal,
+.piece-token.piece-anim-buff {
+  animation: piece-positive-feedback 520ms ease-out;
+}
+
+.piece-feedback {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  z-index: 5;
+  display: inline-grid;
+  place-items: center;
+  max-width: calc(var(--token-size) * 1.25);
+  min-height: 22px;
+  border: 1px solid rgba(255, 250, 240, 0.32);
+  border-radius: 999px;
+  padding: 2px 7px;
+  color: #fffaf0;
+  background: rgba(10, 13, 13, 0.88);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.3);
+  font-size: 0.66rem;
+  font-weight: 950;
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 6px);
+  animation: piece-feedback-rise 520ms ease-out;
+}
+
+.piece-side-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 2;
+  min-width: 34px;
+  min-height: 20px;
+  justify-content: center;
+  border: 1px solid rgba(255, 250, 240, 0.38);
+  border-radius: 999px;
+  color: #fffaf0;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.36);
+  font-size: 0.58rem;
+  font-weight: 950;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.piece-side-badge.player {
+  background: rgba(81, 137, 75, 0.92);
+}
+
+.piece-side-badge.opponent {
+  background: rgba(171, 74, 66, 0.92);
+}
+
+.piece-token.opponent {
+  color: var(--red);
+}
+
+.piece-token.hero {
+  color: var(--blue);
+}
+
+.piece-token.opponent.hero {
+  color: #df8277;
+}
+
+.hex-tile:not(:disabled):hover .piece-token {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.piece-token.portrait {
+  padding: 4px;
+}
+
+.piece-token.portrait.basic {
+  color: var(--green);
+}
+
+.piece-token.portrait.advanced {
+  color: var(--blue);
+}
+
+.piece-token.portrait.rare {
+  color: var(--gold);
+}
+
+.piece-token.portrait.unknown {
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.piece-token.runekeeper {
+  color: #7aa7d9;
+}
+
+.piece-token.pyromancer {
+  color: #d1665a;
+}
+
+.piece-token.chronomancer {
+  color: #a78bfa;
+}
+
+.piece-token.warden {
+  color: #77b36f;
+}
+
+.piece-token.battlemage {
+  color: #d9b84f;
+}
+
+.piece-token.barbarian {
+  color: #b75343;
+}
+
+.piece-token.archer {
+  color: #4f9a71;
+}
+
+.piece-token.builder {
+  color: #c49b54;
+}
+
+.piece-token .piece-token-portrait {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: calc(var(--token-size) * 0.55);
+  overflow: hidden;
+  border-radius: 5px;
+  color: #fffaf0;
+  background:
+    linear-gradient(150deg, rgba(255, 255, 255, 0.12), transparent 52%),
+    rgba(0, 0, 0, 0.28);
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.piece-token .piece-token-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.piece-token strong {
+  max-width: 100%;
+  overflow: hidden;
+  color: #fffaf0;
+  font-size: 0.74rem;
+  line-height: 1;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.piece-token span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.piece-token .piece-side-badge {
+  display: inline-flex;
+  gap: 0;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.58rem;
+  font-weight: 950;
+}
+
+.piece-token .piece-token-stat-row {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.piece-token .piece-token-stat-row span {
+  min-width: 0;
+  padding: 1px 3px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.dropped-item-count {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  z-index: 2;
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  background: rgba(41, 34, 24, 0.82);
+  color: #fff7d8;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.piece-token svg {
+  width: 13px;
+  height: 13px;
+}
+
+@keyframes building-ready-breathe {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 -5px 0 rgba(0, 0, 0, 0.22),
+      0 8px 20px rgba(0, 0, 0, 0.28);
+  }
+
+  50% {
+    box-shadow:
+      inset 0 -5px 0 rgba(0, 0, 0, 0.2),
+      0 8px 20px rgba(0, 0, 0, 0.28),
+      0 0 22px currentColor;
+  }
+}

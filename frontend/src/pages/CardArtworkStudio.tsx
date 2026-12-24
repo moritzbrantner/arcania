@@ -6,7 +6,7 @@ import {
   artworkCropStyle, CENTERED_ARTWORK_CROP, createCardArtworkCatalog, MAX_ARTWORK_ZOOM,
   type ArtworkCrop, type CardArtworkAsset, type CardArtworkCatalog, type CardArtworkIdentity, type CardArtworkResolution,
 } from "../cardArtworkCatalog";
-import { CardButton } from "../components/board/Board";
+import { CardButton } from "../components/board";
 import { createMatchVisualCatalog } from "../matchVisualIdentity";
 import { browserRoutePath } from "../routes";
 import type { Card, CatalogCard } from "../types";

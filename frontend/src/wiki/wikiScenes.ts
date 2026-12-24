@@ -1,3 +1,4 @@
+import { distance } from "../matchBoardHelpers";
 import type {
   Building,
   Card,
@@ -868,11 +869,4 @@ function cardSummary(cardValue: Card): CardSummary {
     cost: cardValue.cost,
     kind: cardValue.kind,
   };
-}
-
-function distance(a: HexCoord, b: HexCoord) {
-  const dq = a.q - b.q;
-  const dr = a.r - b.r;
-  const ds = -a.q - a.r - (-b.q - b.r);
-  return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(ds));
 }
