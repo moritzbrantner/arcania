@@ -1,16 +1,15 @@
-import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Group, Object3D, Vector3 } from "three";
+import { Group, Vector3 } from "three";
 import {
   resolveBoardPieceVisual,
-  type BoardModelAssetEntry,
   type BoardPieceVisualManifest,
 } from "../board3dModelManifest";
 import { BOARD_ANIMATION_DURATION_MS, type PieceAnimation } from "../boardAnimations";
 import { axialToBoardPosition } from "../boardRenderer";
 import type { MatchVisualCatalog } from "../matchVisualIdentity";
-import type { HexCoord, Side } from "../types";
-import { loadGltfScene, normalizeModel } from "./ModelLoader";
+import type { HexCoord } from "../types";
+import { LoadableModelPiece } from "./LoadableModelPiece";
 import { ProceduralMiniature } from "./ProceduralMiniature";
 import type { Board3DPiece, Board3DTileInteraction } from "./types";
 
@@ -178,77 +177,3 @@ function browserPrefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function LoadableModelPiece({
-  modelAsset,
-  position,
-  side,
-  coord,
-  readOnly,
-  disabled,
-  onClick,
-  onContextMenu,
-  onAssetFailure,
-}: {
-  modelAsset: BoardModelAssetEntry;
-  position: [number, number, number];
-  side: Side;
-  coord: HexCoord;
-  readOnly: boolean;
-  disabled: boolean;
-  onClick: (coord: HexCoord) => void;
-  onContextMenu: (coord: HexCoord, event: { clientX: number; clientY: number }) => void;
-  onAssetFailure: () => void;
-}) {
-  const [model, setModel] = useState<Object3D | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    loadGltfScene(modelAsset.path)
-      .then((scene) => {
-        if (cancelled) {
-          return;
-        }
-
-        const clone = scene.clone(true);
-        normalizeModel(clone, modelAsset.scale);
-        setModel(clone);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          onAssetFailure();
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [modelAsset.path, modelAsset.scale, onAssetFailure]);
-
-  if (!model) {
-    return null;
-  }
-
-  return (
-    <primitive
-      object={model}
-      position={position}
-      rotation={[0, (modelAsset.rotationY ?? 0) + (side === "player" ? Math.PI : 0), 0]}
-      onClick={(event: ThreeEvent<PointerEvent>) => {
-        event.stopPropagation();
-        onClick(coord);
-      }}
-      onContextMenu={(event: ThreeEvent<MouseEvent>) => {
-        if (readOnly || disabled) {
-          return;
-        }
-
-        event.stopPropagation();
-        onContextMenu(coord, {
-          clientX: event.nativeEvent.clientX,
-          clientY: event.nativeEvent.clientY,
-        });
-      }}
-    />
-  );
-}

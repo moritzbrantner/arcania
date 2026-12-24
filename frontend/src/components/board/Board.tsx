@@ -17,7 +17,7 @@ import type {
   MouseEvent as ReactMouseEvent,
   ReactNode,
 } from "react";
-import { Board3DRenderer } from "../../Board3D";
+import { Board3DRenderer } from "../../Board3D/Board3DRenderer";
 import type { BoardAnimationCue, PieceAnimation } from "../../boardAnimations";
 import { deriveBoardSurface } from "../../boardSurface";
 import { useBoardRendererDegradation } from "../../boardRendererDegradation";

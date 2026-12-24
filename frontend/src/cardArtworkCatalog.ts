@@ -1,4 +1,4 @@
-import type { CardRevisionId } from "./types/cards";
+import type { CardRevisionId } from "./types";
 
 /** Artwork crop inside the Card frame: the focal point (0..1 on both axes) stays visible and anchors the zoom. */
 export type ArtworkCrop = {
