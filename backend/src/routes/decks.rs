@@ -1,14 +1,19 @@
+use super::failure::ApiResult;
 use crate::app_state::SharedState;
-use crate::auth_context::*;
-use crate::deck_library::{DeckLibrary, SaveDeckRequest, system_deck_response};
-use crate::deck_recipe_legality::DeckLegalityPreviewRequest;
-use crate::http_errors::*;
-use crate::http_types::*;
+use crate::auth_context::required_profile_from_headers;
+use crate::deck_library::{
+    DeckLibrary, DeckListResponse, DeckRecipeSummary, SaveDeckRequest, SystemDeckListResponse,
+    system_deck_response,
+};
+use crate::deck_recipe_legality::{
+    DeckLegality, DeckLegalityPreviewRequest, preview_requested_cards,
+};
+use crate::http_errors::deck_not_found_response;
+use crate::http_types::{AuthMessageResponse, PublicDeckRecipeResponse};
 use crate::identity::IdentityModule;
-use crate::loadout_resolution::*;
+use crate::loadout_resolution::{default_deck_configuration, validate_deck_configuration};
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
-use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 
@@ -25,125 +30,68 @@ pub(super) fn routes() -> Router<SharedState> {
         .route("/api/decks/{deck_id}/duplicate", post(duplicate_deck))
 }
 
-async fn system_decks() -> impl IntoResponse {
+async fn system_decks() -> Json<SystemDeckListResponse> {
     Json(system_deck_response())
 }
 
-async fn list_decks(State(state): State<SharedState>, headers: HeaderMap) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let response = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let mut decks = DeckLibrary::new(store.connection_mut());
-        match decks.list_for_user(profile.id) {
-            Ok(response) => response,
-            Err(error) => return deck_error_response(error),
-        }
-    };
-    Json(response).into_response()
+async fn list_decks(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+) -> ApiResult<DeckListResponse> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let decks = DeckLibrary::new(state.lock_store().connection_mut()).list_for_user(profile.id)?;
+    Ok(Json(decks))
 }
 
 async fn create_deck(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Json(request): Json<SaveDeckRequest>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
+) -> ApiResult<DeckRecipeSummary> {
+    let profile = required_profile_from_headers(&state, &headers)?;
     let request = default_deck_configuration(request, profile.preferred_hero_type);
-    let deck = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        if let Err(error) = validate_deck_configuration(&mut store, profile.id, &request) {
-            return progression_error_response(error);
-        }
-        let mut decks = DeckLibrary::new(store.connection_mut());
-        match decks.create_for_user(profile.id, request) {
-            Ok(deck) => deck,
-            Err(error) => return deck_error_response(error),
-        }
-    };
-    Json(deck).into_response()
+    let mut store = state.lock_store();
+    validate_deck_configuration(&mut store, profile.id, &request)?;
+    let deck = DeckLibrary::new(store.connection_mut()).create_for_user(profile.id, request)?;
+    Ok(Json(deck))
 }
 
 async fn preview_deck_legality(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Json(request): Json<DeckLegalityPreviewRequest>,
-) -> impl IntoResponse {
-    if let Err(response) = required_profile_from_headers(&state, &headers) {
-        return response;
-    }
-
-    Json(crate::deck_recipe_legality::preview_requested_cards(
-        request.cards,
-    ))
-    .into_response()
+) -> ApiResult<DeckLegality> {
+    required_profile_from_headers(&state, &headers)?;
+    Ok(Json(preview_requested_cards(request.cards)))
 }
 
 async fn load_deck(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Path(deck_id): Path<i64>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let deck = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let mut decks = DeckLibrary::new(store.connection_mut());
-        match decks.load_for_user(profile.id, deck_id) {
-            Ok(Some(deck)) => deck,
-            Ok(None) => return deck_not_found_response(),
-            Err(error) => return deck_error_response(error),
-        }
-    };
-    Json(deck).into_response()
+) -> ApiResult<DeckRecipeSummary> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let deck = DeckLibrary::new(state.lock_store().connection_mut())
+        .load_for_user(profile.id, deck_id)?
+        .ok_or_else(deck_not_found_response)?;
+    Ok(Json(deck))
 }
 
 async fn load_public_deck(
     State(state): State<SharedState>,
     Path((handle, deck_id)): Path<(String, i64)>,
-) -> impl IntoResponse {
-    let response = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let owner = {
-            let identity = IdentityModule::new(store.connection_mut());
-            match identity.public_profile_by_handle(&handle) {
-                Ok(Some(owner)) => owner,
-                Ok(None) => return deck_not_found_response(),
-                Err(error) => return identity_error_response(error),
-            }
-        };
-        let decks = DeckLibrary::new(store.connection_mut());
-        let deck = match decks.load_public_for_user(owner.id, deck_id) {
-            Ok(Some(deck)) => deck,
-            Ok(None) => return deck_not_found_response(),
-            Err(error) => return deck_error_response(error),
-        };
-        PublicDeckRecipeResponse {
-            owner: PublicDeckOwnerResponse::from(owner),
-            deck,
-        }
-    };
-
-    Json(response).into_response()
+) -> ApiResult<PublicDeckRecipeResponse> {
+    let mut store = state.lock_store();
+    let owner = IdentityModule::new(store.connection_mut())
+        .public_profile_by_handle(&handle)?
+        .ok_or_else(deck_not_found_response)?;
+    let deck = DeckLibrary::new(store.connection_mut())
+        .load_public_for_user(owner.id, deck_id)?
+        .ok_or_else(deck_not_found_response)?;
+    Ok(Json(PublicDeckRecipeResponse {
+        owner: owner.into(),
+        deck,
+    }))
 }
 
 async fn update_deck(
@@ -151,79 +99,41 @@ async fn update_deck(
     headers: HeaderMap,
     Path(deck_id): Path<i64>,
     Json(request): Json<SaveDeckRequest>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
+) -> ApiResult<DeckRecipeSummary> {
+    let profile = required_profile_from_headers(&state, &headers)?;
     let request = default_deck_configuration(request, profile.preferred_hero_type);
-    let deck = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        if let Err(error) = validate_deck_configuration(&mut store, profile.id, &request) {
-            return progression_error_response(error);
-        }
-        let mut decks = DeckLibrary::new(store.connection_mut());
-        match decks.update_for_user(profile.id, deck_id, request) {
-            Ok(Some(deck)) => deck,
-            Ok(None) => return deck_not_found_response(),
-            Err(error) => return deck_error_response(error),
-        }
-    };
-    Json(deck).into_response()
+    let mut store = state.lock_store();
+    validate_deck_configuration(&mut store, profile.id, &request)?;
+    let deck = DeckLibrary::new(store.connection_mut())
+        .update_for_user(profile.id, deck_id, request)?
+        .ok_or_else(deck_not_found_response)?;
+    Ok(Json(deck))
 }
 
 async fn duplicate_deck(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Path(deck_id): Path<i64>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let deck = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let mut decks = DeckLibrary::new(store.connection_mut());
-        match decks.duplicate_for_user(profile.id, deck_id) {
-            Ok(Some(deck)) => deck,
-            Ok(None) => return deck_not_found_response(),
-            Err(error) => return deck_error_response(error),
-        }
-    };
-    Json(deck).into_response()
+) -> ApiResult<DeckRecipeSummary> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let deck = DeckLibrary::new(state.lock_store().connection_mut())
+        .duplicate_for_user(profile.id, deck_id)?
+        .ok_or_else(deck_not_found_response)?;
+    Ok(Json(deck))
 }
 
 async fn delete_deck(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Path(deck_id): Path<i64>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let deleted = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let mut decks = DeckLibrary::new(store.connection_mut());
-        match decks.delete_for_user(profile.id, deck_id) {
-            Ok(deleted) => deleted,
-            Err(error) => return deck_error_response(error),
-        }
-    };
+) -> ApiResult<AuthMessageResponse> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let deleted = DeckLibrary::new(state.lock_store().connection_mut())
+        .delete_for_user(profile.id, deck_id)?;
     if !deleted {
-        return deck_not_found_response();
+        return Err(deck_not_found_response().into());
     }
-    Json(AuthMessageResponse {
+    Ok(Json(AuthMessageResponse {
         message: "Deck deleted",
-    })
-    .into_response()
+    }))
 }

@@ -97,7 +97,7 @@ pub(crate) struct GeneratedAvatarRequest {
     pub(crate) color: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CreateMatchRequest {
     #[serde(default, alias = "wizardType")]

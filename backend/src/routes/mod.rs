@@ -1,13 +1,22 @@
+use crate::ai_lab::card_evidence::{CardEvidenceReport, run_comparison};
 use crate::app_state::{AppState, SharedState};
-use crate::auth_context::*;
+use crate::auth_context::required_profile_from_headers;
 use crate::card_catalog::{CatalogResponse, starter_catalog};
+use crate::card_workshop::artwork::{
+    CardArtworkAsset, CardArtworkIdentity, CardArtworkLibrary, CreateCardArtworkIdentityRequest,
+    UpdateCardArtworkIdentityRequest, load_artwork_image,
+};
 use crate::card_workshop::evidence::CardEvidenceRequest;
 use crate::card_workshop::scenarios::CardDraftScenarioRequest;
 use crate::card_workshop::{
-    CardWorkshop, CreateCardDraftRequest, PublishCardDraftRequest, UpdateCardDraftRequest,
+    CardDraft, CardDraftListResponse, CardRevisionHistoryResponse, CardTransferPreview,
+    CardWorkshop, CardWorkshopError, CreateCardDraftRequest, PublishCardDraftRequest,
+    PublishedCardRevisionRecord, UpdateCardDraftRequest,
 };
-use crate::http_errors::*;
-use crate::http_types::*;
+use crate::http_errors::{
+    card_workshop_error_response, shared_not_found_response, store_error_response,
+};
+use crate::http_types::{AuthMessageResponse, CardDraftScenarioResponse, SharedServerMessage};
 use crate::match_store::SqliteMatchStore;
 use crate::shared_match_lifecycle::{
     SHARED_SEAT_CHECK_INTERVAL, SharedMatchLifecycle, unix_timestamp,
@@ -19,16 +28,23 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
+use failure::{ApiFailure, ApiResult};
 use futures_util::StreamExt;
+use rune_lanes_core::{
+    CardDefinition, CardDefinitionPreview, CardRevisionId, CardRevisionTransfer,
+};
+use std::path::Path as FilePath;
 use std::sync::Arc;
 use tokio::time::{self, Instant};
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
+use tower_http::set_status::SetStatus;
 
 mod auth;
 mod decks;
 #[cfg(debug_assertions)]
 mod dev_scenarios;
+mod failure;
 mod matches;
 mod preferences;
 mod profile;
@@ -36,15 +52,13 @@ mod progression;
 mod replays;
 mod shared_matches;
 
+/// The API. The caller adds the fallback for every other path.
 pub fn create_app(store: SqliteMatchStore) -> Router {
     let state = Arc::new(AppState::new(store));
     let cors = CorsLayer::new()
         .allow_origin(Any)
         .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
         .allow_headers(Any);
-
-    let static_files = ServeDir::new("frontend/dist")
-        .not_found_service(ServeFile::new("frontend/dist/index.html"));
 
     let router = Router::new()
         .route("/api/health", get(health))
@@ -118,17 +132,19 @@ pub fn create_app(store: SqliteMatchStore) -> Router {
     #[cfg(debug_assertions)]
     let router = router.merge(dev_scenarios::routes());
 
-    router
-        .layer(cors)
-        .fallback_service(static_files)
-        .with_state(state)
+    router.layer(cors).with_state(state)
+}
+
+/// The built frontend. Unknown paths get `index.html`, because the client owns the app routes.
+pub fn frontend_files(directory: &FilePath) -> ServeDir<SetStatus<ServeFile>> {
+    ServeDir::new(directory).not_found_service(ServeFile::new(directory.join("index.html")))
 }
 
 async fn health() -> &'static str {
     "ok"
 }
 
-async fn catalog_cards() -> impl IntoResponse {
+async fn catalog_cards() -> Json<CatalogResponse> {
     Json(CatalogResponse {
         cards: starter_catalog(),
     })
@@ -137,52 +153,28 @@ async fn catalog_cards() -> impl IntoResponse {
 async fn list_card_drafts(
     State(state): State<SharedState>,
     headers: HeaderMap,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let response = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.list_drafts_for_user(profile.id) {
-            Ok(response) => response,
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
-    Json(response).into_response()
+) -> ApiResult<CardDraftListResponse> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let drafts =
+        CardWorkshop::new(state.lock_store().connection_mut()).list_drafts_for_user(profile.id)?;
+    Ok(Json(drafts))
 }
 
 async fn create_card_draft(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Json(request): Json<CreateCardDraftRequest>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let draft = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let mut workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.create_draft_for_user(profile.id, request) {
-            Ok(draft) => draft,
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
-    Json(draft).into_response()
+) -> ApiResult<CardDraft> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let draft = CardWorkshop::new(state.lock_store().connection_mut())
+        .create_draft_for_user(profile.id, request)?;
+    Ok(Json(draft))
 }
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CardDefinitionPreviewRequest {
-    definition: rune_lanes_core::CardDefinition,
+    definition: CardDefinition,
 }
 
 /// Read-only: core validation and mechanical text for an unsaved definition.
@@ -190,39 +182,21 @@ async fn preview_card_definition(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Json(request): Json<CardDefinitionPreviewRequest>,
-) -> impl IntoResponse {
-    if let Err(response) = required_profile_from_headers(&state, &headers) {
-        return response;
-    }
-    Json(request.definition.preview()).into_response()
+) -> ApiResult<CardDefinitionPreview> {
+    required_profile_from_headers(&state, &headers)?;
+    Ok(Json(request.definition.preview()))
 }
 
 async fn load_card_draft(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Path(draft_id): Path<i64>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let draft = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.load_draft_for_user(profile.id, draft_id) {
-            Ok(Some(draft)) => draft,
-            Ok(None) => {
-                return card_workshop_error_response(
-                    crate::card_workshop::CardWorkshopError::NotFound,
-                );
-            }
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
-    Json(draft).into_response()
+) -> ApiResult<CardDraft> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let draft = CardWorkshop::new(state.lock_store().connection_mut())
+        .load_draft_for_user(profile.id, draft_id)?
+        .ok_or(CardWorkshopError::NotFound)?;
+    Ok(Json(draft))
 }
 
 async fn update_card_draft(
@@ -230,52 +204,27 @@ async fn update_card_draft(
     headers: HeaderMap,
     Path(draft_id): Path<i64>,
     Json(request): Json<UpdateCardDraftRequest>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let draft = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let mut workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.update_draft_for_user(profile.id, draft_id, request) {
-            Ok(draft) => draft,
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
-    Json(draft).into_response()
+) -> ApiResult<CardDraft> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let draft = CardWorkshop::new(state.lock_store().connection_mut())
+        .update_draft_for_user(profile.id, draft_id, request)?;
+    Ok(Json(draft))
 }
 
 async fn delete_card_draft(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Path(draft_id): Path<i64>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let deleted = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let mut workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.delete_draft_for_user(profile.id, draft_id) {
-            Ok(deleted) => deleted,
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
+) -> ApiResult<AuthMessageResponse> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let deleted = CardWorkshop::new(state.lock_store().connection_mut())
+        .delete_draft_for_user(profile.id, draft_id)?;
     if !deleted {
-        return card_workshop_error_response(crate::card_workshop::CardWorkshopError::NotFound);
+        return Err(CardWorkshopError::NotFound.into());
     }
-    Json(AuthMessageResponse {
+    Ok(Json(AuthMessageResponse {
         message: "Card draft deleted",
-    })
-    .into_response()
+    }))
 }
 
 async fn publish_card_draft(
@@ -283,23 +232,11 @@ async fn publish_card_draft(
     headers: HeaderMap,
     Path(draft_id): Path<i64>,
     Json(request): Json<PublishCardDraftRequest>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let revision = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let mut workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.publish_draft_for_user(profile.id, draft_id, request) {
-            Ok(revision) => revision,
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
-    Json(revision).into_response()
+) -> ApiResult<PublishedCardRevisionRecord> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let revision = CardWorkshop::new(state.lock_store().connection_mut())
+        .publish_draft_for_user(profile.id, draft_id, request)?;
+    Ok(Json(revision))
 }
 
 async fn run_card_draft_scenario(
@@ -307,272 +244,147 @@ async fn run_card_draft_scenario(
     headers: HeaderMap,
     Path(draft_id): Path<i64>,
     Json(request): Json<CardDraftScenarioRequest>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let prepared = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.prepare_draft_scenario_for_user(profile.id, draft_id, request) {
-            Ok(prepared) => prepared,
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
-    match prepared
+) -> ApiResult<CardDraftScenarioResponse> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    // The store is unlocked before the scenario runs.
+    let prepared = CardWorkshop::new(state.lock_store().connection_mut())
+        .prepare_draft_scenario_for_user(profile.id, draft_id, request)?;
+    let result = prepared
         .run()
-        .and_then(CardDraftScenarioResponse::from_result)
-    {
-        Ok(result) => Json(result).into_response(),
-        Err(error) => card_workshop_error_response(error),
-    }
+        .and_then(CardDraftScenarioResponse::from_result)?;
+    Ok(Json(result))
 }
 
 async fn run_card_evidence(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Json(request): Json<CardEvidenceRequest>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let input = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.resolve_evidence_for_user(profile.id, request) {
-            Ok(input) => input,
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
-    match tokio::task::spawn_blocking(move || crate::ai_lab::card_evidence::run_comparison(input))
+) -> ApiResult<CardEvidenceReport> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    // The store is unlocked before the self-play runs.
+    let input = CardWorkshop::new(state.lock_store().connection_mut())
+        .resolve_evidence_for_user(profile.id, request)?;
+    let report = tokio::task::spawn_blocking(move || run_comparison(input))
         .await
-    {
-        Ok(Ok(report)) => Json(report).into_response(),
-        Ok(Err(error)) => {
-            card_workshop_error_response(crate::card_workshop::CardWorkshopError::Evidence(error))
-        }
-        Err(error) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ApiError {
-                message: format!("Card evidence task failed: {error}"),
-            }),
-        )
-            .into_response(),
-    }
+        .map_err(|error| {
+            ApiFailure::new(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Card evidence task failed: {error}"),
+            )
+        })?
+        .map_err(CardWorkshopError::Evidence)?;
+    Ok(Json(report))
 }
 
 async fn card_revision_history(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Path(card_id): Path<String>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let history = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.revision_history_for_user(profile.id, &card_id) {
-            Ok(history) => history,
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
-    Json(history).into_response()
+) -> ApiResult<CardRevisionHistoryResponse> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let history = CardWorkshop::new(state.lock_store().connection_mut())
+        .revision_history_for_user(profile.id, &card_id)?;
+    Ok(Json(history))
 }
 
 async fn card_artwork_library(
     State(state): State<SharedState>,
     headers: HeaderMap,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let mut store = state
-        .store
-        .lock()
-        .expect("store lock should not be poisoned");
-    match CardWorkshop::new(store.connection_mut()).artwork_library_for_user(profile.id) {
-        Ok(library) => Json(library).into_response(),
-        Err(error) => card_workshop_error_response(error),
-    }
+) -> ApiResult<CardArtworkLibrary> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let library = CardWorkshop::new(state.lock_store().connection_mut())
+        .artwork_library_for_user(profile.id)?;
+    Ok(Json(library))
 }
 
 async fn upload_card_artwork(
     State(state): State<SharedState>,
     headers: HeaderMap,
     body: Bytes,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
+) -> ApiResult<CardArtworkAsset> {
+    let profile = required_profile_from_headers(&state, &headers)?;
     let media_type = headers
         .get(axum::http::header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok());
-    let mut store = state
-        .store
-        .lock()
-        .expect("store lock should not be poisoned");
-    match CardWorkshop::new(store.connection_mut())
-        .upload_artwork_for_user(profile.id, media_type, &body)
-    {
-        Ok(asset) => Json(asset).into_response(),
-        Err(error) => card_workshop_error_response(error),
-    }
+    let asset = CardWorkshop::new(state.lock_store().connection_mut())
+        .upload_artwork_for_user(profile.id, media_type, &body)?;
+    Ok(Json(asset))
 }
 
 /// Public by unguessable asset ID, like seat links, so `<img>` can load it without a bearer token.
 async fn card_artwork_image(
     State(state): State<SharedState>,
     Path(asset_id): Path<String>,
-) -> impl IntoResponse {
-    let mut store = state
-        .store
-        .lock()
-        .expect("store lock should not be poisoned");
-    match crate::card_workshop::artwork::load_artwork_image(store.connection_mut(), &asset_id) {
-        Ok(Some(image)) => (
-            [
-                (axum::http::header::CONTENT_TYPE, image.media_type),
-                (
-                    axum::http::header::CACHE_CONTROL,
-                    "public, max-age=31536000, immutable",
-                ),
-                (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
-            ],
-            image.bytes,
-        )
-            .into_response(),
-        Ok(None) => card_workshop_error_response(crate::card_workshop::CardWorkshopError::NotFound),
-        Err(error) => card_workshop_error_response(error),
-    }
+) -> Result<impl IntoResponse, ApiFailure> {
+    let image = load_artwork_image(state.lock_store().connection_mut(), &asset_id)?
+        .ok_or(CardWorkshopError::NotFound)?;
+    Ok((
+        [
+            (axum::http::header::CONTENT_TYPE, image.media_type),
+            (
+                axum::http::header::CACHE_CONTROL,
+                "public, max-age=31536000, immutable",
+            ),
+            (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        image.bytes,
+    ))
 }
 
 async fn create_card_artwork_identity(
     State(state): State<SharedState>,
     headers: HeaderMap,
-    Json(request): Json<crate::card_workshop::artwork::CreateCardArtworkIdentityRequest>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let mut store = state
-        .store
-        .lock()
-        .expect("store lock should not be poisoned");
-    match CardWorkshop::new(store.connection_mut())
-        .create_artwork_identity_for_user(profile.id, request)
-    {
-        Ok(identity) => Json(identity).into_response(),
-        Err(error) => card_workshop_error_response(error),
-    }
+    Json(request): Json<CreateCardArtworkIdentityRequest>,
+) -> ApiResult<CardArtworkIdentity> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let identity = CardWorkshop::new(state.lock_store().connection_mut())
+        .create_artwork_identity_for_user(profile.id, request)?;
+    Ok(Json(identity))
 }
 
 async fn update_card_artwork_identity(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Path(identity_id): Path<String>,
-    Json(request): Json<crate::card_workshop::artwork::UpdateCardArtworkIdentityRequest>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let mut store = state
-        .store
-        .lock()
-        .expect("store lock should not be poisoned");
-    match CardWorkshop::new(store.connection_mut()).update_artwork_identity_for_user(
-        profile.id,
-        &identity_id,
-        request,
-    ) {
-        Ok(identity) => Json(identity).into_response(),
-        Err(error) => card_workshop_error_response(error),
-    }
+    Json(request): Json<UpdateCardArtworkIdentityRequest>,
+) -> ApiResult<CardArtworkIdentity> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let identity = CardWorkshop::new(state.lock_store().connection_mut())
+        .update_artwork_identity_for_user(profile.id, &identity_id, request)?;
+    Ok(Json(identity))
 }
 
 async fn export_card_revision(
     State(state): State<SharedState>,
     headers: HeaderMap,
-    Path(id): Path<rune_lanes_core::CardRevisionId>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let response = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.export_revision_for_user(profile.id, &id) {
-            Ok(response) => response,
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
-    Json(response).into_response()
+    Path(id): Path<CardRevisionId>,
+) -> ApiResult<CardRevisionTransfer> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let transfer = CardWorkshop::new(state.lock_store().connection_mut())
+        .export_revision_for_user(profile.id, &id)?;
+    Ok(Json(transfer))
 }
 
 async fn preview_card_transfer(
     State(state): State<SharedState>,
     headers: HeaderMap,
-    Json(transfer): Json<rune_lanes_core::CardRevisionTransfer>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let response = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.preview_transfer_for_user(profile.id, &transfer) {
-            Ok(response) => response,
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
-    Json(response).into_response()
+    Json(transfer): Json<CardRevisionTransfer>,
+) -> ApiResult<CardTransferPreview> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let preview = CardWorkshop::new(state.lock_store().connection_mut())
+        .preview_transfer_for_user(profile.id, &transfer)?;
+    Ok(Json(preview))
 }
 
 async fn import_card_transfer(
     State(state): State<SharedState>,
     headers: HeaderMap,
-    Json(transfer): Json<rune_lanes_core::CardRevisionTransfer>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let response = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let mut workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.import_transfer_for_user(profile.id, transfer) {
-            Ok(response) => response,
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
-    Json(response).into_response()
+    Json(transfer): Json<CardRevisionTransfer>,
+) -> ApiResult<CardTransferPreview> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let imported = CardWorkshop::new(state.lock_store().connection_mut())
+        .import_transfer_for_user(profile.id, transfer)?;
+    Ok(Json(imported))
 }
 
 async fn export_card_pack(
@@ -648,23 +460,11 @@ async fn fork_card_revision(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Path((card_id, revision)): Path<(String, u32)>,
-) -> impl IntoResponse {
-    let profile = match required_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let draft = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        let mut workshop = CardWorkshop::new(store.connection_mut());
-        match workshop.fork_revision_for_user(profile.id, &card_id, revision) {
-            Ok(draft) => draft,
-            Err(error) => return card_workshop_error_response(error),
-        }
-    };
-    Json(draft).into_response()
+) -> ApiResult<CardDraft> {
+    let profile = required_profile_from_headers(&state, &headers)?;
+    let draft = CardWorkshop::new(state.lock_store().connection_mut())
+        .fork_revision_for_user(profile.id, &card_id, revision)?;
+    Ok(Json(draft))
 }
 
 async fn shared_match_ws(

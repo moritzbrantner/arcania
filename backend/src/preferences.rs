@@ -6,6 +6,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use crate::identity::BoardVisualMode;
+use crate::sqlite_schema::add_column_if_missing;
+use crate::stored_values::{board_visual_mode_from_db, board_visual_mode_to_db};
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -576,39 +578,4 @@ fn board_scale_from_db(value: &str) -> BoardScale {
         "large" => BoardScale::Large,
         _ => BoardScale::Normal,
     }
-}
-
-fn board_visual_mode_to_db(mode: BoardVisualMode) -> &'static str {
-    match mode {
-        BoardVisualMode::TwoD => "2d",
-        BoardVisualMode::ThreeD => "3d",
-    }
-}
-
-fn board_visual_mode_from_db(value: &str) -> BoardVisualMode {
-    match value {
-        "2d" => BoardVisualMode::TwoD,
-        _ => BoardVisualMode::ThreeD,
-    }
-}
-
-fn add_column_if_missing(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-    definition: &str,
-) -> Result<(), PreferencesError> {
-    let mut statement = connection.prepare(&format!("PRAGMA table_info({table})"))?;
-    let columns = statement.query_map([], |row| row.get::<_, String>(1))?;
-    for existing in columns {
-        if existing? == column {
-            return Ok(());
-        }
-    }
-
-    connection.execute(
-        &format!("ALTER TABLE {table} ADD COLUMN {column} {definition}"),
-        [],
-    )?;
-    Ok(())
 }

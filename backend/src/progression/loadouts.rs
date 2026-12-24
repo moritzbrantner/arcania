@@ -3,8 +3,9 @@ use std::collections::HashSet;
 use rusqlite::{OptionalExtension, params};
 
 use crate::match_session::{HeroType, MatchProgressionLoadout};
+use crate::stored_values::hero_type_to_db;
 
-use super::catalog::{effects_for, hero_type_to_db, hero_types, root_skill_id, rune_definition};
+use super::catalog::{effects_for, hero_types, root_skill_id, rune_definition};
 use super::{
     ProgressionError, ProgressionModule, ProgressionResponse, SaveRuneLoadoutRequest,
     SavedRuneLoadout,

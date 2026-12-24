@@ -1,13 +1,17 @@
+use super::failure::{ApiFailure, ApiResult};
 use crate::app_state::SharedState;
-use crate::auth_context::*;
-use crate::http_errors::*;
-use crate::http_types::*;
+use crate::auth_context::optional_profile_from_headers;
+use crate::http_errors::{match_summary_not_found_response, replay_not_found_response};
+use crate::http_types::{
+    MatchReplayResponse, MatchSummary, MatchSummaryResponse, MatchSummaryViewer,
+    ReplayFrameResponse, ViewerResult,
+};
 use crate::match_access::Actor;
-use crate::match_session::Side;
+use crate::match_session::{Side, Team};
 use crate::replay_reads::{MatchSummaryRead, ReplayRead, ReplayReadError, ReplayReads};
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
-use axum::response::IntoResponse;
+use axum::response::Response;
 use axum::routing::get;
 use axum::{Json, Router};
 
@@ -29,130 +33,97 @@ async fn load_replay(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Path(match_id): Path<String>,
-) -> impl IntoResponse {
-    let profile = match optional_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let actor = Actor::from(profile.as_ref());
-    replay_read_response(&state, &actor, &match_id)
+) -> ApiResult<MatchReplayResponse> {
+    let profile = optional_profile_from_headers(&state, &headers)?;
+    replay_for_actor(&state, &Actor::from(profile.as_ref()), &match_id)
 }
 
 async fn load_match_summary(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Path(match_id): Path<String>,
-) -> impl IntoResponse {
-    let profile = match optional_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    let actor = Actor::from(profile.as_ref());
-    match_summary_read_response(&state, &actor, &match_id)
+) -> ApiResult<MatchSummaryResponse> {
+    let profile = optional_profile_from_headers(&state, &headers)?;
+    summary_for_actor(&state, &Actor::from(profile.as_ref()), &match_id)
 }
 
 async fn load_shared_replay(
     State(state): State<SharedState>,
     Path((match_id, seat_token)): Path<(String, String)>,
-) -> impl IntoResponse {
+) -> ApiResult<MatchReplayResponse> {
     let actor = Actor::Seat {
         match_id: match_id.clone(),
         seat_token,
     };
-    replay_read_response(&state, &actor, &match_id)
+    replay_for_actor(&state, &actor, &match_id)
 }
 
 async fn load_shared_match_summary(
     State(state): State<SharedState>,
     Path((match_id, seat_token)): Path<(String, String)>,
-) -> impl IntoResponse {
+) -> ApiResult<MatchSummaryResponse> {
     let actor = Actor::Seat {
         match_id: match_id.clone(),
         seat_token,
     };
-    match_summary_read_response(&state, &actor, &match_id)
+    summary_for_actor(&state, &actor, &match_id)
 }
 
-fn replay_read_response(
+fn replay_for_actor(
     state: &SharedState,
     actor: &Actor,
     match_id: &str,
-) -> axum::response::Response {
-    let read = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        ReplayReads::new(&mut store).replay(actor, match_id)
-    };
-    let ReplayRead { replay, visibility } = match read {
-        Ok(read) => read,
-        Err(ReplayReadError::NotFound) => return replay_not_found_response(match_id),
-        Err(ReplayReadError::Store(error)) => return store_error_response(error),
-        Err(ReplayReadError::Progression(error)) => return progression_error_response(error),
-    };
+) -> ApiResult<MatchReplayResponse> {
+    let read = ReplayReads::new(&mut state.lock_store()).replay(actor, match_id);
+    let ReplayRead { replay, visibility } =
+        read.map_err(|error| read_failure(error, || replay_not_found_response(match_id)))?;
     let match_id = replay.summary.id.clone();
-    let summary = MatchSummary::for_viewer(
-        replay.summary.clone(),
-        crate::match_session::Team::Player,
-        replay.summary.player_deck_name.clone(),
-    );
+    let deck_name = replay.summary.player_deck_name.clone();
+    let summary = MatchSummary::for_viewer(replay.summary, Team::Player, deck_name);
     let frames = replay
         .frames
         .into_iter()
         .map(|frame| ReplayFrameResponse::from_stored(frame, visibility))
         .collect();
-
-    Json(MatchReplayResponse {
+    Ok(Json(MatchReplayResponse {
         match_id,
         visibility,
         summary,
         frames,
-    })
-    .into_response()
+    }))
 }
 
-fn match_summary_read_response(
+fn summary_for_actor(
     state: &SharedState,
     actor: &Actor,
     match_id: &str,
-) -> axum::response::Response {
-    let read = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
-        ReplayReads::new(&mut store).summary(actor, match_id)
-    };
+) -> ApiResult<MatchSummaryResponse> {
+    let read = ReplayReads::new(&mut state.lock_store()).summary(actor, match_id);
     let MatchSummaryRead {
         summary,
         viewer_side,
         viewer_deck_name,
         reward,
-    } = match read {
-        Ok(read) => read,
-        Err(ReplayReadError::NotFound) => return match_summary_not_found_response(match_id),
-        Err(ReplayReadError::Store(error)) => return store_error_response(error),
-        Err(ReplayReadError::Progression(error)) => return progression_error_response(error),
-    };
+    } = read.map_err(|error| read_failure(error, || match_summary_not_found_response(match_id)))?;
     let viewer = MatchSummaryViewer {
         side: viewer_side,
         result: viewer_result(viewer_side, summary.state.winner),
     };
-    let match_id = summary.id.clone();
-    Json(MatchSummaryResponse {
-        match_id,
-        summary: MatchSummary::for_viewer(
-            summary,
-            viewer_side
-                .map(|side| side.team())
-                .unwrap_or(crate::match_session::Team::Player),
-            viewer_deck_name,
-        ),
+    let viewer_team = viewer_side.map_or(Team::Player, Side::team);
+    Ok(Json(MatchSummaryResponse {
+        match_id: summary.id.clone(),
+        summary: MatchSummary::for_viewer(summary, viewer_team, viewer_deck_name),
         viewer,
         reward,
-    })
-    .into_response()
+    }))
+}
+
+fn read_failure(error: ReplayReadError, not_found: impl FnOnce() -> Response) -> ApiFailure {
+    match error {
+        ReplayReadError::NotFound => not_found().into(),
+        ReplayReadError::Store(error) => error.into(),
+        ReplayReadError::Progression(error) => error.into(),
+    }
 }
 
 fn viewer_result(viewer_side: Option<Side>, winner: Option<Side>) -> ViewerResult {

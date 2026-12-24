@@ -1,12 +1,14 @@
+use super::failure::ApiResult;
 use crate::app_state::SharedState;
-use crate::auth_context::*;
-use crate::http_errors::*;
-use crate::http_types::*;
+use crate::auth_context::optional_profile_from_headers;
+use crate::http_types::{
+    CreateMatchRequest, CreateSharedMatchResponse, JoinSharedMatchRequest,
+    SharedMatchFormatRequest, SharedMatchResponse,
+};
 use crate::match_store::SharedMatchFormat;
-use crate::shared_match_lifecycle::{SharedLifecycleError, SharedMatchLifecycle, SharedSeatJoin};
+use crate::shared_match_lifecycle::{SharedMatchLifecycle, SharedSeatJoin};
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
-use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 
@@ -27,31 +29,23 @@ async fn create_shared_match(
     State(state): State<SharedState>,
     headers: HeaderMap,
     Json(request): Json<CreateMatchRequest>,
-) -> impl IntoResponse {
-    let profile = match optional_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
+) -> ApiResult<CreateSharedMatchResponse> {
+    let profile = optional_profile_from_headers(&state, &headers)?;
     let format = match request.format {
         Some(SharedMatchFormatRequest::TwoVTwo) => SharedMatchFormat::TwoVTwo,
         Some(SharedMatchFormatRequest::Duel) | None => SharedMatchFormat::Duel,
     };
-    match SharedMatchLifecycle::new(state)
-        .create(profile.as_ref().map(|profile| profile.id), format)
-    {
-        Ok(created) => Json(CreateSharedMatchResponse::from(created)).into_response(),
-        Err(error) => store_error_response(error),
-    }
+    let created =
+        SharedMatchLifecycle::new(state).create(profile.map(|profile| profile.id), format)?;
+    Ok(Json(created.into()))
 }
 
 async fn load_shared_match(
     State(state): State<SharedState>,
     Path((match_id, seat_token)): Path<(String, String)>,
-) -> impl IntoResponse {
-    match SharedMatchLifecycle::new(state).open_seat(&match_id, &seat_token) {
-        Ok(shared) => Json(SharedMatchResponse::from(shared)).into_response(),
-        Err(error) => shared_lifecycle_error_response(error),
-    }
+) -> ApiResult<SharedMatchResponse> {
+    let shared = SharedMatchLifecycle::new(state).open_seat(&match_id, &seat_token)?;
+    Ok(Json(shared.into()))
 }
 
 async fn join_shared_match(
@@ -59,29 +53,16 @@ async fn join_shared_match(
     headers: HeaderMap,
     Path((match_id, seat_token)): Path<(String, String)>,
     Json(request): Json<JoinSharedMatchRequest>,
-) -> impl IntoResponse {
-    let profile = match optional_profile_from_headers(&state, &headers) {
-        Ok(profile) => profile,
-        Err(response) => return response,
-    };
-    match SharedMatchLifecycle::new(state).join(SharedSeatJoin {
+) -> ApiResult<SharedMatchResponse> {
+    let profile = optional_profile_from_headers(&state, &headers)?;
+    let shared = SharedMatchLifecycle::new(state).join(SharedSeatJoin {
         match_id: &match_id,
         seat_token: &seat_token,
-        user_id: profile.as_ref().map(|profile| profile.id),
+        user_id: profile.map(|profile| profile.id),
         hero_type: request.hero_type,
         deck_choice: request.deck_choice,
         legacy_deck_id: request.deck_recipe_id,
         requested_rune_ids: request.rune_ids,
-    }) {
-        Ok(shared) => Json(SharedMatchResponse::from(shared)).into_response(),
-        Err(error) => shared_lifecycle_error_response(error),
-    }
-}
-
-fn shared_lifecycle_error_response(error: SharedLifecycleError) -> axum::response::Response {
-    match error {
-        SharedLifecycleError::NotFound => shared_not_found_response(),
-        SharedLifecycleError::Store(error) => store_error_response(error),
-        SharedLifecycleError::Loadout(error) => loadout_resolution_error_response(error),
-    }
+    })?;
+    Ok(Json(shared.into()))
 }

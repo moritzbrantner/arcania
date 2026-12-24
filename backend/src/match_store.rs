@@ -5,12 +5,10 @@
 //! `append_event_and_projection`). Action indexes, replay frame indexes, and projection updates
 //! are internal write protocol owned by the submodules below.
 
-use std::env;
 use std::error::Error;
-use std::ffi::OsString;
 use std::fmt;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use rusqlite::Connection;
 
@@ -26,9 +24,6 @@ mod matches;
 mod replays;
 mod schema;
 mod shared_matches;
-pub(crate) use db_values::side_from_db;
-
-pub const MATCH_DATABASE_PATH_ENV: &str = "RUNE_LANES_DB_PATH";
 
 #[derive(Clone, Debug)]
 pub struct StoredMatch {
@@ -197,10 +192,6 @@ impl From<rune_lanes_core::event_sourcing::EventSourcingError> for MatchStoreErr
 }
 
 impl SqliteMatchStore {
-    pub fn from_environment() -> Result<Self, MatchStoreError> {
-        Self::new(database_path_from_environment())
-    }
-
     pub fn new(path: impl AsRef<Path>) -> Result<Self, MatchStoreError> {
         let path = path.as_ref();
         if let Some(parent) = path.parent() {
@@ -224,16 +215,6 @@ impl SqliteMatchStore {
     pub(crate) fn connection_mut(&mut self) -> &mut Connection {
         &mut self.connection
     }
-}
-
-pub fn database_path_from_environment() -> PathBuf {
-    database_path_from_override(env::var_os(MATCH_DATABASE_PATH_ENV))
-}
-
-pub fn database_path_from_override(value: Option<OsString>) -> PathBuf {
-    value
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("data/rune-lanes.sqlite3"))
 }
 
 #[cfg(test)]

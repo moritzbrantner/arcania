@@ -25,10 +25,7 @@ pub(crate) fn optional_profile_from_headers(
     };
 
     let profile = {
-        let mut store = state
-            .store
-            .lock()
-            .expect("store lock should not be poisoned");
+        let mut store = state.lock_store();
         let identity = IdentityModule::new(store.connection_mut());
         match identity.current_profile(&token) {
             Ok(profile) => profile,

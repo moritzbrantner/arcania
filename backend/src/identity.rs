@@ -4,22 +4,23 @@ use std::fmt;
 use argon2::Argon2;
 use argon2::password_hash::phc::PasswordHash;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier};
-use rand::Rng;
-use rand::rand_core::UnwrapErr;
-use rand::rngs::SysRng;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use crate::match_session::HeroType;
 use crate::preferences;
-
-mod handles;
-mod passwords;
-mod sessions;
+use crate::random_token::random_hex_token;
+use crate::sqlite_schema::{add_column_if_missing, column_exists, drop_column_if_exists};
+use crate::stored_values::{
+    board_visual_mode_from_db, board_visual_mode_to_db, hero_type_from_db_or_default,
+    hero_type_to_db,
+};
 
 pub const EXPERIENCED_LOCAL_EMAIL: &str = "experienced@local.dev";
 pub const EXPERIENCED_LOCAL_PASSWORD: &str = "experienced";
 pub const EXPERIENCED_LOCAL_XP: i64 = 20_000;
+/// How long a signed-in browser stays signed in.
+const SESSION_LIFETIME_SECONDS: i64 = 30 * 24 * 60 * 60;
 const EXPERIENCED_LOCAL_USER_ID: i64 = 10_000;
 
 #[derive(Clone, Debug)]
@@ -38,6 +39,16 @@ pub struct AccountProfile {
 pub struct GeneratedAvatar {
     pub symbol: String,
     pub color: String,
+}
+
+const AVATAR_SYMBOLS: [&str; 6] = ["sparkles", "shield", "sword", "wand", "rune", "flame"];
+const AVATAR_COLORS: [&str; 6] = ["emerald", "indigo", "rose", "amber", "sky", "slate"];
+
+impl GeneratedAvatar {
+    pub fn is_available(&self) -> bool {
+        AVATAR_SYMBOLS.contains(&self.symbol.as_str())
+            && AVATAR_COLORS.contains(&self.color.as_str())
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -241,7 +252,7 @@ impl<'a> IdentityModule<'a> {
                     symbol: avatar_symbol,
                     color: avatar_color,
                 },
-                preferred_hero_type: hero_type_from_db(&preferred_hero_type),
+                preferred_hero_type: hero_type_from_db_or_default(&preferred_hero_type),
                 board_visual_mode: board_visual_mode_from_db(&board_visual_mode),
                 total_xp,
             },
@@ -273,7 +284,7 @@ impl<'a> IdentityModule<'a> {
                             symbol: row.get(4)?,
                             color: row.get(5)?,
                         },
-                        preferred_hero_type: hero_type_from_db(&row.get::<_, String>(6)?),
+                        preferred_hero_type: hero_type_from_db_or_default(&row.get::<_, String>(6)?),
                         board_visual_mode: board_visual_mode_from_db(&row.get::<_, String>(7)?),
                         total_xp: row.get(8)?,
                     })
@@ -385,9 +396,9 @@ impl<'a> IdentityModule<'a> {
                 created_at,
                 expires_at
             )
-            VALUES (?1, ?2, unixepoch(), unixepoch() + 2592000)
+            VALUES (?1, ?2, unixepoch(), unixepoch() + ?3)
             ",
-            params![token, profile.id],
+            params![token, profile.id, SESSION_LIFETIME_SECONDS],
         )?;
 
         Ok(CreatedAuthSession { token, profile })
@@ -415,7 +426,7 @@ impl<'a> IdentityModule<'a> {
                             symbol: row.get(4)?,
                             color: row.get(5)?,
                         },
-                        preferred_hero_type: hero_type_from_db(&row.get::<_, String>(6)?),
+                        preferred_hero_type: hero_type_from_db_or_default(&row.get::<_, String>(6)?),
                         board_visual_mode: board_visual_mode_from_db(&row.get::<_, String>(7)?),
                         total_xp: row.get(8)?,
                     })
@@ -444,7 +455,7 @@ impl<'a> IdentityModule<'a> {
                             symbol: row.get(4)?,
                             color: row.get(5)?,
                         },
-                        preferred_hero_type: hero_type_from_db(&row.get::<_, String>(6)?),
+                        preferred_hero_type: hero_type_from_db_or_default(&row.get::<_, String>(6)?),
                         board_visual_mode: board_visual_mode_from_db(&row.get::<_, String>(7)?),
                         total_xp: row.get(8)?,
                     })
@@ -767,103 +778,13 @@ fn trim_public_handle_length(handle: &str) -> String {
 }
 
 fn generated_avatar_for_email(normalized_email: &str) -> GeneratedAvatar {
-    const SYMBOLS: [&str; 6] = ["sparkles", "shield", "sword", "wand", "rune", "flame"];
-    const COLORS: [&str; 6] = ["emerald", "indigo", "rose", "amber", "sky", "slate"];
     let sum = normalized_email
         .bytes()
         .fold(0usize, |total, byte| total.wrapping_add(byte as usize));
     GeneratedAvatar {
-        symbol: SYMBOLS[sum % SYMBOLS.len()].to_string(),
-        color: COLORS[(sum / SYMBOLS.len()) % COLORS.len()].to_string(),
+        symbol: AVATAR_SYMBOLS[sum % AVATAR_SYMBOLS.len()].to_string(),
+        color: AVATAR_COLORS[(sum / AVATAR_SYMBOLS.len()) % AVATAR_COLORS.len()].to_string(),
     }
-}
-
-fn hero_type_to_db(hero_type: HeroType) -> &'static str {
-    match hero_type {
-        HeroType::Runekeeper => "runekeeper",
-        HeroType::Pyromancer => "pyromancer",
-        HeroType::Chronomancer => "chronomancer",
-        HeroType::Warden => "warden",
-        HeroType::Battlemage => "battlemage",
-        HeroType::Barbarian => "barbarian",
-        HeroType::Archer => "archer",
-        HeroType::Builder => "builder",
-    }
-}
-
-fn hero_type_from_db(value: &str) -> HeroType {
-    match value {
-        "pyromancer" => HeroType::Pyromancer,
-        "chronomancer" => HeroType::Chronomancer,
-        "warden" => HeroType::Warden,
-        "battlemage" => HeroType::Battlemage,
-        "barbarian" => HeroType::Barbarian,
-        "archer" => HeroType::Archer,
-        "builder" => HeroType::Builder,
-        _ => HeroType::Runekeeper,
-    }
-}
-
-fn board_visual_mode_to_db(mode: BoardVisualMode) -> &'static str {
-    match mode {
-        BoardVisualMode::TwoD => "2d",
-        BoardVisualMode::ThreeD => "3d",
-    }
-}
-
-fn board_visual_mode_from_db(value: &str) -> BoardVisualMode {
-    match value {
-        "2d" => BoardVisualMode::TwoD,
-        _ => BoardVisualMode::ThreeD,
-    }
-}
-
-fn add_column_if_missing(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-    definition: &str,
-) -> Result<(), IdentityError> {
-    let mut statement = connection.prepare(&format!("PRAGMA table_info({table})"))?;
-    let columns = statement.query_map([], |row| row.get::<_, String>(1))?;
-    for existing in columns {
-        if existing? == column {
-            return Ok(());
-        }
-    }
-
-    connection.execute(
-        &format!("ALTER TABLE {table} ADD COLUMN {column} {definition}"),
-        [],
-    )?;
-    Ok(())
-}
-
-fn column_exists(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-) -> Result<bool, IdentityError> {
-    let mut statement = connection.prepare(&format!("PRAGMA table_info({table})"))?;
-    let columns = statement.query_map([], |row| row.get::<_, String>(1))?;
-    for existing in columns {
-        if existing? == column {
-            return Ok(true);
-        }
-    }
-
-    Ok(false)
-}
-
-fn drop_column_if_exists(
-    connection: &Connection,
-    table: &str,
-    column: &str,
-) -> Result<(), IdentityError> {
-    if column_exists(connection, table, column)? {
-        let _ = connection.execute(&format!("ALTER TABLE {table} DROP COLUMN {column}"), []);
-    }
-    Ok(())
 }
 
 pub fn hash_password(password: &str) -> Result<String, IdentityError> {
@@ -883,16 +804,7 @@ fn password_matches(password: &str, password_hash: &str) -> bool {
 }
 
 fn random_auth_token() -> String {
-    random_hex_token(32)
-}
-
-fn random_hex_token(byte_count: usize) -> String {
-    let mut bytes = vec![0_u8; byte_count];
-    UnwrapErr(SysRng).fill_bytes(&mut bytes);
-    bytes
-        .into_iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
+    random_hex_token::<32>()
 }
 
 #[cfg(test)]

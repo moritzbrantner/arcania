@@ -544,14 +544,6 @@ async fn missing_match_action_returns_json_404() {
     let _ = fs::remove_file(path);
 }
 
-#[test]
-fn database_path_defaults_to_ignored_data_directory() {
-    assert_eq!(
-        match_store::database_path_from_environment(),
-        PathBuf::from("data/rune-lanes.sqlite3")
-    );
-}
-
 #[tokio::test]
 async fn solo_live_responses_project_core_commands_without_persisting_view_data() {
     let path = test_db_path("solo-command-projection");

@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use game_server::{SessionError, SessionLease};
 use tokio::sync::broadcast;
@@ -27,6 +27,12 @@ impl AppState {
             live_matches: Mutex::new(HashMap::new()),
             multiplayer_sessions: Mutex::new(MultiplayerSessions::new()),
         }
+    }
+
+    pub(crate) fn lock_store(&self) -> MutexGuard<'_, SqliteMatchStore> {
+        self.store
+            .lock()
+            .expect("store lock should not be poisoned")
     }
 
     pub(crate) fn match_sender(&self, match_id: &str) -> broadcast::Sender<()> {
