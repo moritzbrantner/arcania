@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "Running local CI before push..."
-bun run ci:local
+# CI is the full gate; only catch what costs a round trip for nothing.
+cargo fmt --all --check

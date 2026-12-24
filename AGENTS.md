@@ -23,7 +23,7 @@ A card/board game hybrid. Heroes summon Units and cast Spells on a shared hex ar
 ## Commands
 
 ```sh
-bun run ci:local      # everything the required CI job runs, in order; the pre-push hook runs it too
+bun run ci:local      # everything the required CI job runs, in order; leave it to CI
 bun run test          # Rust tests, frontend typecheck and unit tests
 bun run test:stories  # Storybook story tests of the hosted client
 bun run test:e2e      # Playwright for the hosted client, single worker, slow
@@ -69,6 +69,6 @@ General engineering rules (git and merging, commits, testing, ADRs, docs, depend
 
 ## Done means
 
-- CI is green. `CI` runs `scripts/ci-local.sh` and, when the frontend, the rules or the build change, the Pages checks. `Validate` is a manually started fast subset, not a second gate.
+- CI is green. Push after the focused tests of what you changed; CI is the full gate. `CI` runs `scripts/ci-local.sh` and, when the frontend, the rules or the build change, the Pages checks. `Validate` is a manually started fast subset, not a second gate.
 - Rule changes have a `rune-lanes-core` test; user-visible flows touched have their e2e/story coverage updated.
 - `CONTEXT.md` / ADRs are updated when vocabulary or a decision changed.
