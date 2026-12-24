@@ -1,0 +1,268 @@
+.match-list {
+  display: grid;
+  gap: 10px;
+}
+
+.match-row {
+  display: grid;
+  grid-template-columns: minmax(190px, 1.4fr) repeat(2, minmax(86px, 0.5fr)) minmax(150px, 0.9fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 76px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.match-row > div,
+.match-row-stat,
+.match-row-date {
+  display: grid;
+  gap: 3px;
+}
+
+.match-row span,
+.match-row-stat span,
+.match-row-date span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.match-row strong,
+.match-row-stat strong,
+.match-row-date strong {
+  color: #fffaf0;
+}
+
+.match-row-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: end;
+}
+
+.match-summary-layout {
+  display: grid;
+  gap: 14px;
+  width: min(1040px, 100%);
+  margin: 0 auto;
+}
+
+.match-summary-result,
+.match-summary-panel,
+.match-summary-actions {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.match-summary-result {
+  display: grid;
+  gap: 18px;
+  padding: 18px;
+}
+
+.match-summary-result.victory {
+  border-color: rgba(217, 184, 79, 0.48);
+}
+
+.match-summary-result.defeat {
+  border-color: rgba(122, 167, 217, 0.38);
+}
+
+.match-summary-result-title {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.match-summary-result-title h2 {
+  margin: 0;
+  color: #fffaf0;
+  font-size: clamp(2rem, 6vw, 4rem);
+  line-height: 0.98;
+  overflow-wrap: anywhere;
+}
+
+.summary-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.match-summary-panel {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.reward-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.reward-delta {
+  display: grid;
+  gap: 5px;
+  min-height: 134px;
+  padding: 12px;
+  border: 1px solid rgba(247, 243, 234, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.reward-delta span,
+.reward-delta small {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.reward-delta strong {
+  color: #fffaf0;
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.reward-delta em {
+  align-self: end;
+  color: #bff7df;
+  font-size: 0.82rem;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.unlock-list {
+  display: grid;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.unlock-list h3 {
+  margin: 0;
+  color: #fffaf0;
+}
+
+.unlock-list ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unlock-list li {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid rgba(217, 184, 79, 0.28);
+  border-radius: 999px;
+  color: #ffe39b;
+  background: rgba(217, 184, 79, 0.1);
+  font-size: 0.82rem;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+
+.match-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 14px;
+}
+
+.replay-table {
+  display: grid;
+  gap: 14px;
+}
+
+.replay-shell {
+  --match-player-bottom: 136px;
+}
+
+.replay-table .top-bar,
+.replay-table .score-row {
+  margin-bottom: 0;
+}
+
+.replay-table .replay-battlefield .board {
+  padding-bottom: 0;
+}
+
+.replay-inspector {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  left: 18px;
+  z-index: 14;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
+  gap: 12px;
+  align-items: stretch;
+  pointer-events: none;
+}
+
+.replay-inspector > .notice {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.replay-controls,
+.event-detail {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  pointer-events: auto;
+}
+
+.replay-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 86px;
+  padding: 14px;
+}
+
+.replay-controls input[type="range"] {
+  width: 100%;
+  accent-color: var(--gold);
+}
+
+.frame-count {
+  color: #fffaf0;
+  font-size: 0.9rem;
+  font-weight: 900;
+  text-align: right;
+}
+
+.event-detail {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  padding: 14px;
+}
+
+.event-detail h2,
+.event-detail p {
+  margin: 0;
+}
+
+.event-detail h2 {
+  color: #fffaf0;
+  font-size: 1.15rem;
+}
+
+.event-detail p:not(.eyebrow) {
+  color: var(--muted);
+  line-height: 1.4;
+}

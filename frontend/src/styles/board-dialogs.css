@@ -1,0 +1,213 @@
+.unit-context-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 158px;
+  overflow: hidden;
+  border: 1px solid rgba(217, 184, 79, 0.44);
+  border-radius: 8px;
+  background: rgba(28, 33, 32, 0.98);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.42);
+}
+
+.unit-context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  border: 0;
+  padding: 0 12px;
+  color: #fffaf0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 900;
+  text-align: left;
+}
+
+.unit-context-menu button:hover,
+.unit-context-menu button:focus-visible {
+  color: var(--ink);
+  background: var(--gold);
+  outline: 0;
+}
+
+.unit-context-menu button:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(7, 9, 9, 0.68);
+}
+
+.tutorial-shell {
+  position: relative;
+}
+
+.tutorial-table {
+  position: relative;
+}
+
+.tutorial-objective-panel {
+  display: flex;
+  position: relative;
+  z-index: 8;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 16px;
+  border: 1px solid rgba(247, 243, 234, 0.16);
+  border-radius: 8px;
+  background: rgba(10, 13, 13, 0.88);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+}
+
+.tutorial-objective-panel h2,
+.tutorial-overlay h2 {
+  margin: 0;
+  font-size: clamp(1.1rem, 2vw, 1.45rem);
+}
+
+.tutorial-objective-panel p,
+.tutorial-overlay p {
+  max-width: 68ch;
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.tutorial-hint {
+  color: var(--gold) !important;
+}
+
+.tutorial-objective-actions,
+.tutorial-overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.tutorial-overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(6, 8, 8, 0.62);
+  backdrop-filter: blur(10px);
+}
+
+.tutorial-overlay {
+  width: min(560px, 100%);
+  padding: 22px;
+  border: 1px solid rgba(247, 243, 234, 0.18);
+  border-radius: 8px;
+  background:
+    linear-gradient(140deg, rgba(217, 184, 79, 0.08), transparent 48%),
+    rgba(16, 19, 18, 0.96);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.52);
+}
+
+.tutorial-overlay-actions {
+  margin-top: 20px;
+}
+
+.unit-modal {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) minmax(300px, 430px);
+  width: min(760px, 100%);
+  max-height: min(720px, calc(100vh - 40px));
+  overflow: auto;
+  border: 1px solid rgba(217, 184, 79, 0.48);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 28px 110px rgba(0, 0, 0, 0.56);
+}
+
+.unit-modal.advanced {
+  border-color: rgba(122, 167, 217, 0.6);
+}
+
+.unit-modal.rare {
+  border-color: rgba(217, 184, 79, 0.78);
+}
+
+.unit-modal > img,
+.unit-modal-art-placeholder {
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  object-fit: cover;
+  background: #111412;
+}
+
+.unit-modal-art-placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  background:
+    linear-gradient(150deg, rgba(88, 183, 161, 0.14), transparent 52%),
+    #111412;
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.unit-modal-body {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 22px;
+}
+
+.unit-modal h2 {
+  margin: 0;
+  padding-right: 34px;
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.unit-item-list {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.unit-item-list p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  margin: 0;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid rgba(31, 41, 55, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.74);
+}
+
+.unit-item-list span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  background: rgba(16, 19, 18, 0.86);
+}
+
+.live-stat-row .detail-stat {
+  background: rgba(88, 183, 161, 0.1);
+}

@@ -1,0 +1,160 @@
+@keyframes piece-move-in {
+  from {
+    transform: translate(var(--piece-move-x, 0), var(--piece-move-y, 0)) scale(0.98);
+  }
+
+  to {
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes piece-summon {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.72);
+  }
+
+  72% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.04);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes piece-destroy {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.72);
+  }
+}
+
+@keyframes piece-attack {
+  0%,
+  100% {
+    transform: translateX(0) scale(1);
+  }
+
+  48% {
+    transform: translateX(8px) scale(1.06);
+  }
+}
+
+@keyframes piece-damage {
+  0%,
+  100% {
+    filter: brightness(1);
+    transform: translateX(0) scale(1);
+  }
+
+  22% {
+    filter: brightness(1.55);
+    transform: translateX(-4px) scale(0.98);
+  }
+
+  44% {
+    transform: translateX(4px) scale(0.98);
+  }
+}
+
+@keyframes piece-positive-feedback {
+  0%,
+  100% {
+    filter: brightness(1);
+    transform: translateY(0) scale(1);
+  }
+
+  46% {
+    filter: brightness(1.22);
+    transform: translateY(-6px) scale(1.05);
+  }
+}
+
+@keyframes piece-feedback-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+
+  20%,
+  76% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -20px);
+  }
+}
+
+@keyframes card-played-exit {
+  0% {
+    opacity: 1;
+    transform: translateX(var(--card-fan-shift, 0)) translateY(var(--card-fan-rise, 0))
+      rotate(var(--card-fan-rotation, 0)) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(var(--card-fan-shift, 0))
+      translateY(calc(var(--card-fan-rise, 0px) - 46px)) rotate(var(--card-fan-rotation, 0))
+      scale(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-button,
+  .piece-token,
+  .hex-tile.building-ready .building-marker {
+    transition: none;
+    animation: none;
+  }
+
+  .card-button:not(:disabled):hover,
+  .hex-tile:not(:disabled):hover .piece-token,
+  .card-button.dragging,
+  .card-button.selected,
+  .card-button.played {
+    transform: none;
+  }
+
+  .piece-feedback {
+    display: none;
+  }
+}
+
+:root[data-motion="reduced"] .card-button,
+:root[data-motion="reduced"] .piece-token,
+:root[data-motion="reduced"] .hex-tile.building-ready .building-marker {
+  transition: none;
+  animation: none;
+}
+
+:root[data-motion="reduced"] .card-button:not(:disabled):hover,
+:root[data-motion="reduced"] .hex-tile:not(:disabled):hover .piece-token,
+:root[data-motion="reduced"] .card-button.dragging,
+:root[data-motion="reduced"] .card-button.selected,
+:root[data-motion="reduced"] .card-button.played {
+  transform: none;
+}
+
+:root[data-motion="reduced"] .piece-feedback {
+  display: none;
+}
+
+.hero-preview-3d > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.hero-picker > .hero-preview-3d {
+  height: 240px;
+}

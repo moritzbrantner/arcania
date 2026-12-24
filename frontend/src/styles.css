@@ -1,16 +1,24 @@
+/* The order is the cascade: `responsive.css` and `motion.css` override the files above them. */
 @import "./styles/tokens.css";
 @import "./styles/shell.css";
-@import "./styles/routes.css";
+@import "./styles/dashboard.css";
+@import "./styles/match-setup.css";
+@import "./styles/auth.css";
+@import "./styles/match-lobby.css";
 @import "./styles/match.css";
-@import "./styles/board.css";
 @import "./styles/board-3d.css";
+@import "./styles/board.css";
+@import "./styles/hand.css";
+@import "./styles/match-archive.css";
+@import "./styles/account-pages.css";
+@import "./styles/match-replay.css";
+@import "./styles/catalog.css";
 @import "./styles/decks.css";
+@import "./styles/board-dialogs.css";
+@import "./styles/responsive.css";
+@import "./styles/motion.css";
 @import "./styles/card-drafts.css";
 @import "./styles/card-artwork.css";
-@import "./styles/profile.css";
-@import "./styles/settings.css";
-@import "./styles/auth.css";
-@import "./styles/tutorial.css";
 @import "./styles/wiki.css";
 @import "./styles/match-mobile-fixes.css";
 

@@ -1,1 +1,194 @@
-/* Shell styles are currently defined in routes.css and will move here incrementally. */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button {
+  font: inherit;
+}
+
+.app-shell {
+  min-height: 100vh;
+  padding: 24px;
+  background:
+    linear-gradient(rgba(21, 24, 23, 0.87), rgba(21, 24, 23, 0.8)),
+    linear-gradient(130deg, rgba(88, 183, 161, 0.2), transparent 34%),
+    linear-gradient(315deg, rgba(122, 167, 217, 0.18), transparent 30%),
+    #151817;
+}
+
+:root[data-theme="light"] .app-shell {
+  background:
+    linear-gradient(rgba(246, 241, 230, 0.91), rgba(246, 241, 230, 0.84)),
+    linear-gradient(130deg, rgba(88, 183, 161, 0.2), transparent 34%),
+    linear-gradient(315deg, rgba(122, 167, 217, 0.2), transparent 30%),
+    #f6f1e6;
+}
+
+:root[data-theme="highContrast"] .app-shell {
+  background: #000000;
+}
+
+.centered {
+  display: grid;
+  place-items: center;
+}
+
+.shell-message {
+  width: min(520px, 100%);
+}
+
+.shell-actions {
+  margin-top: 18px;
+}
+
+.table {
+  width: min(1320px, 100%);
+  margin: 0 auto;
+}
+
+.match-app-shell {
+  --match-overlay-inset: 18px;
+  --match-chrome-top: 16px;
+  --match-chrome-safe-top: 132px;
+  --match-top-stack-gap: 10px;
+  --match-action-top: var(--match-chrome-safe-top);
+  --match-checklist-top: var(--match-chrome-safe-top);
+  --match-ux-top: calc(var(--match-chrome-safe-top) + 52px);
+  --match-hud-top: calc(var(--match-chrome-safe-top) + 112px);
+  --match-hand-bottom: 22px;
+  --match-player-bottom: 18px;
+  --match-hand-safe-height: 288px;
+
+  min-height: 100svh;
+  overflow-x: hidden;
+  padding: 0;
+}
+
+.match-table {
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  min-height: 100svh;
+  margin: 0;
+  overflow: hidden;
+}
+
+.catalog-layout {
+  width: min(1380px, 100%);
+  margin: 0 auto;
+}
+
+.archive-layout {
+  display: grid;
+  gap: 16px;
+  width: min(1180px, 100%);
+  margin: 0 auto;
+}
+
+.profile-layout {
+  display: grid;
+  gap: 16px;
+  width: min(980px, 100%);
+  margin: 0 auto;
+}
+
+.settings-layout {
+  display: grid;
+  gap: 16px;
+  width: min(760px, 100%);
+  margin: 0 auto;
+}
+
+.picker-shell {
+  display: grid;
+  align-items: center;
+}
+
+.home-shell {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+}
+
+.top-nav {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: min(1320px, 100%);
+  margin: 0 auto;
+}
+
+.top-nav-links { flex: 1; }
+
+.secondary-link.active,
+.nav-drawer > button.active {
+  border-color: rgba(217, 184, 79, 0.56);
+  color: #ffe49a;
+  background: rgba(217, 184, 79, 0.14);
+}
+
+.learn-menu-root { position: relative; }
+
+.learn-menu,
+.nav-drawer {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  background: #1c2120;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38);
+}
+
+.learn-menu { position: absolute; z-index: 20; top: calc(100% + 8px); left: 0; min-width: 196px; }
+.learn-menu button,
+.nav-drawer > button { display: inline-flex; align-items: center; gap: 9px; min-height: 38px; border: 0; border-radius: 7px; padding: 8px 10px; color: var(--text); background: transparent; text-align: left; cursor: pointer; }
+.learn-menu button:hover,
+.nav-drawer > button:hover { background: rgba(255,255,255,.08); }
+.nav-drawer-trigger { display: none; }
+.nav-drawer-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  justify-items: end;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: rgba(0,0,0,.54);
+}
+.nav-drawer-backdrop::backdrop { background: transparent; }
+.nav-drawer { width: min(330px, 88vw); height: 100%; border-radius: 0; padding: 18px; overflow-y: auto; }
+.nav-drawer-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; color: #fffaf0; }
+.nav-drawer hr { width: 100%; border: 0; border-top: 1px solid var(--line); }
+
+.brand-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  border: 1px solid rgba(217, 184, 79, 0.34);
+  border-radius: 8px;
+  padding: 0 13px;
+  color: #ffe49a;
+  background: rgba(217, 184, 79, 0.12);
+  cursor: pointer;
+  font-weight: 950;
+}
+
+.top-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}

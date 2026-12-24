@@ -1,1 +1,170 @@
-/* Auth styles are currently defined in routes.css and will move here incrementally. */
+.auth-panel {
+  width: min(460px, 100%);
+}
+
+.auth-form {
+  display: grid;
+  gap: 8px;
+}
+
+.auth-form label {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.auth-form input {
+  min-height: 42px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 12px;
+  color: #fffaf0;
+  background: var(--panel);
+  font: inherit;
+}
+
+.auth-form .primary-button {
+  margin-top: 6px;
+}
+
+.account-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.account-menu-root {
+  position: relative;
+}
+
+.account-menu-trigger {
+  max-width: min(320px, 46vw);
+}
+
+.account-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 190px;
+  border: 1px solid rgba(247, 243, 234, 0.16);
+  border-radius: 8px;
+  padding: 6px;
+  background: rgba(21, 24, 23, 0.96);
+  box-shadow: 0 18px 54px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(12px);
+}
+
+.account-menu-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 10px;
+  color: #fffaf0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+}
+
+.account-menu-item:hover,
+.account-menu-item:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.account-menu-item:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+
+.account-menu-item:disabled:hover {
+  background: transparent;
+}
+
+.account-actions > span {
+  max-width: min(240px, 32vw);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(255, 250, 240, 0.28);
+  border-radius: 8px;
+  color: #fffaf0;
+  font-size: 0.8rem;
+  font-weight: 900;
+}
+
+.profile-avatar.large {
+  width: 82px;
+  height: 82px;
+  font-size: 2rem;
+}
+
+.level-badge {
+  display: inline-grid;
+  place-items: center;
+  min-height: 24px;
+  border: 1px solid rgba(217, 184, 79, 0.45);
+  border-radius: 8px;
+  padding: 0 7px;
+  color: #ffe49a;
+  background: rgba(217, 184, 79, 0.12);
+  font-size: 0.72rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.profile-avatar.emerald,
+.avatar-swatch.emerald {
+  background: #2f8f70;
+}
+
+.profile-avatar.indigo,
+.avatar-swatch.indigo {
+  background: #5867c7;
+}
+
+.profile-avatar.rose,
+.avatar-swatch.rose {
+  background: #b84e68;
+}
+
+.profile-avatar.amber,
+.avatar-swatch.amber {
+  background: #b8862f;
+}
+
+.profile-avatar.sky,
+.avatar-swatch.sky {
+  background: #3f8fb8;
+}
+
+.profile-avatar.slate,
+.avatar-swatch.slate {
+  background: #58616b;
+}

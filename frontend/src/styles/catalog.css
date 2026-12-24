@@ -1,0 +1,108 @@
+.catalog-shell {
+  background:
+    linear-gradient(rgba(21, 24, 23, 0.88), rgba(21, 24, 23, 0.82)),
+    linear-gradient(130deg, rgba(88, 183, 161, 0.18), transparent 30%),
+    linear-gradient(315deg, rgba(217, 184, 79, 0.14), transparent 28%),
+    #151817;
+}
+
+.catalog-controls {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+
+.catalog-search {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 12px;
+  color: var(--muted);
+  background: var(--panel);
+}
+
+.catalog-search input {
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #fffaf0;
+  background: transparent;
+  font: inherit;
+}
+
+.segmented-filter {
+  display: grid;
+  gap: 6px;
+  min-width: max-content;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.segmented-filter legend {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.segmented-filter div {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.segmented-filter button {
+  min-height: 34px;
+  border: 0;
+  border-radius: 6px;
+  padding: 0 11px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.segmented-filter button.active {
+  color: var(--ink);
+  background: var(--gold);
+}
+
+.catalog-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  gap: 16px;
+  align-items: start;
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(218px, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.catalog-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: 138px 1fr;
+  min-height: 340px;
+  overflow: hidden;
+  border: 1px solid rgba(217, 184, 79, 0.32);
+  border-radius: 8px;
+  color: #fffaf0;
+  text-align: left;
+  background: #202827;
+  cursor: pointer;
+}

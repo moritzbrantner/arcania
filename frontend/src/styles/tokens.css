@@ -1,1 +1,64 @@
-/* Design tokens are currently defined in routes.css and will move here incrementally. */
+:root {
+  font-family:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #f7f3ea;
+  background: #151817;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --panel: rgba(28, 33, 32, 0.94);
+  --panel-strong: #202827;
+  --line: rgba(247, 243, 234, 0.17);
+  --gold: #d9b84f;
+  --teal: #58b7a1;
+  --blue: #7aa7d9;
+  --red: #d1665a;
+  --green: #77b36f;
+  --ink: #151817;
+  --muted: #c9cec5;
+  --hex-width: clamp(144px, 12vw, 168px);
+  --hex-height: clamp(131px, 10.95vw, 153px);
+  --hex-column-overlap: calc(var(--hex-width) * -0.25);
+  --hex-vertical-overlap: -4px;
+  --hex-board-min-width: clamp(792px, 67.5vw, 924px);
+  --token-size: clamp(96px, 7.875vw, 108px);
+}
+
+:root[data-theme="light"] {
+  color: #17201d;
+  background: #f6f1e6;
+  --panel: rgba(255, 251, 242, 0.96);
+  --panel-strong: #efe6d3;
+  --line: rgba(23, 32, 29, 0.18);
+  --ink: #f8f0df;
+  --muted: #4f625b;
+}
+
+:root[data-theme="highContrast"] {
+  color: #ffffff;
+  background: #000000;
+  --panel: #050505;
+  --panel-strong: #111111;
+  --line: #ffffff;
+  --gold: #ffe45c;
+  --teal: #4dffd2;
+  --blue: #7bd7ff;
+  --red: #ff6b5f;
+  --green: #9cff6b;
+  --ink: #000000;
+  --muted: #ffffff;
+}
+
+:root[data-board-scale="compact"] {
+  --hex-width: clamp(118px, 10vw, 140px);
+  --hex-height: clamp(108px, 9.15vw, 128px);
+  --hex-board-min-width: clamp(649px, 56.25vw, 770px);
+  --token-size: clamp(78px, 6.6vw, 92px);
+}
+
+:root[data-board-scale="large"] {
+  --hex-width: clamp(162px, 13.5vw, 190px);
+  --hex-height: clamp(148px, 12.3vw, 173px);
+  --hex-board-min-width: clamp(891px, 75.9vw, 1045px);
+  --token-size: clamp(108px, 9vw, 124px);
+}
