@@ -3,7 +3,7 @@ import { useState } from "react";
 import { CENTERED_ARTWORK_CROP, createCardArtworkCatalog } from "../../cardArtworkCatalog";
 import { createMatchVisualCatalog } from "../../matchVisualIdentity";
 import { emberSquireCard } from "../board.fixtures";
-import { CardButton } from "./Board";
+import { CardButton } from "./CardButton";
 
 const revision = { cardId: emberSquireCard.templateId, revision: 1 };
 const look = { name: "Ember art", crop: CENTERED_ARTWORK_CROP };

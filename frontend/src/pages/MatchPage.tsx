@@ -1,7 +1,6 @@
 import { BROWSER_MATCH_ID, browserCatalog } from "../browser/engine";
-import { Activity, Archive, Eye, EyeOff, Layers, Play, Plus, RotateCcw, Sword, Zap } from "lucide-react";
+import { Activity, Plus, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DragEvent as ReactDragEvent } from "react";
 import {
   activateBuilding,
   activateItem,
@@ -19,50 +18,14 @@ import {
 } from "../api";
 import type { AccountPreferenceProps, LoadState } from "../appTypes";
 import { createBoardAnimationCue, type BoardAnimationCue } from "../boardAnimations";
-import { useHotkeyHandlers, useMatchChromeMinimized } from "../appHooks";
-import {
-  Board,
-  CardButton,
-  OpponentHandDisplay,
-  PileDisplay,
-  PlayerBadge,
-  StackDisplay,
-  UnitCardModal,
-  UnitContextMenuView,
-} from "../components/board";
+import { useHotkeyHandlers } from "../appHooks";
 import { AccountActions, ShellMessage } from "../components/common";
-import {
-  ActionPreviewPanel,
-  ActionRecapCallout,
-  ActionTray,
-  TurnChecklist,
-} from "../components/match";
-import { sideLabel } from "../labels";
 import { liveAiPlaybackFrames, suppressLiveAiFallbackAnimation } from "../livePlayback";
-import {
-  cardFanStyle,
-  buildingAt,
-  delay,
-  handCountForSide,
-  handForSide,
-  hasPlayablePriorityResponse,
-  latestReplayEvent,
-  opponentSideOf,
-  participantBySide,
-} from "../matchBoardHelpers";
+import { delay, hasPlayablePriorityResponse, latestReplayEvent } from "../matchBoardHelpers";
 import { createMatchVisualCatalog } from "../matchVisualIdentity";
-import {
-  actionPreviewForCard,
-  actionPreviewForPiece,
-  actionRecapFromReplayEvent,
-  actionTrayEntriesForSelection,
-  cardAvailability,
-  turnChecklistForMatch,
-  type ActionRecap,
-} from "../matchUxModel";
+import { actionRecapFromReplayEvent, type ActionRecap } from "../matchUxModel";
 import type { HotkeyHandlers } from "../hotkeyRuntime";
 import type {
-  Card,
   CatalogCard,
   MatchActionRequest,
   MatchResponse,
@@ -70,7 +33,7 @@ import type {
   ReplayEvent,
   Side,
 } from "../types";
-import { MatchEndOverlay } from "./match/MatchEndOverlay";
+import { MatchTable } from "./match/MatchTable";
 import { useMatchBoardController } from "./match/useMatchBoardController";
 
 export function MatchPage({
@@ -93,7 +56,6 @@ export function MatchPage({
   const [notice, setNotice] = useState<string | null>(null);
   const [boardAnimation, setBoardAnimation] = useState<BoardAnimationCue | null>(null);
   const [actionRecap, setActionRecap] = useState<ActionRecap | null>(null);
-  const [matchChromeMinimized, setMatchChromeMinimized] = useMatchChromeMinimized();
   const animationSequenceRef = useRef(0);
   const reducedMotion = visualPreferences.effectiveMotion === "reduced";
 
@@ -143,36 +105,7 @@ export function MatchPage({
     onNotice: setNotice,
   });
 
-  const {
-    boardCursor,
-    contextMenuUnit,
-    cursorHotkeyHandlers,
-    draggedCardId,
-    focusedUnit,
-    handleActivateUnitBuilding,
-    handleActivateUnitItem,
-    handleCardDragEnd,
-    handleCardDragStart,
-    handleCardDrop,
-    handleTileClick,
-    modalUnit,
-    openUnitContextMenu,
-    playedCardId,
-    selectCard,
-    selectedCard,
-    selectedPiece,
-    selection,
-    setFocusedUnitPieceId,
-    setPlayedCardId,
-    setUnitContextMenu,
-    setUnitModalPieceId,
-    unitContextMenu,
-  } = boardController;
-
-  const modalUnitVisualIdentity = useMemo(
-    () => (modalUnit ? visualCatalog.unit(modalUnit) : null),
-    [modalUnit, visualCatalog],
-  );
+  const { cursorHotkeyHandlers, setPlayedCardId } = boardController;
 
   async function runAction(action: () => Promise<MatchResponse>) {
     setBusy(true);
@@ -367,286 +300,59 @@ export function MatchPage({
   const canAct =
     match.phase !== "matchOver" && (hasPendingStack ? isPlayerPriority : match.activeSide === viewerSide);
   const canPassSoloPriority = isPlayerPriority && playerHasPriorityResponse;
-  const phaseLabel =
-    match.phase === "matchOver"
-      ? `${sideLabel(match.winner)} wins`
-      : hasPendingStack
-        ? `${sideLabel(match.prioritySide)} priority`
-        : match.activeSide === viewerSide
-          ? phaseLabelFor(match.phase)
-          : "AI thinking";
-  const enemySide = opponentSideOf(viewerSide);
-  const viewerHand = handForSide(match, viewerSide);
-  const selectedCardAvailability = selectedCard
-    ? cardAvailability(match, viewerSide, selectedCard, { canAct, busy })
-    : null;
-  const selectedPreview = selectedCard
-    ? actionPreviewForCard(match, viewerSide, selectedCard, undefined, { canAct, busy })
-    : selectedPiece
-      ? actionPreviewForPiece(match, viewerSide, selectedPiece)
-      : focusedUnit
-        ? actionPreviewForPiece(match, viewerSide, focusedUnit)
-        : null;
-  const actionTrayEntries = actionTrayEntriesForSelection({
-    match,
-    viewerSide,
-    selection: selectedCard
-      ? { type: "card", card: selectedCard }
-      : selectedPiece
-        ? { type: "piece", piece: selectedPiece }
-        : null,
-    focusedPiece: focusedUnit,
-    canAct: canAct && !busy,
-    availabilityOptions: { busy },
-  });
-  const turnChecklistItems = turnChecklistForMatch(match, viewerSide, canAct && !busy);
-
-  function startCardDrag(card: Card, event: ReactDragEvent<HTMLButtonElement>) {
-    if (!cardAvailability(match, viewerSide, card, { canAct, busy }).playable) {
-      event.preventDefault();
-      return;
-    }
-
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", card.id);
-    handleCardDragStart(card);
-  }
+  const isBrowserMatch = matchId === BROWSER_MATCH_ID;
 
   return (
-    <main className={`app-shell match-app-shell ${matchId === BROWSER_MATCH_ID ? "browser-match" : ""} ${matchChromeMinimized ? "match-chrome-minimized" : ""}`}>
-      <section className="table match-table">
-        <header className="top-bar match-chrome">
-          <div>
-            <p className="eyebrow">Rune Lanes</p>
-            <h1>Round {match.round}</h1>
-            <p className="match-id">{matchId === BROWSER_MATCH_ID ? "Solo match · saved in this browser" : `Match ${matchId}`}</p>
-          </div>
-          <div className="actions">
-            <button className="secondary-link" type="button" onClick={() => onNavigate("/workshop")}>Workshop</button>
-            <button className="secondary-link" type="button" onClick={() => onNavigate("/settings")}>Settings</button>
-            <AccountActions
-              currentUser={currentUser}
-              onNavigate={onNavigate}
-              onSignOut={onSignOut}
-              allowSignOut={allowSignOut}
-              loginNextPath={loginNextPath}
-            />
-            <button
-              className="icon-button"
-              type="button"
-              onClick={() => void handleCreateSeparateMatch()}
-              disabled={busy}
-              title="New match"
-            >
-              <RotateCcw size={18} />
-            </button>
-            <button
-              className="icon-button"
-              type="button"
-              onClick={() => setMatchChromeMinimized(true)}
-              title="Minimize match chrome"
-              aria-label="Minimize match chrome"
-            >
-              <EyeOff size={18} />
-            </button>
-          </div>
-        </header>
-        <button
-          className="icon-button match-chrome-restore"
-          type="button"
-          onClick={() => setMatchChromeMinimized(false)}
-          title="Restore match chrome"
-          aria-label="Restore match chrome"
-        >
-          <Eye size={18} />
-        </button>
-        <div className="match-action-dock" aria-label="Match actions">
-          {!hasPendingStack && match.phase === "movement" ? (
-            <>
-              <button
-                className="primary-button"
-                type="button"
-                onClick={() => void runAction(() => startAttackPhase(matchId))}
-                disabled={busy || match.activeSide !== viewerSide}
-              >
-                <Sword size={18} />
-                Start Attack
-              </button>
-            </>
-          ) : null}
-          {!hasPendingStack && match.phase === "attack" ? (
-            <button
-              className="primary-button"
-              type="button"
-              onClick={() => void runAction(() => startCardPlay(matchId))}
-              disabled={busy || match.activeSide !== viewerSide}
-            >
-              <Play size={18} />
-              Finish Attacks
-            </button>
-          ) : null}
-          {!hasPendingStack && match.phase === "cardPlay" ? (
-            <button
-              className="primary-button"
-              type="button"
-              onClick={() => void runAction(() => endTurn(matchId))}
-              disabled={busy || match.activeSide !== viewerSide}
-            >
-              <Play size={18} />
-              End Turn
-            </button>
-          ) : null}
-          {hasPendingStack ? (
-            <button
-              className="primary-button"
-              type="button"
-              onClick={() => void runAction(() => passPriority(matchId))}
-              disabled={busy || match.phase === "matchOver" || !isPlayerPriority}
-            >
-              <Zap size={18} />
-              Pass Priority
-            </button>
-          ) : null}
-        </div>
-        <TurnChecklist items={turnChecklistItems} />
-        <div className="match-ux-dock">
-          <ActionRecapCallout recap={actionRecap} />
-          <ActionPreviewPanel
-            preview={selectedPreview}
-            reason={selectedCardAvailability?.primaryReason ?? null}
+    <MatchTable
+      match={match}
+      viewerSide={viewerSide}
+      boardController={boardController}
+      visualCatalog={visualCatalog}
+      boardVisualMode={boardVisualMode}
+      boardAnimation={boardAnimation}
+      heroAppearances={heroAppearances}
+      actionRecap={actionRecap}
+      canAct={canAct}
+      busy={busy}
+      boardDisabled={busy || match.phase === "matchOver"}
+      onAction={submitSoloAction}
+      onNotice={setNotice}
+      className={isBrowserMatch ? "browser-match" : ""}
+      title="Rune Lanes"
+      matchLabel={isBrowserMatch ? "Solo match · saved in this browser" : `Match ${matchId}`}
+      headerActions={
+        <>
+          <button className="secondary-link" type="button" onClick={() => onNavigate("/workshop")}>Workshop</button>
+          <button className="secondary-link" type="button" onClick={() => onNavigate("/settings")}>Settings</button>
+          <AccountActions
+            currentUser={currentUser}
+            onNavigate={onNavigate}
+            onSignOut={onSignOut}
+            allowSignOut={allowSignOut}
+            loginNextPath={loginNextPath}
           />
-          <ActionTray
-            entries={actionTrayEntries}
-            onBlockedEntry={(entry) => setNotice(entry.reason?.message ?? null)}
-          />
-        </div>
-
-        <section className="battlefield">
-          <div className="battlefield-hud battlefield-hud-player">
-            <PlayerBadge player={participantBySide(match, viewerSide)} />
-          </div>
-          <div className="battlefield-hud battlefield-hud-opponent">
-            <PlayerBadge player={participantBySide(match, enemySide)} />
-          </div>
-          <div className="battlefield-hud battlefield-hud-hand">
-            <OpponentHandDisplay count={handCountForSide(match, enemySide)} />
-          </div>
-          <div className="battlefield-hud battlefield-hud-phase">
-            <div className="phase-pill">
-              <Activity size={16} />
-              {phaseLabel}
-            </div>
-          </div>
-          <Board
-            match={match}
-            animation={boardAnimation}
-            boardVisualMode={boardVisualMode}
-            viewerSide="player"
-            visualCatalog={visualCatalog}
-            selectedCard={selectedCard}
-            selectedPiece={selectedPiece}
-            focusedCoord={boardCursor.visible ? boardCursor.coord : null}
-            heroAppearances={heroAppearances}
-            disabled={busy || match.phase === "matchOver"}
-            onTileClick={handleTileClick}
-            onTileDrop={handleCardDrop}
-            onUnitContextMenu={(unit, position) => openUnitContextMenu(unit, position.x, position.y)}
-            onFocusedUnitChange={setFocusedUnitPieceId}
-          />
-          <div className="hand-overlay">
-            <div className="hand" aria-label="Hand">
-              {viewerHand.map((card, index) => {
-                const availability = cardAvailability(match, viewerSide, card, { canAct, busy });
-
-                return (
-                  <CardButton
-                    key={card.id}
-                    card={card}
-                    visualIdentity={visualCatalog.card(card)}
-                    selected={selection?.type === "card" && card.id === selection.cardId}
-                    dragging={draggedCardId === card.id}
-                    played={playedCardId === card.id}
-                    style={cardFanStyle(index, viewerHand.length)}
-                    disabled={busy}
-                    unavailable={!availability.playable}
-                    availabilityReason={availability.primaryReason?.message ?? null}
-                    onClick={() => selectCard(card)}
-                    onDragStart={(event) => startCardDrag(card, event)}
-                    onDragEnd={handleCardDragEnd}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        <section className="hand-and-log">
-          <div className="player-zone">
-            <StackDisplay stack={match.actionStack} prioritySide={match.prioritySide} />
-            <section className="pile-row" aria-label="Player card piles">
-              <PileDisplay
-                icon={<Layers size={19} />}
-                label="Deck"
-                count={match.player.deckCount}
-                status="Remaining"
-              />
-              <PileDisplay
-                icon={<Archive size={19} />}
-                label="Discard"
-                count={match.player.discardCount}
-                status={match.player.discardCount === 0 ? "Empty" : "In pile"}
-              />
-            </section>
-          </div>
-          <aside className="log" aria-label="Match log">
-            {notice ? <p className="notice">{notice}</p> : null}
-            {canPassSoloPriority ? <p>Play a response or pass priority.</p> : null}
-            {match.log.map((entry, index) => (
-              <p key={`${entry}-${index}`}>{entry}</p>
-            ))}
-          </aside>
-        </section>
-      </section>
-      {modalUnit ? (
-        <UnitCardModal
-          unit={modalUnit}
-          unitVisualIdentity={modalUnitVisualIdentity ?? visualCatalog.unit(modalUnit)}
-          onClose={() => setUnitModalPieceId(null)}
-        />
-      ) : null}
-      {unitContextMenu && contextMenuUnit ? (
-        <UnitContextMenuView
-          menu={unitContextMenu}
-          unit={contextMenuUnit}
-          onClose={() => setUnitContextMenu(null)}
-          onOpenCardInfo={() => {
-            setUnitModalPieceId(contextMenuUnit.id);
-            setUnitContextMenu(null);
-          }}
-          canActivateItems={
-            ((match.actionStack.length === 0 && match.activeSide === viewerSide) ||
-              (match.actionStack.length > 0 && match.prioritySide === viewerSide)) &&
-            contextMenuUnit.side === viewerSide
-          }
-          onActivateItem={(itemId) => handleActivateUnitItem(contextMenuUnit, itemId)}
-          building={buildingAt(match, contextMenuUnit.position)}
-          canActivateBuilding={
-            match.actionStack.length === 0 &&
-            match.activeSide === viewerSide &&
-            contextMenuUnit.side === viewerSide
-          }
-          onActivateBuilding={handleActivateUnitBuilding}
-        />
-      ) : null}
-      {match.phase === "matchOver" ? (
-        <MatchEndOverlay
-          winner={match.winner}
-          viewerSide={viewerSide}
-          onOpenSummary={() => onNavigate(matchId === BROWSER_MATCH_ID ? "/workshop" : `/matches/${matchId}/summary`)}
-          actionLabel={matchId === BROWSER_MATCH_ID ? "Back to workshop" : "Match Summary"}
-        />
-      ) : null}
-    </main>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={() => void handleCreateSeparateMatch()}
+            disabled={busy}
+            title="New match"
+          >
+            <RotateCcw size={18} />
+          </button>
+        </>
+      }
+      phaseIcon={<Activity size={16} />}
+      waitingLabel="AI thinking"
+      logNotices={
+        <>
+          {notice ? <p className="notice">{notice}</p> : null}
+          {canPassSoloPriority ? <p>Play a response or pass priority.</p> : null}
+        </>
+      }
+      onOpenSummary={() => onNavigate(isBrowserMatch ? "/workshop" : `/matches/${matchId}/summary`)}
+      summaryLabel={isBrowserMatch ? "Back to workshop" : "Match Summary"}
+    />
   );
 }
 
@@ -672,18 +378,5 @@ function soloActionRequest(matchId: string, action: MatchActionRequest) {
       return passPriority(matchId);
     case "advanceAi":
       return advanceAi(matchId);
-  }
-}
-
-function phaseLabelFor(phase: MatchState["phase"]) {
-  switch (phase) {
-    case "movement":
-      return "Movement Phase";
-    case "attack":
-      return "Attack Phase";
-    case "cardPlay":
-      return "Card Play";
-    case "matchOver":
-      return "Match over";
   }
 }

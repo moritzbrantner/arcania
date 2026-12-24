@@ -1,0 +1,488 @@
+@media (max-width: 900px) {
+  .app-shell {
+    padding: 14px;
+  }
+
+  .match-app-shell {
+    --match-overlay-inset: 14px;
+    --match-chrome-top: 10px;
+    --match-chrome-safe-top: 204px;
+    --match-action-top: var(--match-chrome-safe-top);
+    --match-checklist-top: calc(var(--match-action-top) + 50px);
+    --match-ux-top: calc(var(--match-checklist-top) + 54px);
+    --match-hud-top: calc(var(--match-checklist-top) + 108px);
+    --match-hand-bottom: 14px;
+    --match-player-bottom: calc(var(--match-hand-bottom) + var(--match-hand-safe-height) + 12px);
+    --match-hand-safe-height: 278px;
+    padding: 0;
+  }
+
+  .match-app-shell.match-chrome-minimized {
+    --match-action-top: 14px;
+    --match-checklist-top: 64px;
+    --match-ux-top: 116px;
+    --match-hud-top: 178px;
+  }
+
+  .top-bar,
+  .score-row,
+  .hand-and-log,
+  .picker-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .top-nav {
+    grid-template-columns: 1fr;
+  }
+
+  .top-nav-links {
+    justify-content: start;
+  }
+
+  .dashboard-hero,
+  .dashboard-featured,
+  .dashboard-match-row {
+    align-items: stretch;
+    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+
+  .dashboard-featured-copy,
+  .dashboard-featured-deck-status,
+  .dashboard-featured-deck-empty {
+    min-height: 0;
+  }
+
+  .dashboard-hero-stat-strip,
+  .dashboard-featured-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-featured-model .hero-preview-3d {
+    height: 204px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-stat-grid,
+  .reward-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .match-summary-actions {
+    justify-content: flex-start;
+  }
+
+  .dashboard-hero-actions,
+  .dashboard-match-actions {
+    justify-content: flex-start;
+  }
+
+  .tutorial-objective-panel {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .tutorial-objective-actions,
+  .tutorial-overlay-actions {
+    justify-content: flex-start;
+  }
+
+  .account-actions {
+    justify-content: space-between;
+  }
+
+  .account-actions > span {
+    max-width: calc(100vw - 100px);
+  }
+
+  .match-chrome {
+    top: 10px;
+    right: 10px;
+    left: 10px;
+  }
+
+  .match-chrome .actions {
+    flex-wrap: wrap;
+  }
+
+  .match-action-dock {
+    top: var(--match-action-top);
+    right: var(--match-overlay-inset);
+    max-width: calc(100vw - 28px);
+  }
+
+  .match-chrome-minimized .match-action-dock {
+    top: var(--match-overlay-inset);
+  }
+
+  .turn-checklist {
+    top: var(--match-checklist-top);
+    right: var(--match-overlay-inset);
+    left: var(--match-overlay-inset);
+    max-width: calc(100vw - 28px);
+  }
+
+  .match-chrome-minimized .turn-checklist {
+    top: 64px;
+    left: var(--match-overlay-inset);
+  }
+
+  .match-ux-dock {
+    top: var(--match-ux-top);
+    right: var(--match-overlay-inset);
+    left: var(--match-overlay-inset);
+    width: auto;
+  }
+
+  .match-chrome-minimized .match-ux-dock {
+    top: 116px;
+  }
+
+  .match-chrome-restore {
+    top: 14px;
+    left: 14px;
+  }
+
+  .deck-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .deck-recipe-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .deck-recipe-scroll {
+    grid-auto-columns: minmax(168px, 78vw);
+  }
+
+  .loadout-carousel {
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+    gap: 8px;
+  }
+
+  .carousel-arrow {
+    width: 40px;
+    height: 40px;
+  }
+
+  .carousel-track {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .loadout-peek {
+    display: none;
+  }
+
+  .loadout-carousel .loadout-card {
+    min-height: 342px;
+  }
+
+  .deck-catalog-sidebar,
+  .deck-details-panel {
+    position: static;
+  }
+
+  .deck-catalog-list {
+    max-height: min(440px, 58svh);
+  }
+
+  .deck-filter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  h1 {
+    font-size: 2.4rem;
+  }
+
+  .score-row {
+    gap: 8px;
+  }
+
+  .board {
+    justify-items: start;
+    padding: 0;
+  }
+
+  .board-3d-shell,
+  .board-3d-fallback {
+    width: 100vw;
+    min-width: 0;
+    height: 100svh;
+    min-height: 100svh;
+  }
+
+  .battlefield-hud-player {
+    bottom: var(--match-player-bottom);
+    left: var(--match-overlay-inset);
+  }
+
+  .battlefield-hud-opponent {
+    top: var(--match-hud-top);
+    right: var(--match-overlay-inset);
+  }
+
+  .battlefield-hud-hand {
+    top: var(--match-hud-top);
+    left: var(--match-overlay-inset);
+  }
+
+  .battlefield-hud-phase {
+    top: var(--match-hud-top);
+  }
+
+  .targeting-stack-overlay {
+    top: 184px;
+    right: 18px;
+    left: 18px;
+    width: auto;
+    max-height: 132px;
+  }
+
+  .targeting-stack-overlay ol {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    max-height: 82px;
+  }
+
+  .battlefield-hud-opponent .player-badge,
+  .battlefield-hud-player .player-badge {
+    flex-wrap: wrap;
+    max-width: min(360px, calc(100vw - 28px));
+    min-height: 0;
+    padding: 9px 12px;
+  }
+
+  .player-zone {
+    width: 100%;
+  }
+
+  .hand {
+    width: 100%;
+    padding-left: 58px;
+  }
+
+  .hand-overlay {
+    bottom: var(--match-hand-bottom);
+    right: var(--match-overlay-inset);
+    width: calc(100vw - 28px);
+  }
+
+  .log {
+    width: 100%;
+  }
+
+  .catalog-controls,
+  .catalog-content,
+  .replay-inspector {
+    grid-template-columns: 1fr;
+  }
+
+  .match-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scenario-row {
+    grid-template-columns: 1fr;
+    justify-items: start;
+  }
+
+  .profile-editor,
+  .avatar-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .match-row-actions {
+    grid-column: 1 / -1;
+    justify-content: start;
+  }
+
+  .segmented-filter,
+  .segmented-filter div {
+    min-width: 0;
+  }
+
+  .segmented-filter div {
+    grid-auto-flow: initial;
+    grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+  }
+
+  .segmented-filter button {
+    padding: 0 6px;
+  }
+
+  .catalog-detail {
+    position: static;
+  }
+
+  .unit-modal {
+    grid-template-columns: 1fr;
+    width: min(430px, 100%);
+  }
+
+  .unit-modal > img,
+  .unit-modal-art-placeholder {
+    height: 220px;
+    min-height: 220px;
+  }
+}
+
+@media (max-width: 520px) {
+  .match-app-shell {
+    --match-chrome-safe-top: 232px;
+    --match-action-top: var(--match-chrome-safe-top);
+    --match-checklist-top: calc(var(--match-action-top) + 48px);
+    --match-ux-top: calc(var(--match-checklist-top) + 54px);
+    --match-hud-top: calc(var(--match-checklist-top) + 52px);
+    --match-hand-safe-height: 218px;
+    --match-player-bottom: calc(var(--match-hand-bottom) + var(--match-hand-safe-height) + 12px);
+  }
+
+  .match-app-shell.match-chrome-minimized {
+    --match-action-top: 14px;
+    --match-checklist-top: 64px;
+    --match-ux-top: 116px;
+    --match-hud-top: 178px;
+  }
+
+  .match-end-panel {
+    padding: 18px;
+  }
+
+  .match-summary-result-title {
+    grid-template-columns: 1fr;
+  }
+
+  .match-summary-actions > button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .match-action-dock {
+    top: var(--match-action-top);
+  }
+
+  .match-chrome-minimized .match-action-dock {
+    top: 14px;
+  }
+
+  .match-action-dock .primary-button {
+    min-height: 38px;
+    padding: 0 12px;
+  }
+
+  .turn-checklist {
+    top: var(--match-checklist-top);
+  }
+
+  .match-ux-dock {
+    top: var(--match-ux-top);
+  }
+
+  .board-3d-shell,
+  .board-3d-fallback {
+    width: 100vw;
+    min-width: 0;
+    height: 100svh;
+    min-height: 100svh;
+  }
+
+  .battlefield-hud-opponent {
+    top: calc(var(--match-hud-top) + 76px);
+    right: 12px;
+    left: auto;
+    max-width: calc((100vw - 36px) / 2);
+  }
+
+  .battlefield-hud-opponent .player-badge {
+    justify-content: space-between;
+    width: auto;
+    max-width: calc((100vw - 36px) / 2);
+  }
+
+  .battlefield-hud-phase {
+    top: var(--match-hud-top);
+    right: 12px;
+    left: auto;
+    transform: none;
+  }
+
+  .targeting-stack-overlay {
+    top: 258px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+
+  .battlefield-hud-player {
+    top: calc(var(--match-hud-top) + 76px);
+    right: auto;
+    bottom: auto;
+    left: 12px;
+    max-width: calc((100vw - 36px) / 2);
+  }
+
+  .battlefield-hud-player .player-badge {
+    width: auto;
+    max-width: calc((100vw - 36px) / 2);
+  }
+
+  .opponent-hand-display {
+    width: min(178px, calc(100vw - 24px));
+  }
+
+  .pile-row {
+    grid-template-columns: 1fr;
+  }
+
+  .hand {
+    padding: 10px;
+  }
+
+  .card-button {
+    flex-basis: 140px;
+    margin-left: -44px;
+    min-height: 184px;
+  }
+
+  .match-ux-panel {
+    max-height: 138px;
+    overflow: auto;
+  }
+
+  .card-button-art {
+    height: 54px;
+  }
+
+  .open-match-form div {
+    grid-template-columns: 1fr;
+  }
+
+  .catalog-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .match-row,
+  .replay-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .match-row-actions {
+    flex-wrap: wrap;
+  }
+
+  .catalog-card {
+    min-height: 0;
+    grid-template-rows: 128px 1fr;
+  }
+
+  .catalog-card img {
+    height: 128px;
+  }
+
+  .catalog-detail > img {
+    height: 210px;
+  }
+}
