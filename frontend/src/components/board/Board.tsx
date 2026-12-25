@@ -34,6 +34,7 @@ export function Board({
   selectedCard,
   selectedPiece,
   focusedCoord,
+  heroAppearances,
   disabled,
   readOnly = false,
   onTileClick,
@@ -156,6 +157,7 @@ export function Board({
           surface={surface}
           animation={visibleAnimation}
           visualCatalog={visualCatalog}
+          heroAppearances={heroAppearances}
           onTileClick={onTileClick}
           onTileDrop={onTileDrop}
           onTileContextMenu={(tile, event) => {

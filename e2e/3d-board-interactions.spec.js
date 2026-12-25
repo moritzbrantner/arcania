@@ -559,6 +559,52 @@ test("keeps reduced-motion first-time visitors on the 2D board", async ({ page }
   await expect(page.locator(".piece-token[class*='piece-anim-']")).toHaveCount(0);
 });
 
+for (const { motion, moves } of [
+  { motion: "no-preference", moves: true },
+  { motion: "reduce", moves: false },
+]) {
+  test(`${moves ? "moves" : "holds still"} the idle 3D board with reduced motion "${motion}"`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await useStoredBoardVisualMode(page, "3d");
+    const match = playableMatch({
+      playerHero: { q: 0, r: 1 },
+      opponentHero: { q: 1, r: 1 },
+    });
+    match.board.buildings = [
+      {
+        id: "e2e-watchtower",
+        templateId: "watchtower",
+        name: "Watchtower",
+        position: { q: 0, r: 0 },
+        effect: { type: "activatedDamageLine", range: 2, amount: 2 },
+        activatedThisTurn: false,
+      },
+    ];
+    await mockMatchApi(page, async () => matchResponse(match), () => match);
+
+    await page.goto(`/match/${MATCH_ID}`);
+    await expect.poll(() => hasReady3dCanvas(page)).toBe(true);
+    // The entry animation of the pieces must be over before a still board can be told from a moving one.
+    await page.waitForTimeout(1500);
+
+    const distinctFrames = await page.locator("canvas[data-board-canvas='3d']").evaluate(async (canvas) => {
+      const frames = new Set();
+      for (let sample = 0; sample < 4; sample += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        frames.add(canvas.toDataURL());
+      }
+      return frames.size;
+    });
+
+    if (moves) {
+      expect(distinctFrames).toBeGreaterThan(1);
+    } else {
+      expect(distinctFrames).toBe(1);
+    }
+  });
+}
+
 test("uses procedural hero miniatures without an asset failure notice", async ({ page }) => {
   await useStoredBoardVisualMode(page, "3d");
   const match = playableMatch({
