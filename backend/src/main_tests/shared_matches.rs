@@ -647,13 +647,13 @@ async fn four_shared_seat_views_project_only_the_viewers_commands() {
             }
         }
         let snapshot = serde_json::to_value(crate::http_types::SharedServerMessage::Snapshot {
-            payload: shared.clone().into(),
+            payload: SharedMatchResponse::new(shared.clone(), Vec::new()),
         })
         .unwrap();
         let accepted =
             serde_json::to_value(crate::http_types::SharedServerMessage::ActionAccepted {
                 request_id: "projection-contract".into(),
-                payload: shared.into(),
+                payload: SharedMatchResponse::new(shared, Vec::new()),
             })
             .unwrap();
         assert_eq!(

@@ -474,17 +474,6 @@ impl From<CreatedAuthSession> for AuthSessionResponse {
     }
 }
 
-impl From<StoredMatch> for MatchResponse {
-    fn from(stored_match: StoredMatch) -> Self {
-        Self {
-            match_id: stored_match.id,
-            match_state: stored_match.state,
-            hero_appearances: Vec::new(),
-            replay_frames: Vec::new(),
-        }
-    }
-}
-
 #[cfg(debug_assertions)]
 impl From<match_session::scenarios::MatchScenarioDefinition> for MatchScenarioSummary {
     fn from(scenario: match_session::scenarios::MatchScenarioDefinition) -> Self {
@@ -498,14 +487,16 @@ impl From<match_session::scenarios::MatchScenarioDefinition> for MatchScenarioSu
 }
 
 impl MatchResponse {
-    pub(crate) fn from_stored_with_replay_frames(
+    /// Built by `hero_appearances::solo_match_response`, which looks up the appearances.
+    pub(crate) fn new(
         stored_match: StoredMatch,
-        replay_frames: Vec<RecordedReplayFrame>,
+        hero_appearances: Vec<HeroAppearanceAssignment>,
+        replay_frames: &[RecordedReplayFrame],
     ) -> Self {
         Self {
             match_id: stored_match.id,
             match_state: stored_match.state,
-            hero_appearances: Vec::new(),
+            hero_appearances,
             replay_frames: replay_frames
                 .iter()
                 .enumerate()
@@ -560,8 +551,12 @@ impl From<CreatedSharedMatch> for CreateSharedMatchResponse {
     }
 }
 
-impl From<StoredSharedMatch> for SharedMatchResponse {
-    fn from(shared: StoredSharedMatch) -> Self {
+impl SharedMatchResponse {
+    /// Built by `hero_appearances::shared_match_response`, which looks up the appearances.
+    pub(crate) fn new(
+        shared: StoredSharedMatch,
+        hero_appearances: Vec<HeroAppearanceAssignment>,
+    ) -> Self {
         let active_side = shared.state.as_ref().and_then(|state| {
             if state.phase == match_session::Phase::MatchOver {
                 None
@@ -629,7 +624,7 @@ impl From<StoredSharedMatch> for SharedMatchResponse {
             active_side,
             opponent_connected,
             can_claim_forfeit_at,
-            hero_appearances: Vec::new(),
+            hero_appearances,
             match_state,
         }
     }
