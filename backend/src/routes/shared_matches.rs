@@ -1,6 +1,7 @@
 use super::failure::ApiResult;
 use crate::app_state::SharedState;
 use crate::auth_context::optional_profile_from_headers;
+use crate::hero_appearances::shared_match_response;
 use crate::http_types::{
     CreateMatchRequest, CreateSharedMatchResponse, JoinSharedMatchRequest,
     SharedMatchFormatRequest, SharedMatchResponse,
@@ -44,8 +45,11 @@ async fn load_shared_match(
     State(state): State<SharedState>,
     Path((match_id, seat_token)): Path<(String, String)>,
 ) -> ApiResult<SharedMatchResponse> {
-    let shared = SharedMatchLifecycle::new(state).open_seat(&match_id, &seat_token)?;
-    Ok(Json(shared.into()))
+    let shared = SharedMatchLifecycle::new(state.clone()).open_seat(&match_id, &seat_token)?;
+    Ok(Json(shared_match_response(
+        &mut state.lock_store(),
+        shared,
+    )?))
 }
 
 async fn join_shared_match(
@@ -55,7 +59,7 @@ async fn join_shared_match(
     Json(request): Json<JoinSharedMatchRequest>,
 ) -> ApiResult<SharedMatchResponse> {
     let profile = optional_profile_from_headers(&state, &headers)?;
-    let shared = SharedMatchLifecycle::new(state).join(SharedSeatJoin {
+    let shared = SharedMatchLifecycle::new(state.clone()).join(SharedSeatJoin {
         match_id: &match_id,
         seat_token: &seat_token,
         user_id: profile.map(|profile| profile.id),
@@ -64,5 +68,8 @@ async fn join_shared_match(
         legacy_deck_id: request.deck_recipe_id,
         requested_rune_ids: request.rune_ids,
     })?;
-    Ok(Json(shared.into()))
+    Ok(Json(shared_match_response(
+        &mut state.lock_store(),
+        shared,
+    )?))
 }

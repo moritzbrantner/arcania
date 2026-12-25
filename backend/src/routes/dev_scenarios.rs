@@ -1,5 +1,6 @@
 use super::failure::{ApiFailure, ApiResult};
 use crate::app_state::SharedState;
+use crate::hero_appearances::solo_match_response;
 use crate::http_types::{MatchResponse, MatchScenarioListResponse, MatchScenarioSummary};
 use crate::match_session::scenarios::{build_match_scenario, match_scenarios};
 use axum::extract::{Path, State};
@@ -34,8 +35,7 @@ async fn create_match_scenario(
             format!("Match scenario {scenario_id} was not found"),
         )
     })?;
-    let created = state
-        .lock_store()
-        .create_scenario_match(&scenario_id, match_state)?;
-    Ok(Json(created.into()))
+    let mut store = state.lock_store();
+    let created = store.create_scenario_match(&scenario_id, match_state)?;
+    Ok(Json(solo_match_response(&mut store, created, None, &[])?))
 }

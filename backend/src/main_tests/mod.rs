@@ -131,6 +131,7 @@ mod card_scenarios;
 mod card_transfers;
 mod card_workshop;
 mod decks;
+mod hero_appearances;
 mod loadout_resolution;
 mod matches;
 mod preferences;

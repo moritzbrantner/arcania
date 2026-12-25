@@ -25,7 +25,7 @@ A request passes through these layers:
 
 1. `routes/<area>.rs` declares the paths of one area and holds their handlers. `create_app` in `routes/mod.rs` merges them. It also still holds the Card Workshop handlers and the seat WebSocket.
 2. Handlers return `ApiResult`. `routes/failure.rs` and `http_errors.rs` turn module errors into responses, so a handler uses `?` and writes no error response for them.
-3. `match_commands`, `shared_match_lifecycle`, `match_access`, `replay_reads` and `loadout_resolution` hold the application rules: who may do what, and in which order things are stored.
+3. `match_commands`, `shared_match_lifecycle`, `match_access`, `replay_reads` and `loadout_resolution` hold the application rules: who may do what, and in which order things are stored. `hero_appearances` adds to a match response which appearance each Hero shows (ADR 0021).
 4. `match_store`, `identity`, `deck_library`, `preferences`, `progression` and `card_workshop` own their SQLite tables. They share `sqlite_schema.rs` for migrations and `stored_values.rs` for the names of domain values in columns.
 
 `AppState::lock_store` hands out the one database connection. Slow work, such as password hashing and self-play, runs without the lock.

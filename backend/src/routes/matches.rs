@@ -1,6 +1,7 @@
 use super::failure::{ApiFailure, ApiResult};
 use crate::app_state::SharedState;
 use crate::auth_context::{optional_profile_from_headers, required_profile_from_headers};
+use crate::hero_appearances::solo_match_response;
 use crate::http_errors::{match_command_error_response, match_not_found_response};
 use crate::http_types::{CreateMatchRequest, MatchArchiveResponse, MatchResponse, MatchSummary};
 use crate::loadout_resolution::{SoloMatchLoadoutRequest, resolve_solo_match_loadouts};
@@ -92,7 +93,13 @@ async fn create_match(
         loadouts.player.deck_recipe.name,
         profile.as_ref().map(|profile| profile.id),
     )?;
-    Ok(Json(created.into()))
+    let owner_user_id = profile.map(|profile| profile.id);
+    Ok(Json(solo_match_response(
+        &mut store,
+        created,
+        owner_user_id,
+        &[],
+    )?))
 }
 
 async fn load_match(
@@ -101,7 +108,7 @@ async fn load_match(
     Path(match_id): Path<String>,
 ) -> ApiResult<MatchResponse> {
     let profile = optional_profile_from_headers(&state, &headers)?;
-    let store = state.lock_store();
+    let mut store = state.lock_store();
     let loaded = store
         .load_match(&match_id)?
         .ok_or_else(|| match_not_found_response(&match_id))?;
@@ -109,7 +116,13 @@ async fn load_match(
     if !MatchAccess::new(&store).can_load_match(&actor, &match_id) {
         return Err(match_not_found_response(&match_id).into());
     }
-    Ok(Json(loaded.into()))
+    let owner_user_id = store.solo_match_owner_user_id(&match_id)?.flatten();
+    Ok(Json(solo_match_response(
+        &mut store,
+        loaded,
+        owner_user_id,
+        &[],
+    )?))
 }
 
 async fn apply_match_action(
@@ -120,11 +133,15 @@ async fn apply_match_action(
 ) -> ApiResult<MatchResponse> {
     let profile = optional_profile_from_headers(&state, &headers)?;
     let actor = Actor::from(profile.as_ref());
-    let applied = MatchCommands::new(&mut state.lock_store())
+    let mut store = state.lock_store();
+    let applied = MatchCommands::new(&mut store)
         .apply_solo_action(actor, &match_id, request)
         .map_err(|error| match_command_error_response(error, &match_id))?;
-    Ok(Json(MatchResponse::from_stored_with_replay_frames(
+    let owner_user_id = store.solo_match_owner_user_id(&match_id)?.flatten();
+    Ok(Json(solo_match_response(
+        &mut store,
         applied.stored_match,
-        applied.replay_frames,
-    )))
+        owner_user_id,
+        &applied.replay_frames,
+    )?))
 }

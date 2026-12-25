@@ -14,6 +14,7 @@ use std::time::Duration;
 use game_server::{SessionError, SessionLease};
 
 use crate::app_state::SharedState;
+use crate::hero_appearances::shared_match_response;
 use crate::http_types::{
     DeckChoiceRequest, SharedClientMessage, SharedMatchResponse, SharedServerMessage,
 };
@@ -192,14 +193,13 @@ impl SharedSeatConnection {
 
     /// The seat's side-specific snapshot.
     pub(crate) fn snapshot(&self) -> Option<SharedServerMessage> {
-        let shared = self
-            .state
-            .lock_store()
+        let mut store = self.state.lock_store();
+        let shared = store
             .load_shared_match_for_seat(&self.match_id, &self.seat_token)
             .ok()
             .flatten()?;
         Some(SharedServerMessage::Snapshot {
-            payload: SharedMatchResponse::from(shared),
+            payload: shared_match_response(&mut store, shared).ok()?,
         })
     }
 
@@ -295,20 +295,20 @@ impl SharedSeatConnection {
 
     fn apply_action(&self, action: MatchActionRequest) -> Result<SharedMatchResponse, String> {
         let mut store = self.state.lock_store();
-        MatchCommands::new(&mut store)
+        let applied = MatchCommands::new(&mut store)
             .apply_shared_seat_action(&self.match_id, &self.seat_token, action)
-            .map(|applied| SharedMatchResponse::from(applied.shared_match))
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        shared_match_response(&mut store, applied.shared_match).map_err(|error| error.to_string())
     }
 
     /// The forfeit claim: allowed once every opposing seat has been disconnected for the
     /// claim delay (policy in `MatchCommands::claim_shared_forfeit`).
     fn claim_forfeit(&self, now: i64) -> Result<SharedMatchResponse, String> {
         let mut store = self.state.lock_store();
-        MatchCommands::new(&mut store)
+        let applied = MatchCommands::new(&mut store)
             .claim_shared_forfeit(&self.match_id, &self.seat_token, now)
-            .map(|applied| SharedMatchResponse::from(applied.shared_match))
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        shared_match_response(&mut store, applied.shared_match).map_err(|error| error.to_string())
     }
 
     fn while_current<T>(&self, action: impl FnOnce() -> T) -> Option<T> {
