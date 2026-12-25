@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group } from "three";
 import type { BoardSurfaceBuildingDecor } from "../buildingVisuals";
+import { idleMotionReduced } from "./motion";
 
 export function BuildingMesh({ decor }: { decor: BoardSurfaceBuildingDecor }) {
   const groupRef = useRef<Group>(null);
@@ -10,7 +11,7 @@ export function BuildingMesh({ decor }: { decor: BoardSurfaceBuildingDecor }) {
 
   useFrame(({ clock }) => {
     const group = groupRef.current;
-    if (!group || browserPrefersReducedMotion()) {
+    if (!group || idleMotionReduced()) {
       return;
     }
 
@@ -220,15 +221,4 @@ function buildingPalette(decor: BoardSurfaceBuildingDecor): BuildingPalette {
         occupied,
       };
   }
-}
-
-function browserPrefersReducedMotion() {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-
-  return (
-    document.documentElement.dataset.motion === "reduced" ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
 }

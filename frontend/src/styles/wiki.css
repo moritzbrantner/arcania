@@ -78,7 +78,7 @@
 }
 
 .wiki-topic-card strong {
-  color: #ffe49a;
+  color: var(--text-accent);
   font-size: 1.06rem;
 }
 
@@ -125,7 +125,7 @@
 .wiki-topic-nav button:not(.secondary-link):hover,
 .wiki-topic-nav button:not(.secondary-link):focus-visible,
 .wiki-topic-nav button.active {
-  color: #ffe49a;
+  color: var(--text-accent);
   background: rgba(217, 184, 79, 0.12);
   outline: none;
 }
@@ -340,7 +340,7 @@
 
 .wiki-scene-callouts dd {
   margin: 0;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-weight: 950;
   overflow-wrap: anywhere;
 }

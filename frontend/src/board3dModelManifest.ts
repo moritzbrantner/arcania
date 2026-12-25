@@ -286,6 +286,10 @@ export const BOARD_HERO_APPEARANCE_RECIPES: Record<string, ProceduralMiniatureRe
   "builder-runeforge": heroAppearance("builder", "builder-runeforge", "hammer", "mastery", "#c49b54", "#2f3b3f", "#9ee8d4"),
 };
 
+/**
+ * Pilot models for the Hero preview only. On the Board they would hide the side colour and the
+ * selection ring, and the current files are flat reliefs lying on their side.
+ */
 export const BOARD_HERO_APPEARANCE_MODEL_ASSETS: Partial<Record<HeroAppearanceId, BoardModelAssetEntry>> = {
   "runekeeper-base": {
     kind: "gltf",
@@ -311,19 +315,12 @@ function resolveHeroVisualEntry(
 ): BoardPieceVisualEntry | undefined {
   const requested = appearanceId ? BOARD_HERO_APPEARANCE_RECIPES[appearanceId] : null;
   if (requested?.heroAppearance?.heroType === heroType) {
-    return {
-      modelAsset: BOARD_HERO_APPEARANCE_MODEL_ASSETS[appearanceId ?? ""],
-      procedural: requested,
-    };
+    return { procedural: requested };
   }
 
-  const baseAppearanceId = `${heroType}-base`;
-  const base = BOARD_HERO_APPEARANCE_RECIPES[baseAppearanceId];
+  const base = BOARD_HERO_APPEARANCE_RECIPES[`${heroType}-base`];
   if (base) {
-    return {
-      modelAsset: BOARD_HERO_APPEARANCE_MODEL_ASSETS[baseAppearanceId],
-      procedural: base,
-    };
+    return { procedural: base };
   }
 
   return manifest.heroes[heroType];

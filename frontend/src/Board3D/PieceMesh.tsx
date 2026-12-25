@@ -10,6 +10,7 @@ import { axialToBoardPosition } from "../boardRenderer";
 import type { MatchVisualCatalog } from "../matchVisualIdentity";
 import type { HexCoord } from "../types";
 import { LoadableModelPiece } from "./LoadableModelPiece";
+import { idleMotionReduced } from "./motion";
 import { ProceduralMiniature } from "./ProceduralMiniature";
 import type { Board3DPiece, Board3DTileInteraction } from "./types";
 
@@ -125,7 +126,7 @@ function AnimatedPieceGroup({
     groupRef.current?.scale?.setScalar(animation?.kind === "summon" ? 0.35 : 1);
   }, [animation, from, target]);
 
-  useFrame(() => {
+  useFrame(({ clock }) => {
     const group = groupRef.current;
     if (!group || !group.position || !group.scale) {
       return;
@@ -151,8 +152,8 @@ function AnimatedPieceGroup({
     } else if (animation?.kind === "heal" || animation?.kind === "buff") {
       group.position.y = target.y + Math.sin(progress * Math.PI) * 0.16;
       group.scale.setScalar(1 + Math.sin(progress * Math.PI) * 0.07);
-    } else if (piece.pieceType === "hero" && !browserPrefersReducedMotion()) {
-      const idle = elapsed / 1000;
+    } else if (piece.pieceType === "hero" && !idleMotionReduced()) {
+      const idle = clock.elapsedTime;
       group.position.y = target.y + Math.sin(idle * 1.9) * 0.035;
       group.rotation.y = Math.sin(idle * 1.2) * 0.035;
       group.scale.setScalar(1 + Math.sin(idle * 1.7) * 0.018);
@@ -168,12 +169,3 @@ function AnimatedPieceGroup({
     </group>
   );
 }
-
-function browserPrefersReducedMotion() {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
-  }
-
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-

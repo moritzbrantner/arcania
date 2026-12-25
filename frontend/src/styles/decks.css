@@ -58,7 +58,7 @@
 }
 
 .public-owner strong {
-  color: #fffaf0;
+  color: var(--text-strong);
   overflow-wrap: anywhere;
 }
 
@@ -77,7 +77,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
-  color: #fffaf0;
+  color: var(--text-strong);
   cursor: pointer;
 }
 
@@ -165,7 +165,7 @@
   justify-content: center;
   border: 1px solid var(--line);
   border-radius: 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: var(--panel-strong);
   font-size: 0.84rem;
   font-weight: 900;
@@ -178,6 +178,10 @@
   border-radius: 8px;
   padding: 12px;
   background: rgba(16, 19, 18, 0.34);
+}
+
+:root[data-theme="light"] .deck-config-panel {
+  background: var(--panel);
 }
 
 .setup-deck-selectors {
@@ -204,7 +208,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
-  color: #fffaf0;
+  color: var(--text-strong);
   padding: 0 12px;
   font: inherit;
 }
@@ -254,7 +258,7 @@
 }
 
 .setup-rune-selector strong {
-  color: #fffaf0;
+  color: var(--text-strong);
 }
 
 .deck-editor {
@@ -347,7 +351,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel);
-  color: #fffaf0;
+  color: var(--text-strong);
   padding: 0 9px;
   font: inherit;
 }
@@ -450,7 +454,7 @@
   height: 28px;
   border: 1px solid rgba(247, 243, 234, 0.18);
   border-radius: 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(16, 19, 18, 0.78);
   font-size: 0.82rem;
   font-weight: 900;
@@ -497,7 +501,7 @@
 
 .picked-card-readonly-count {
   align-self: end;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-weight: 900;
   text-transform: uppercase;
 }
@@ -565,7 +569,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--panel-strong);
-  color: #fffaf0;
+  color: var(--text-strong);
   cursor: pointer;
 }
 
@@ -615,7 +619,7 @@
 }
 
 .detail-stat strong {
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 0.96rem;
 }
 
@@ -641,7 +645,7 @@
 
 .selected-card-kind {
   margin-top: -2px;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-weight: 800;
 }
 
@@ -689,7 +693,7 @@
 
 .copy-count {
   align-self: end;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 0.78rem;
   font-weight: 900;
   text-transform: uppercase;
@@ -744,7 +748,7 @@
 }
 
 .detail-stat strong {
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 1.05rem;
 }
 

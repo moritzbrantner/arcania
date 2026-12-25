@@ -7,6 +7,11 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tower::ServiceExt;
 
+/// The API as it runs without `RUNE_LANES_ALLOWED_ORIGINS`.
+fn create_app(store: SqliteMatchStore) -> Router {
+    crate::routes::create_app(store, &Default::default())
+}
+
 fn test_db_path(name: &str) -> PathBuf {
     let mut path = env::temp_dir();
     path.push(format!(
@@ -134,6 +139,7 @@ mod decks;
 mod hero_appearances;
 mod loadout_resolution;
 mod matches;
+mod origins;
 mod preferences;
 mod profile;
 mod scenarios;

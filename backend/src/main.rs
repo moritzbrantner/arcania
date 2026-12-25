@@ -20,7 +20,8 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let config = ServerConfig::from_environment()?;
     let store = SqliteMatchStore::new(&config.database_path)
         .map_err(|error| format!("match database {:?}: {error}", config.database_path))?;
-    let app = create_app(store).fallback_service(frontend_files(&config.frontend_dir));
+    let app = create_app(store, &config.allowed_origins)
+        .fallback_service(frontend_files(&config.frontend_dir));
     let listener = tokio::net::TcpListener::bind(config.listen)
         .await
         .map_err(|error| format!("cannot listen on {}: {error}", config.listen))?;
