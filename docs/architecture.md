@@ -30,7 +30,7 @@ A request passes through these layers:
 
 `AppState::lock_store` hands out the one database connection. Slow work, such as password hashing and self-play, runs without the lock.
 
-`config.rs` reads all server settings once at startup.
+`config.rs` reads all server settings once at startup. `allowed_origins.rs` decides which websites may call the API, for HTTP and WebSockets alike.
 
 Event streams are authoritative for matches. The snapshot and archive rows are derived from them. A match stored before event sourcing gets its stream from its last snapshot the first time it is loaded.
 

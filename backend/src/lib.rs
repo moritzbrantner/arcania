@@ -3,6 +3,7 @@
     reason = "AI lab rule-preset overrides predate this core extraction and are behaviorally unrelated to it"
 )]
 pub mod ai_lab;
+pub mod allowed_origins;
 pub mod config;
 pub mod match_store;
 pub mod routes;
@@ -41,8 +42,6 @@ use axum::Router;
 use match_session::Side;
 #[cfg(test)]
 use match_store::SqliteMatchStore;
-#[cfg(test)]
-use routes::create_app;
 
 #[cfg(test)]
 mod event_store_migration_tests;
