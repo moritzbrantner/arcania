@@ -36,7 +36,6 @@ type Engine = {
 const SETUP_KEY = "rune-lanes.workshop.v1";
 const MATCH_KEY = "rune-lanes.browser-match.v1";
 export const BROWSER_MATCH_ID = "browser-solo";
-export const pagesMode = import.meta.env.VITE_BROWSER_ONLY === "1";
 let enginePromise: Promise<Engine> | undefined;
 let match: BrowserMatch | undefined;
 

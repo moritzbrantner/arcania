@@ -1,5 +1,4 @@
 import { WorkshopPage } from "./browser/WorkshopPage";
-import { pagesMode } from "./browser/engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { loadCurrentAccount, logoutAccount } from "./api";
 import type { AuthSessionResponse } from "./types";
@@ -47,7 +46,7 @@ import { WikiPage } from "./pages/WikiPage";
 export function App() {
   const [path, setPath] = useState(() => currentRoutePath());
   const [authState, setAuthState] = useState<AuthState>(() =>
-    !pagesMode && getAuthToken() ? { status: "loading" } : { status: "signedOut" },
+    getAuthToken() ? { status: "loading" } : { status: "signedOut" },
   );
 
   // A page with state that leaving would discard (Card Workshop edits) registers a guard; back/forward
@@ -71,7 +70,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (pagesMode || !getAuthToken()) {
+    if (!getAuthToken()) {
       setAuthState({ status: "signedOut" });
       return;
     }
@@ -162,7 +161,7 @@ export function App() {
     return <CardDraftsPage key={currentUser.id} currentUser={currentUser} search={searchParams.toString()} onNavigate={navigate} onNavigationGuard={setNavigationGuard} onSignOut={handleSignOut} />;
   }
 
-  if (normalizedPath === "/workshop" || (pagesMode && ["", "/play"].includes(normalizedPath))) {
+  if (normalizedPath === "/workshop") {
     return <WorkshopPage tab={searchParams.get("tab")} onNavigate={navigate} />;
   }
 
