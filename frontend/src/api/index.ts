@@ -1,4 +1,4 @@
-import { BROWSER_MATCH_ID, browserAction, browserCatalog, loadBrowserMatch, pagesMode } from "../browser/engine";
+import { BROWSER_MATCH_ID, browserAction, loadBrowserMatch } from "../browser/engine";
 import type {
   ActionTarget,
   AuthSessionResponse,
@@ -336,7 +336,6 @@ export function loadSharedReplay(matchId: string, seatToken: string) {
 }
 
 export function loadCatalog() {
-  if (pagesMode) { return browserCatalog(); }
   return request<CatalogResponse>("/api/catalog/cards");
 }
 
