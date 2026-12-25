@@ -171,9 +171,17 @@ The backend reads these environment variables once at startup and stops with a m
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `4000` | TCP port. The frontend development proxy reads it too. |
-| `RUNE_LANES_BIND_ADDRESS` | `127.0.0.1` | IP address to listen on. Use `0.0.0.0` or `::` only behind a trusted proxy or container port mapping: the API allows every origin. |
+| `RUNE_LANES_BIND_ADDRESS` | `127.0.0.1` | IP address to listen on. Use `0.0.0.0` or `::` only behind a trusted proxy or container port mapping: the server speaks plain HTTP. |
 | `RUNE_LANES_DB_PATH` | `data/rune-lanes.sqlite3` | SQLite database, relative to the working directory. |
 | `RUNE_LANES_FRONTEND_DIR` | `frontend/dist` | Built frontend, relative to the working directory. |
+| `RUNE_LANES_ALLOWED_ORIGINS` | none | Other websites that may call the API and open its WebSockets, separated by commas, such as `https://play.example.com,https://test.example.com`. |
+
+The frontend that the server itself serves needs no entry in `RUNE_LANES_ALLOWED_ORIGINS`, and neither does the development server, which proxies `/api`. Two setups need one:
+
+- The frontend is served from another origin than the API. List the origin of the frontend.
+- A proxy in front of the server replaces the `Host` header, as nginx does unless it has `proxy_set_header Host $http_host`. List the public origin, or let the proxy keep the header. Otherwise Shared matches cannot connect.
+
+Write each origin the way a browser sends it: scheme and host in lower case, a port only if it is not the default one, no path and no wildcard. Programs that are not browsers are not restricted by this setting.
 
 [`.env.example`](.env.example) lists every environment variable, including those of the frontend build and the browser tests.
 

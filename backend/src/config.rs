@@ -1,6 +1,7 @@
 //! The server's settings, read from the environment once at startup. README "Server settings"
 //! documents them.
 
+use crate::allowed_origins::AllowedOrigins;
 use std::error::Error;
 use std::ffi::OsString;
 use std::fmt;
@@ -14,6 +15,7 @@ pub struct ServerConfig {
     pub database_path: PathBuf,
     /// The built frontend, served for every path that is not an API route.
     pub frontend_dir: PathBuf,
+    pub allowed_origins: AllowedOrigins,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -54,6 +56,13 @@ impl ServerConfig {
             listen: SocketAddr::new(address, port),
             database_path: path(&variable, "RUNE_LANES_DB_PATH", "data/rune-lanes.sqlite3")?,
             frontend_dir: path(&variable, "RUNE_LANES_FRONTEND_DIR", "frontend/dist")?,
+            allowed_origins: parsed(
+                &variable,
+                "RUNE_LANES_ALLOWED_ORIGINS",
+                "a comma-separated list of origins like https://play.example.com, \
+                 in lower case and without path or default port",
+                AllowedOrigins::default(),
+            )?,
         })
     }
 }
@@ -114,6 +123,7 @@ mod tests {
                 listen: "127.0.0.1:4000".parse().unwrap(),
                 database_path: PathBuf::from("data/rune-lanes.sqlite3"),
                 frontend_dir: PathBuf::from("frontend/dist"),
+                allowed_origins: AllowedOrigins::default(),
             }
         );
     }
@@ -126,12 +136,14 @@ mod tests {
                 ("PORT", "8080"),
                 ("RUNE_LANES_DB_PATH", "/tmp/rune-lanes-test.sqlite3"),
                 ("RUNE_LANES_FRONTEND_DIR", "/srv/rune-lanes"),
+                ("RUNE_LANES_ALLOWED_ORIGINS", "https://play.example.com"),
             ])
             .unwrap(),
             ServerConfig {
                 listen: "[::]:8080".parse().unwrap(),
                 database_path: PathBuf::from("/tmp/rune-lanes-test.sqlite3"),
                 frontend_dir: PathBuf::from("/srv/rune-lanes"),
+                allowed_origins: "https://play.example.com".parse().unwrap(),
             }
         );
     }
@@ -153,6 +165,13 @@ mod tests {
                 "RUNE_LANES_DB_PATH",
                 "",
                 "RUNE_LANES_DB_PATH should be a path, not \"\"",
+            ),
+            (
+                "RUNE_LANES_ALLOWED_ORIGINS",
+                "*",
+                "RUNE_LANES_ALLOWED_ORIGINS should be a comma-separated list of origins like \
+                 https://play.example.com, in lower case and without path or default port, \
+                 not \"*\"",
             ),
         ] {
             assert_eq!(config(&[(name, value)]).unwrap_err().to_string(), message);
