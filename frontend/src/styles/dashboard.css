@@ -34,14 +34,14 @@
   background: linear-gradient(135deg, rgba(88,183,161,.17), transparent 54%), rgba(28,33,32,.86);
 }
 .dashboard-current-copy { display: grid; gap: 10px; min-width: 0; }
-.dashboard-current-copy h2 { margin: 0; color: #fffaf0; font-size: clamp(1.5rem, 3vw, 2.2rem); }
+.dashboard-current-copy h2 { margin: 0; color: var(--text-strong); font-size: clamp(1.5rem, 3vw, 2.2rem); }
 .dashboard-current-copy p { margin: 0; color: var(--muted); font-weight: 760; line-height: 1.4; }
 .dashboard-current-model .hero-preview-3d { height: 230px; }
 .dashboard-current-actions { display: grid; gap: 9px; align-content: center; min-width: max-content; }
-.text-link { margin-left: auto; border: 0; padding: 0; color: #ffe49a; background: transparent; font: inherit; font-size: .82rem; font-weight: 900; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.text-link { margin-left: auto; border: 0; padding: 0; color: var(--text-accent); background: transparent; font: inherit; font-size: .82rem; font-weight: 900; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .dashboard-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .dashboard-hero-preview-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.dashboard-hero-preview, .hero-roster-card { display: grid; gap: 5px; min-width: 0; min-height: 112px; border: 1px solid rgba(247,243,234,.13); border-radius: 8px; padding: 12px; color: #fffaf0; background: rgba(255,255,255,.045); text-align: left; cursor: pointer; }
+.dashboard-hero-preview, .hero-roster-card { display: grid; gap: 5px; min-width: 0; min-height: 112px; border: 1px solid rgba(247,243,234,.13); border-radius: 8px; padding: 12px; color: var(--text-strong); background: rgba(255,255,255,.045); text-align: left; cursor: pointer; }
 .dashboard-hero-preview:hover, .hero-roster-card:hover, .hero-roster-card.selected { border-color: rgba(217,184,79,.58); background: rgba(217,184,79,.1); }
 .dashboard-hero-preview span, .hero-roster-card span { color: var(--muted); font-size: .74rem; font-weight: 900; text-transform: uppercase; }
 .dashboard-hero-preview small, .hero-roster-card small { color: var(--muted); font-weight: 700; line-height: 1.35; }
@@ -50,7 +50,7 @@
 .heroes-detail { display: grid; gap: 16px; padding: 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .heroes-detail-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
 .heroes-detail-heading > div { display: flex; align-items: center; gap: 9px; color: var(--muted); }
-.heroes-detail-heading h2 { margin: 0; color: #fffaf0; }
+.heroes-detail-heading h2 { margin: 0; color: var(--text-strong); }
 .progression-overview { min-height: 0; }
 
 @media (max-width: 900px) {
@@ -171,7 +171,7 @@
 
 .dashboard-hero-stat strong {
   align-self: end;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 1.34rem;
   overflow-wrap: anywhere;
 }
@@ -194,7 +194,7 @@
 
 .dashboard-featured-deck-status strong,
 .dashboard-featured-empty-copy strong {
-  color: #fffaf0;
+  color: var(--text-strong);
   overflow-wrap: anywhere;
 }
 
@@ -225,14 +225,14 @@
 }
 
 .dashboard-featured-deck-heading strong {
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 1.28rem;
   line-height: 1.08;
   overflow-wrap: anywhere;
 }
 
 .dashboard-featured-hero-line strong {
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 1.04rem;
   overflow-wrap: anywhere;
 }
@@ -288,7 +288,7 @@
 
 .dashboard-panel-heading {
   justify-content: flex-start;
-  color: #fffaf0;
+  color: var(--text-strong);
 }
 
 .dashboard-panel-heading h2 {
@@ -312,7 +312,7 @@
 }
 
 .dashboard-feature-row strong {
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 1.18rem;
   overflow-wrap: anywhere;
 }
@@ -335,7 +335,7 @@
 
 .dashboard-stat strong {
   align-self: end;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 1.35rem;
   overflow-wrap: anywhere;
 }
@@ -370,7 +370,7 @@
 }
 
 .dashboard-match-row strong {
-  color: #fffaf0;
+  color: var(--text-strong);
   overflow-wrap: anywhere;
 }
 

@@ -99,10 +99,7 @@
   .workshop-save .primary-button { flex: 1; }
 }
 .workshop-shell .secondary-link, .workshop-shell .icon-button { color: inherit; }
-.workshop-shell .primary-button { color: #17201d; }
 .workshop-shell .text-link { color: var(--muted); }
-:root[data-theme="light"] .workshop-shell { --gold: #87631b; --teal: #286b5a; }
-:root[data-theme="light"] .workshop-shell .primary-button { color: #fffaf0; }
 .workshop-scene { background-image: linear-gradient(180deg, transparent 55%, #102020), url('../../public/workshop/rune-field.svg'); }
 
 /* Keep the browser Solo board reachable on touch screens: the hand and chrome
@@ -127,7 +124,6 @@
   .browser-match .match-chrome-restore { position: static; margin-bottom: 10px; }
 }
 .browser-match .secondary-link, .browser-match .icon-button, .browser-match .hero-type-pill { color: inherit; }
-.browser-match .primary-button { color: #17201d; }
 .browser-match .card-button, .browser-match .turn-checklist, .browser-match .match-ux-panel { --muted: #c9cec5; }
 .browser-match .card-button { color: #fffaf0; }
 .browser-match .match-chrome-restore { display: none; }

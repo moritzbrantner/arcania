@@ -1,6 +1,5 @@
 .card-drafts-shell { display: grid; gap: 24px; }
 .card-drafts-shell .secondary-link, .card-drafts-shell .icon-button { color: inherit; }
-.card-drafts-shell .primary-button { color: #151817; }
 .card-drafts-shell .learn-menu, .card-drafts-shell .nav-drawer { background: var(--panel); }
 .card-drafts-shell .nav-drawer-backdrop, .card-drafts-shell .learn-menu button, .card-drafts-shell .nav-drawer > button { color: inherit; }
 .card-drafts-heading h1 { margin: 0; }

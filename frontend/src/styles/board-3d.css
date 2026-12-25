@@ -5,7 +5,7 @@
   border: 1px solid rgba(217, 184, 79, 0.42);
   border-radius: 8px;
   padding: 10px 14px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(10, 13, 13, 0.72);
   font-size: 0.88rem;
   font-weight: 850;
@@ -145,7 +145,7 @@
   min-height: 48px;
   border: 1px solid transparent;
   border-radius: 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: transparent;
   cursor: pointer;
   pointer-events: auto;
@@ -256,7 +256,7 @@
   min-height: 520px;
   border: 1px solid rgba(217, 184, 79, 0.42);
   border-radius: 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(10, 13, 13, 0.78);
   font-weight: 900;
 }

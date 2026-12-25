@@ -126,7 +126,7 @@
 .action-recap strong {
   min-width: 0;
   overflow: hidden;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 0.86rem;
   font-weight: 900;
   text-overflow: ellipsis;
@@ -156,7 +156,7 @@
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 5px 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(255, 255, 255, 0.05);
   font-size: 0.72rem;
   font-weight: 850;
@@ -188,7 +188,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 0 10px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(255, 255, 255, 0.07);
   cursor: pointer;
   font-size: 0.78rem;
@@ -243,7 +243,7 @@
 }
 
 .turn-checklist-item strong {
-  color: #fffaf0;
+  color: var(--text-strong);
 }
 
 .turn-checklist-item.available {
@@ -272,7 +272,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #ffd98a;
+  color: var(--text-accent);
 }
 
 .catalog-header {
@@ -315,7 +315,7 @@ h1 {
   min-height: 42px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(255, 255, 255, 0.08);
   cursor: pointer;
   text-decoration: none;
@@ -388,7 +388,7 @@ h1 {
 }
 
 .hero-type-pill {
-  color: #fffaf0;
+  color: var(--text-strong);
   font-weight: 800;
 }
 
@@ -491,7 +491,7 @@ h1 {
 .opponent-hand-display strong {
   grid-area: count;
   min-width: 2ch;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 2.1rem;
   line-height: 1;
   text-align: right;

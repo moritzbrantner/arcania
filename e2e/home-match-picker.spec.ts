@@ -375,6 +375,61 @@ test("hosted lobby honors account 2D over local 3D and submits the selected Hero
   expect(await page.evaluate((id) => sessionStorage.getItem(`rune-lanes-hero:${id}`), SHARED_MATCH_ID)).toBe("archer");
 });
 
+test("hosted lobby text is readable in every theme", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("rune-lanes-auth-token", "existing-token"));
+  await mockHomeApi(page, []);
+  await page.route(`**/api/shared-matches/${SHARED_MATCH_ID}/seats/player-seat**`, (route) => route.fulfill({
+    json: {
+      matchId: SHARED_MATCH_ID, mode: "shared", status: "setup", viewerSide: "player",
+      viewerHeroType: "runekeeper", opponentHeroType: null, viewerReady: false, opponentReady: false,
+      activeSide: null, opponentConnected: false, canClaimForfeitAt: null, heroAppearances: [], matchState: null,
+    },
+  }));
+  await page.goto(`/match/${SHARED_MATCH_ID}/player-seat`);
+  await expect(page.getByRole("button", { name: "Ready", exact: true })).toBeVisible();
+  await expect(page.locator(".rune-grid button").first()).toBeVisible();
+
+  for (const theme of ["light", "dark", "highContrast"]) {
+    await page.evaluate((value) => document.documentElement.setAttribute("data-theme", value), theme);
+    // The 3D portrait and the avatar have their own colours.
+    expect(await textsBelowContrast(page.locator(".match-picker"), 3.9), theme).toEqual([]);
+  }
+});
+
+/** Texts whose contrast with the background colours behind them is below `minimum`. Gradients are ignored. */
+async function textsBelowContrast(root, minimum) {
+  return root.evaluate((element, minimum) => {
+    const parse = (color) => {
+      const [r, g, b, a = 1] = color.match(/[\d.]+/g).map(Number);
+      return { rgb: [r, g, b], a };
+    };
+    const over = (top, below) => below.map((value, index) => top.rgb[index] * top.a + value * (1 - top.a));
+    const luminance = (rgb) => {
+      const [r, g, b] = rgb.map((value) => {
+        const channel = value / 255;
+        return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const colours = (node) => {
+      const style = getComputedStyle(node);
+      const below = node.parentElement ? colours(node.parentElement).background : [255, 255, 255];
+      const faded = (colour) => ({ rgb: colour.rgb, a: colour.a * Number(style.opacity) });
+      const background = over(faded(parse(style.backgroundColor)), below);
+      return { background, text: over(faded(parse(style.color)), background) };
+    };
+    return [...element.querySelectorAll("*")]
+      .filter((node) => !node.closest("svg, option, .profile-avatar, .hero-preview-3d"))
+      .filter((node) => node.matches("select") || [...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim()))
+      .map((node) => {
+        const { background, text } = colours(node);
+        const [light, dark] = [luminance(background), luminance(text)].sort((a, b) => b - a);
+        return { text: node.textContent.trim().slice(0, 40), contrast: (light + 0.05) / (dark + 0.05) };
+      })
+      .filter(({ contrast }) => contrast < minimum);
+  }, minimum);
+}
+
 async function mockHomeApi(page, matchRequests, options = {}) {
   const signedIn = options.signedIn ?? true;
   const sharedMatchRequests = options.sharedMatchRequests ?? [];
