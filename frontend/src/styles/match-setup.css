@@ -33,7 +33,7 @@
 .loadout-section-heading strong,
 .selected-loadout-summary strong,
 .deck-config-skills strong {
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 1rem;
 }
 
@@ -79,7 +79,7 @@
   height: 44px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(28, 33, 32, 0.9);
   cursor: pointer;
 }
@@ -98,7 +98,7 @@
   border: 1px solid rgba(247, 243, 234, 0.08);
   border-radius: 8px;
   padding: 12px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(28, 33, 32, 0.5);
   opacity: 0.72;
 }
@@ -161,7 +161,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 12px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: var(--panel);
   cursor: pointer;
   text-align: left;
@@ -247,7 +247,7 @@
 }
 
 .loadout-empty-state strong {
-  color: #fffaf0;
+  color: var(--text-strong);
 }
 
 .loadout-empty-state span {
@@ -263,6 +263,12 @@
   border-radius: 8px;
   padding: 14px;
   background: rgba(28, 33, 32, 0.74);
+}
+
+:root[data-theme="light"] .home-setup-panel,
+:root[data-theme="light"] .loadout-peek,
+:root[data-theme="light"] .loadout-empty-state {
+  background: var(--panel);
 }
 
 .home-actions {

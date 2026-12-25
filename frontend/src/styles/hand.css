@@ -48,7 +48,7 @@
 .stack-panel-header strong,
 .stack-panel li span {
   min-width: 0;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 0.86rem;
   font-weight: 800;
 }
@@ -113,7 +113,7 @@
 .targeting-stack-overlay-header strong,
 .targeting-stack-overlay button span {
   min-width: 0;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 0.8rem;
   font-weight: 900;
 }
@@ -187,7 +187,7 @@
 
 .pile-label {
   grid-area: label;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 0.82rem;
   font-weight: 900;
   text-transform: uppercase;
@@ -196,7 +196,7 @@
 .pile-display strong {
   grid-area: count;
   min-width: 3ch;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 1.9rem;
   line-height: 1;
   text-align: right;
@@ -232,7 +232,7 @@
   padding: 16px 12px 12px;
   border: 1px solid rgba(217, 184, 79, 0.3);
   border-radius: 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   text-align: left;
   background:
     linear-gradient(160deg, rgba(88, 183, 161, 0.15), transparent 48%),
