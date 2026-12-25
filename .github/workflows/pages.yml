@@ -53,7 +53,7 @@ jobs:
         uses: moritzbrantner/reusable-workflows/.github/actions/install-verified-wasm-cli@d6e2fe0d4f9decc88a0073a317cf3efbe12ee6d6
         with:
           tool: wasm-bindgen
-          version: "0.2.130"
+          version: "0.2.131"
 
       - name: Build browser engine
         run: bun run build:browser-engine
