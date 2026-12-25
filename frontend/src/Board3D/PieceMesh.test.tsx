@@ -75,9 +75,8 @@ describe("PieceMesh", () => {
     const { container } = render(
       <PieceMesh
         piece={makeHero("runekeeper")}
-        appearanceId="runekeeper-base"
         visualCatalog={visualCatalog}
-        manifest={manifest}
+        manifest={modelBackedManifest}
         readOnly={false}
         disabled={false}
         onClick={vi.fn()}
@@ -101,9 +100,8 @@ describe("PieceMesh", () => {
     const { container } = render(
       <PieceMesh
         piece={makeHero("runekeeper")}
-        appearanceId="runekeeper-base"
         visualCatalog={visualCatalog}
-        manifest={manifest}
+        manifest={modelBackedManifest}
         onAssetFailure={onAssetFailure}
         interaction={{
           coord: { q: 0, r: 0 },
@@ -150,6 +148,16 @@ const manifest: BoardPieceVisualManifest = {
       },
     },
   },
+};
+
+const modelBackedManifest: BoardPieceVisualManifest = {
+  heroes: {
+    runekeeper: {
+      modelAsset: { kind: "gltf", path: "/models/heroes/runekeeper.glb", scale: 1.05 },
+      procedural: manifest.units["ember-squire"]!.procedural,
+    },
+  },
+  units: {},
 };
 
 const visualCatalog: MatchVisualCatalog = {
