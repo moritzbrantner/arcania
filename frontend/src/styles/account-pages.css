@@ -103,7 +103,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 0 12px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(255, 255, 255, 0.08);
   font: inherit;
   font-weight: 900;
@@ -132,6 +132,10 @@
   font-weight: 800;
 }
 
+:root[data-theme="light"] .hotkey-error {
+  color: var(--red);
+}
+
 .profile-fields {
   display: grid;
   gap: 8px;
@@ -155,7 +159,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 0 12px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(255, 255, 255, 0.08);
   font: inherit;
 }
@@ -226,7 +230,7 @@
   min-height: 42px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(255, 255, 255, 0.08);
   cursor: pointer;
   font-weight: 900;
@@ -237,7 +241,7 @@
   min-height: 42px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(255, 255, 255, 0.08);
   cursor: pointer;
   font-weight: 950;
@@ -315,7 +319,7 @@
 
 .progression-summary strong {
   align-self: end;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 1.35rem;
 }
 
@@ -355,7 +359,7 @@
 .hero-appearance-grid button {
   border: 1px solid var(--line);
   border-radius: 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(255, 255, 255, 0.06);
   cursor: pointer;
   text-align: left;
@@ -451,6 +455,14 @@
   opacity: 0.55;
 }
 
+/* Fading costs more contrast on a light panel, and a locked entry still has to be readable. */
+:root[data-theme="light"] .rune-grid button:disabled,
+:root[data-theme="light"] .hero-progression-tabs button:disabled,
+:root[data-theme="light"] .hero-appearance-grid button:disabled,
+:root[data-theme="light"] .skill-node.locked {
+  opacity: 0.88;
+}
+
 .rune-grid button span,
 .hero-appearance-grid button span {
   color: var(--muted);
@@ -517,12 +529,16 @@
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: rgba(28, 33, 32, 0.96);
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.18);
   cursor: pointer;
   text-align: left;
   transform: translate(-50%, -50%);
+}
+
+:root[data-theme="light"] .skill-node:not(.unlocked) {
+  background: var(--panel);
 }
 
 .skill-node.unlocked {
@@ -562,13 +578,17 @@
   border-color: rgba(88, 183, 161, 0.45);
 }
 
+:root[data-theme="light"] .skill-node.available > span {
+  color: var(--teal);
+}
+
 .skill-node.unlocked > span {
-  color: #fff3bd;
+  color: var(--text-accent);
   border-color: rgba(217, 184, 79, 0.45);
 }
 
 .skill-node strong {
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 0.95rem;
   line-height: 1.15;
 }

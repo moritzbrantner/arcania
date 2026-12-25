@@ -31,7 +31,7 @@
   min-width: 0;
   border: 0;
   outline: 0;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: transparent;
   font: inherit;
 }
@@ -101,7 +101,7 @@
   overflow: hidden;
   border: 1px solid rgba(217, 184, 79, 0.32);
   border-radius: 8px;
-  color: #fffaf0;
+  color: var(--text-strong);
   text-align: left;
   background: #202827;
   cursor: pointer;

@@ -17,7 +17,7 @@
   min-height: 38px;
   border: 0;
   padding: 0 12px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: transparent;
   cursor: pointer;
   font-size: 0.86rem;

@@ -34,7 +34,7 @@
 .match-row strong,
 .match-row-stat strong,
 .match-row-date strong {
-  color: #fffaf0;
+  color: var(--text-strong);
 }
 
 .match-row-actions {
@@ -81,7 +81,7 @@
 
 .match-summary-result-title h2 {
   margin: 0;
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: clamp(2rem, 6vw, 4rem);
   line-height: 0.98;
   overflow-wrap: anywhere;
@@ -124,7 +124,7 @@
 }
 
 .reward-delta strong {
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 1.8rem;
   line-height: 1;
 }
@@ -137,6 +137,10 @@
   font-weight: 900;
 }
 
+:root[data-theme="light"] .reward-delta em {
+  color: var(--teal);
+}
+
 .unlock-list {
   display: grid;
   gap: 10px;
@@ -145,7 +149,7 @@
 
 .unlock-list h3 {
   margin: 0;
-  color: #fffaf0;
+  color: var(--text-strong);
 }
 
 .unlock-list ul {
@@ -165,7 +169,7 @@
   padding: 0 10px;
   border: 1px solid rgba(217, 184, 79, 0.28);
   border-radius: 999px;
-  color: #ffe39b;
+  color: var(--text-accent);
   background: rgba(217, 184, 79, 0.1);
   font-size: 0.82rem;
   font-weight: 900;
@@ -239,7 +243,7 @@
 }
 
 .frame-count {
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 0.9rem;
   font-weight: 900;
   text-align: right;
@@ -258,7 +262,7 @@
 }
 
 .event-detail h2 {
-  color: #fffaf0;
+  color: var(--text-strong);
   font-size: 1.15rem;
 }
 

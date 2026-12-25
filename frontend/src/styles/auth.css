@@ -20,7 +20,7 @@
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 0 12px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: var(--panel);
   font: inherit;
 }
@@ -74,7 +74,7 @@
   border: 0;
   border-radius: 8px;
   padding: 0 10px;
-  color: #fffaf0;
+  color: var(--text-strong);
   background: transparent;
   cursor: pointer;
   font: inherit;
@@ -132,7 +132,7 @@
   border: 1px solid rgba(217, 184, 79, 0.45);
   border-radius: 8px;
   padding: 0 7px;
-  color: #ffe49a;
+  color: var(--text-accent);
   background: rgba(217, 184, 79, 0.12);
   font-size: 0.72rem;
   font-weight: 900;
