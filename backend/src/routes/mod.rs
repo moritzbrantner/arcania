@@ -1,4 +1,5 @@
 use crate::ai_lab::card_evidence::{CardEvidenceReport, run_comparison};
+use crate::allowed_origins::AllowedOrigins;
 use crate::app_state::{AppState, SharedState};
 use crate::auth_context::required_profile_from_headers;
 use crate::card_catalog::{CatalogResponse, starter_catalog};
@@ -24,7 +25,7 @@ use crate::shared_match_lifecycle::{
 use axum::body::Bytes;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, State};
-use axum::http::{HeaderMap, Method, StatusCode};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::IntoResponse;
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
@@ -36,7 +37,6 @@ use rune_lanes_core::{
 use std::path::Path as FilePath;
 use std::sync::Arc;
 use tokio::time::{self, Instant};
-use tower_http::cors::{Any, CorsLayer};
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_status::SetStatus;
 
@@ -52,13 +52,10 @@ mod progression;
 mod replays;
 mod shared_matches;
 
-/// The API. The caller adds the fallback for every other path.
-pub fn create_app(store: SqliteMatchStore) -> Router {
+/// The API, for pages of this server and of `allowed_origins`. The caller adds the fallback for
+/// every other path.
+pub fn create_app(store: SqliteMatchStore, allowed_origins: &AllowedOrigins) -> Router {
     let state = Arc::new(AppState::new(store));
-    let cors = CorsLayer::new()
-        .allow_origin(Any)
-        .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
-        .allow_headers(Any);
 
     let router = Router::new()
         .route("/api/health", get(health))
@@ -132,7 +129,7 @@ pub fn create_app(store: SqliteMatchStore) -> Router {
     #[cfg(debug_assertions)]
     let router = router.merge(dev_scenarios::routes());
 
-    router.layer(cors).with_state(state)
+    allowed_origins.protect(router).with_state(state)
 }
 
 /// The built frontend. Unknown paths get `index.html`, because the client owns the app routes.
