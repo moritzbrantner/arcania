@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { renderStory } from "../storybook/renderStory";
 import { TUTORIAL_COMPLETION_STORAGE_KEY } from "../tutorial/tutorialReducer";
@@ -11,25 +11,32 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-it("plays the Tutorial story through Movement Cards, entry AP and final Card Play", () => {
+// One linear journey of ~25 full-page interactions (React dev renders plus jsdom
+// accessibility queries): ~0.8s of synchronous CPU alone, ~2.4s inside the full
+// parallel suite. The tutorial is a single state machine, so splitting it would
+// replay the same steps; it gets a budget sized for a loaded machine instead of
+// the 5s default.
+const TUTORIAL_JOURNEY_TIMEOUT_MS = 20_000;
+
+it("plays the Tutorial story through Movement Cards, entry AP and final Card Play", { timeout: TUTORIAL_JOURNEY_TIMEOUT_MS }, () => {
   renderStory(meta, Intro);
   expectPlayerBudgets(3);
   continueIntro();
   fireEvent.click(tile("q 0, r 1, occupied by your hero"));
   continueIntro();
-  fireEvent.click(screen.getByRole("button", { name: /Ember Squire/ }));
+  fireEvent.click(handCard(/Ember Squire/));
   continueIntro();
-  fireEvent.click(screen.getByRole("button", { name: /Ember Squire/ }));
+  fireEvent.click(handCard(/Ember Squire/));
   expect(tile("q 0, r 0, empty hex")).toHaveClass(/\blegal\b/);
   expect(tile("q 0, r 0, empty hex")).toHaveClass("tutorial-highlight");
   fireEvent.click(tile("q 0, r 0, empty hex"));
   expectPlayerBudgets(2);
   expect(document.querySelector('[data-tutorial-target="tutorial-phase"]')).toHaveTextContent("Opponent priority");
-  expect(screen.getByRole("button", { name: "End Turn" })).toBeDisabled();
-  expect(screen.queryByRole("button", { name: "q 0, r 0, occupied by your unit" })).not.toBeInTheDocument();
+  expect(action("End Turn")).toBeDisabled();
+  expect(board().queryByRole("button", { name: "q 0, r 0, occupied by your unit" })).not.toBeInTheDocument();
 
   continueIntro();
-  fireEvent.click(screen.getByRole("button", { name: "Let Opponent Pass" }));
+  fireEvent.click(action("Let Opponent Pass"));
   expect(tile("q 0, r 0, occupied by your unit").querySelector(".piece-token-stat-row > span:nth-of-type(3)")).toHaveTextContent("1");
   expect(screen.getByText("Movement Phase")).toBeVisible();
   continueIntro();
@@ -38,39 +45,68 @@ it("plays the Tutorial story through Movement Cards, entry AP and final Card Pla
   fireEvent.click(tile("q 1, r 0, empty hex"));
   expect(tile("q 0, r 0, occupied by your unit").querySelector(".piece-token-stat-row > span:nth-of-type(3)")).toHaveTextContent("0");
   continueIntro();
-  fireEvent.click(screen.getByRole("button", { name: "Let Opponent Pass" }));
+  fireEvent.click(action("Let Opponent Pass"));
   expect(tile("q 1, r 0, occupied by your unit").querySelector(".piece-token-stat-row > span:nth-of-type(3)")).toHaveTextContent("0");
   expectPlayerBudgets(2);
   continueIntro();
-  fireEvent.click(screen.getByRole("button", { name: "Start Attack" }));
+  fireEvent.click(action("Start Attack"));
   expect(screen.getByText("Attack Phase")).toBeVisible();
   continueIntro();
-  fireEvent.click(screen.getByRole("button", { name: "Finish Attacks" }));
+  fireEvent.click(action("Finish Attacks"));
   expect(screen.getByText("Card Play")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Start Attack" })).not.toBeInTheDocument();
+  expect(actions().queryByRole("button", { name: "Start Attack" })).not.toBeInTheDocument();
   expectPlayerBudgets(2);
   continueIntro();
-  fireEvent.click(screen.getByRole("button", { name: "End Turn" }));
+  fireEvent.click(action("End Turn"));
   continueIntro();
-  fireEvent.click(screen.getByRole("button", { name: /Spark Jolt/ }));
+  fireEvent.click(handCard(/Spark Jolt/));
   fireEvent.click(tile("q 1, r -1, occupied by the opponent's unit"));
   expectPlayerBudgets(1);
   expect(window.localStorage.getItem(TUTORIAL_COMPLETION_STORAGE_KEY)).toBeNull();
   continueIntro();
-  fireEvent.click(screen.getByRole("button", { name: "Let Opponent Pass" }));
-  expect(screen.queryByRole("button", { name: "q 1, r -1, occupied by the opponent's unit" })).not.toBeInTheDocument();
+  fireEvent.click(action("Let Opponent Pass"));
+  expect(board().queryByRole("button", { name: "q 1, r -1, occupied by the opponent's unit" })).not.toBeInTheDocument();
   continueIntro();
-  fireEvent.click(screen.getByRole("button", { name: "Pass Priority" }));
-  expect(screen.getByRole("button", { name: "Start Playing" })).toBeVisible();
+  fireEvent.click(action("Pass Priority"));
+  expect(region(".tutorial-objective-panel").getByRole("button", { name: "Start Playing" })).toBeVisible();
   expect(window.localStorage.getItem(TUTORIAL_COMPLETION_STORAGE_KEY)).toBe("true");
 });
 
+// Role queries are scoped to the UI region that owns the control. An unscoped
+// getByRole computes the implicit role and accessible name of every element on
+// the page (hand cards, stack, log, board), which costs tens of ms per query in
+// jsdom; across this journey that was ~65% of the test's CPU time and pushed it
+// past the 5s timeout when the machine was loaded.
+function region(selector: string) {
+  const element = document.querySelector<HTMLElement>(selector);
+  if (!element) {
+    throw new Error(`Missing tutorial region ${selector}`);
+  }
+  return within(element);
+}
+
+function board() {
+  return region(".board");
+}
+
+function actions() {
+  return region(".match-action-dock");
+}
+
+function action(name: string) {
+  return actions().getByRole("button", { name });
+}
+
+function handCard(name: RegExp) {
+  return region('[data-tutorial-target="tutorial-hand"]').getByRole("button", { name });
+}
+
 function continueIntro() {
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(region(".tutorial-overlay").getByRole("button", { name: "Continue" }));
 }
 
 function tile(name: string) {
-  return screen.getByRole("button", { name });
+  return board().getByRole("button", { name });
 }
 
 function expectPlayerBudgets(mana: number) {
