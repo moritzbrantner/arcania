@@ -1,0 +1,32 @@
+{
+  "release": "arcania-board",
+  "descriptor": {
+    "schemaVersion": 1,
+    "kind": "arcania-board-descriptor",
+    "mediaType": "application/json",
+    "sha256": "b16c707e48bfc5a9567a3e6b7cd4dcc75ca910c77db43a58096926f935115fea",
+    "byteLength": 17916,
+    "metadata": {}
+  },
+  "humanoidAnimations": "026877f51f0f226adf7a73a40755314af05053181fa5a991a070062907f1b3d6",
+  "downloads": {
+    "arcania-board.people.glb": 1044380,
+    "arcania-board.creatures.glb": 958692,
+    "arcania-board.places.glb": 345568,
+    "arcania-board.people-tone.webp": 360848,
+    "arcania-board.creatures-tone.webp": 136342,
+    "arcania-board.places-tone.webp": 124548,
+    "arcania-board.ground.webp": 56420,
+    "arcania-board.descriptor.json": 17916
+  },
+  "blenderVersion": "5.3.0",
+  "recipes": {
+    "kits/recipes/arcania_board.py": "7c431ff1e21535e2936816a7080fe45082be9b39c95e66a36deb24a1a2b9c22d",
+    "kits/recipes/tidefall_shapes.py": "58e7c2cac61d494e67678204734f8cf4ad11a89ffed41eae930658f734dd8266",
+    "kits/recipes/tidefall_figures.py": "6e364b1bc2b8903f1a1aff80f4bcf03dcae92b44c7d3ab9abe72af481709f3bc",
+    "kits/recipes/arcania_people.py": "1f7b8bfeb3562cda653aca2809cd259a75b8d1ef3a8503590019af3d17391e2d",
+    "kits/recipes/arcania_creatures.py": "a5af83906852552b876bea5210189ce2ff200a29a36d6d7671a0e24891251dd0",
+    "kits/recipes/arcania_places.py": "8cf31d21c69500697ec99cbb60021a7872cf362006e40b42d4e4f49b4fb61731"
+  },
+  "provenance": "original scripted geometry, paint and creature movements; people's movements from the humanoid-animations release"
+}

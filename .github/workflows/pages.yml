@@ -11,7 +11,7 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "scripts/build-browser-engine.sh"
-      - "scripts/fetch-board-kit.ts"
+      - "assets/kits/**"
       - "scripts/package-arcania.ts"
       - "scripts/verify-arcania.mts"
       - "e2e-pages/**"

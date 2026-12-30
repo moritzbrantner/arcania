@@ -2,9 +2,11 @@
 
 The board of Arcania shows painted miniatures, buildings and a terrace over the gorge. This replaces the board presentation of [ADR 0030](0030-arcania.md#board-presentation), whose figures were cylinders. The rules, the Hex buttons, their labels and the camera's framing stay as they were. The hosted client's `Board3D` is not affected.
 
-## One release, no colours in it
+## One kit, no colours in it
 
-The models come from asset-tooling's release `arcania-board` ([its docs](https://github.com/moritzbrantner/asset-tooling/blob/main/docs/arcania-board.md)). `frontend/src/arcania/board/arcania-board.pin.json` pins a version by checksum, `scripts/fetch-board-kit.ts` downloads it into a folder Git ignores, and the build bundles it. The offline file carries it inside. It is about 3 MB.
+The models are the kit `arcania-board`: the recipes in [`kits/`](../../kits/README.md), the seven files the game loads in `assets/kits/arcania-board/`. The build bundles them from there, and the offline file carries them inside. They are about 3 MB.
+
+Until 2026-12-30 they were a release of asset-tooling that a script downloaded. The owner then decided that models only one game uses live in that game ("I think we shouldn't commit models to asset-tooling anymore, because it will bloat the repo"; asked whether the existing kits should move as well: "Yes"). asset-tooling stays the tool that runs the recipes.
 
 A piece names colour slots, not colours. `kit.ts` merges the pieces of a figure into one mesh and paints the slots, so a figure is one draw call and a new Card needs no new download.
 
