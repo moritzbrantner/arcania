@@ -20,6 +20,8 @@ New Duels have 61 Hexes and three Mana Wells. The 2v2 board has 91 Hexes and fiv
 
 See the [version 3 mechanics review](docs/specs/arcania-mechanics-review.md) for the opening decisions, tactical tradeoffs and a first playtest plan.
 
+The board shows whose a piece is by its ring and cloth: teal and blue against orange and rose, with a broken ring for the second seat of a team. The coloured part of a ring is the life that is left, and a glowing ring can still act. Roots hold a Rooted piece and plates of light circle one with a shield. Its models come from asset-tooling's release `arcania-board`, which `bun run build:browser-engine` downloads as pinned. A new Card gets its figure from one entry in `frontend/src/arcania/board/cast.ts`. See [the board's models](docs/adr/0038-arcania-board-models.md).
+
 ## Bot Duels and balance
 
 Choose **Bots**, set the two Heroes and decks, enter a seed and select **Watch Duel**. **Pause** enables **Step** for one command at a time. **Fast** speeds up playback. Reloading a saved bot Duel starts paused. Starting another match replaces the current save.

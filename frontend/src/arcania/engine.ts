@@ -95,6 +95,8 @@ export type View = {
   stack: {
     activation: import("./brief").Activation | null;
     card: number | null;
+    /** The piece that acts. */
+    source: number;
     targetName: string | null;
     name: string;
     speed: number;

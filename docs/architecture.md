@@ -34,6 +34,11 @@ A request passes through these layers:
 
 Event streams are authoritative for matches. The snapshot and archive rows are derived from them. A match stored before event sourcing gets its stream from its last snapshot the first time it is loaded.
 
+## Arcania client
+
+- `Match.tsx` shows a match from the view the engine projects and submits the player's choice by its index. `Arena.tsx` holds the Hex buttons, which take every click, key and label.
+- `Tabletop.tsx` draws under the buttons. `board/stage.ts` follows the views, `board/story.ts` says what happened between two of them, and `board/cast.ts` says which figure a Card is ([ADR 0038](adr/0038-arcania-board-models.md)). Without WebGL or without the models the buttons draw themselves in 2D.
+
 ## Hosted client
 
 - `App.tsx` maps paths to `pages/`. `api/index.ts` is the only module that calls the backend.

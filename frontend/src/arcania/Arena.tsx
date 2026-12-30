@@ -1,4 +1,5 @@
 import { Tabletop, framing } from "./Tabletop";
+import { useCallback, useMemo, useState } from "react";
 import { Castle, Diamond, Hourglass, PackageOpen } from "lucide-react";
 import type { Card, Catalog, Hex, View } from "./engine";
 export function Art({ index }: { index: number }) {
@@ -60,6 +61,14 @@ export function Arena({
 }: Props) {
   const n = v.radius * 2 + 1;
   const frame = framing(n);
+  const pose = useMemo(
+    () => ({ v, catalog, selected, targets }),
+    [v, catalog, selected, targets],
+  );
+  // Until the models are here the Hexes show themselves and the portraits.
+  const [painted, show] = useState(false);
+  const drawn = spatial && painted;
+  const ready = useCallback(() => show(true), []);
   const tiles = v.hexes.map((pos, hexIndex) => {
     const [x, y] = pos;
     const entry = v.pieces.find((t) => same(t.piece.pos, pos));
@@ -92,7 +101,14 @@ export function Arena({
   });
   return (
     <section
-      className={spatial ? "arena spatial" : "arena"}
+      className={[
+        "arena",
+        spatial && "spatial",
+        spatial && !painted && "loading",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      data-board={drawn ? "ready" : undefined}
       style={{
         aspectRatio: spatial ? frame.ratio : 1.1,
         width: "min(100cqw, " + 100 * (spatial ? frame.ratio : 1.1) + "cqh)",
@@ -100,7 +116,13 @@ export function Arena({
       aria-label="Hex arena"
     >
       {spatial && (
-        <Tabletop tiles={tiles} width={frame.width} onFail={onFail} />
+        <Tabletop
+          pose={pose}
+          width={frame.width}
+          height={frame.height}
+          onFail={onFail}
+          onReady={ready}
+        />
       )}
       {tiles.map(
         ({
@@ -178,7 +200,7 @@ export function Arena({
                     }
               }
             >
-              {building && (!spatial || p) && (
+              {building && !drawn && (
                 <span className={p ? "occupied" : "feature"}>
                   {building === "mana-well" ? <Diamond /> : <Castle />}
                 </span>
@@ -193,11 +215,13 @@ export function Arena({
                   {site.turns}
                 </span>
               )}
-              {drop && <PackageOpen className="drop" />}
+              {drop && !drawn && <PackageOpen className="drop" />}
               {p && (
                 <span className="token">
-                  {!spatial && <Art index={design} />}
-                  <b className="life">{p.hp + p.shield}</b>
+                  {!drawn && <Art index={design} />}
+                  <b className={p.hp * 2 <= p.max ? "life worn" : "life"}>
+                    {p.hp + p.shield}
+                  </b>
                   <b className="points">{p.ap}</b>
                 </span>
               )}
