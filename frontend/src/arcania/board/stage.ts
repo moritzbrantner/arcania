@@ -414,6 +414,12 @@ export class Stage {
           end = Math.max(end, 0.4);
           break;
       }
+    if (v.winner !== null && prev.winner === null)
+      for (const { id, piece } of v.pieces)
+        if (piece.owner % 2 === v.winner)
+          say(end + 0.3 + (id % 5) * 0.09, () => {
+            this.figures.get(id)?.act("cheer");
+          });
     this.free = at + end;
   }
   /** When this figure's blow lands. */

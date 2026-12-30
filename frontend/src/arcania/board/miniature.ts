@@ -19,7 +19,8 @@ import { paint, skeleton, type Kit } from "./kit";
 import { finish, painted, ringed, type Finish } from "./paint";
 import type { Palette, Side } from "./palette";
 
-export type Act = "strike" | "cast.push" | "cast.raise" | "hurt" | "death";
+export type Act =
+  "strike" | "cast.push" | "cast.raise" | "hurt" | "death" | "cheer";
 export type State = {
   /** 0 to 1. */
   life: number;
@@ -111,13 +112,14 @@ class Body {
     const stance = stances[look.stance];
     const people = !look.creature;
     this.clip = (act) => {
-      if (!people)
-        return look.creature + "." + (act.startsWith("cast") ? "cast" : act);
+      if (!people) return look.creature + "." + (/^c/.test(act) ? "cast" : act);
       switch (act) {
         case "strike":
           return "strike." + (look.strike ?? stance.strike);
         case "hurt":
           return seed % 2 ? "hurt.a" : "hurt.b";
+        case "cheer":
+          return look.stance === "ride" ? "strike.ride" : "cheer";
         case "death":
           return seed % 2 ? "death.back" : "death.ahead";
         default:
