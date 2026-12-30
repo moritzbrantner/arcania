@@ -1,0 +1,14 @@
+{
+  "release": "arcania-board",
+  "filesUrl": "https://github.com/moritzbrantner/asset-tooling/releases/download/arcania-board-v1/SHA256SUMS",
+  "filesSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "files": [
+    "arcania-board.creatures-tone.webp",
+    "arcania-board.creatures.glb",
+    "arcania-board.ground.webp",
+    "arcania-board.people-tone.webp",
+    "arcania-board.people.glb",
+    "arcania-board.places-tone.webp",
+    "arcania-board.places.glb"
+  ]
+}

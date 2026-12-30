@@ -23,6 +23,7 @@ try {
     page.getByRole("region", { name: "Hex arena" }).getByRole("button"),
   ).toHaveCount(61);
   await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("[data-board=ready]")).toBeVisible();
   await page.getByRole("button", { name: "Switch to 2D" }).click();
   await expect(page.locator("canvas")).toHaveCount(0);
   await page.evaluate(async () => {
@@ -82,6 +83,7 @@ try {
   ).toBeVisible();
   await game.getByRole("button", { name: "Switch to 3D" }).click();
   await expect(game.locator("canvas")).toBeVisible();
+  await expect(game.locator("[data-board=ready]")).toBeVisible();
   await game.getByRole("button", { name: "Start attacks" }).click();
   await expect(game.getByRole("button", { name: "End turn" })).toBeVisible();
   expect(errors).toEqual([]);

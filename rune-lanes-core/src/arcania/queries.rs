@@ -362,7 +362,7 @@ impl Session {
                 };
                 json!({
                     "activation":activation,
-                    "name":p.name,"speed":p.speed,"target":p.target,"owner":p.owner,
+                    "name":p.name,"speed":p.speed,"source":p.source,"target":p.target,"owner":p.owner,
                     "card":p.card, "targetName":g.at(p.target).map(|i| g.name(i))
                 })
             })

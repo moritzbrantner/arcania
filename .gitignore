@@ -16,3 +16,6 @@ test-results/
 
 /test-results-pages/
 /frontend/arena-public/
+
+# The board's models (scripts/fetch-board-kit.ts)
+/frontend/src/arcania/board/kit/

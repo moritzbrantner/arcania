@@ -11,6 +11,7 @@ const deploymentBase = process.env.VITE_BASE_PATH ?? "/";
 
 export default defineConfig({
   base: deploymentBase,
+  assetsInclude: ["**/*.glb"],
   publicDir: hosted ? "public" : "arena-public",
   build: !hosted
     ? { rolldownOptions: { input: ["index.html", "arcania.html"] } }

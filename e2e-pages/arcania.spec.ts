@@ -19,6 +19,7 @@ test("deal, move, summon, spend entry AP and restore the board", async ({
     )
     .toBe(true);
   await expect(arena.locator("canvas")).toBeVisible();
+  await expect(arena).toHaveAttribute("data-board", "ready");
   await expect(hand.getByText("Heal an ally for 3.")).toBeVisible();
   const discard = page.getByRole("button", {
     name: /Inspect discard pile for Seat 1/,
@@ -212,6 +213,21 @@ test("2D fallback keeps the same actions when WebGL is unavailable", async ({
       },
     });
   });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Start match" }).click();
+  await expect(page.getByText("3D unavailable · using 2D")).toBeVisible();
+  await page.getByRole("button", { name: "Keep hand" }).click();
+  await expect(
+    page.getByRole("button", { name: "Start attacks" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Runekeeper Seat 1/ }).click();
+  await page.getByRole("button", { name: "Target Hex 0, 2" }).click();
+});
+
+test("the match goes on in 2D when the board's models do not arrive", async ({
+  page,
+}) => {
+  await page.route(/\.glb$/, (route) => route.abort());
   await page.goto("./");
   await page.getByRole("button", { name: "Start match" }).click();
   await expect(page.getByText("3D unavailable · using 2D")).toBeVisible();

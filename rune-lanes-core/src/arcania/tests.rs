@@ -504,6 +504,19 @@ fn spectators_and_native_policy_replay_the_same_duel() {
         let projection = observed.view();
         assert_eq!(projection["choices"], serde_json::json!([]));
         assert_eq!(projection["auto"], serde_json::json!(native.bot_choice()));
+        // The board draws an effect from the piece that acts.
+        for (shown, pending) in projection["stack"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(&observed.game.stack)
+        {
+            assert_eq!(shown["source"], serde_json::json!(pending.source));
+            assert_eq!(
+                observed.game.pieces[pending.source].owner,
+                shown["owner"].as_u64().unwrap() as usize
+            );
+        }
         if native.winner().is_some() {
             break;
         }

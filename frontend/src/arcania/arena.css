@@ -381,6 +381,15 @@ header button {
   width: 16px;
 }
 
+.arena.spatial {
+  filter: none;
+  isolation: isolate;
+}
+.stage {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
 .spatial .hex {
   background: transparent;
   aspect-ratio: auto;
@@ -393,9 +402,34 @@ header button {
 .spatial .hex:focus-visible {
   background: #ffefb440;
 }
+/* The models are still on their way: plain Hexes with the painted portraits. */
+.loading .hex {
+  background: #14363dcc;
+}
+.loading .hex.legal {
+  background: #7d6a35;
+}
+.loading .token .art {
+  display: block;
+  width: 62%;
+  margin: 0 auto;
+}
 .spatial .token {
   width: 93%;
   height: 100%;
+}
+/* A figure needs a moment to reach its Hex. Its numbers wait for it. */
+.spatial .token b {
+  animation: settle 0.25s 0.3s both;
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+  }
+}
+.life.worn {
+  color: #ffb39c;
+  border-color: #ff5a3c;
 }
 .spatial .life {
   bottom: 8%;
@@ -613,6 +647,7 @@ dialog p {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+    animation: none !important;
   }
 }
 .editor {

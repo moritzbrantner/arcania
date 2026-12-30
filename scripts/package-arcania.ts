@@ -14,6 +14,8 @@ const result = await Bun.build({
   entrypoints: ["frontend/src/arcania/main.tsx"],
   target: "browser",
   minify: true,
+  // The models travel inside the page.
+  loader: { ".glb": "dataurl", ".webp": "dataurl" },
   define: {
     "import.meta.env.ARCANIA_EMBEDDED_ENGINE": JSON.stringify(engine),
     "process.env.NODE_ENV": JSON.stringify("production"),
