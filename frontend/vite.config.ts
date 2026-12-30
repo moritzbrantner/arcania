@@ -28,6 +28,8 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
+    // The board's models lie beside this folder, in assets/kits.
+    fs: { allow: [".."] },
     proxy: backendProxyEnabled
       ? {
           "/api": {

@@ -10,8 +10,6 @@ features=()
 if [[ "${1:-}" == "--workshop" ]]; then
   output=frontend/public/engine
   features=(--features workshop)
-else
-  bun scripts/fetch-board-kit.ts
 fi
 cargo build "${features[@]}" --locked -p rune-lanes-browser --target wasm32-unknown-unknown --release
 wasm-bindgen --target web --out-dir "$output" --out-name rune_lanes_browser target/wasm32-unknown-unknown/release/rune_lanes_browser.wasm

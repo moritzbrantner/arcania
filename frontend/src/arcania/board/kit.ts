@@ -1,5 +1,5 @@
-// The models of the board: the release `arcania-board` of asset-tooling, which
-// scripts/fetch-board-kit.ts puts into ./kit. It ships pieces without colours.
+// The models of the board: the kit `arcania-board` (kits/arcania-board.md). It
+// ships pieces without colours.
 // `build` puts pieces together and paints them into one mesh.
 import {
   AnimationClip,
@@ -18,13 +18,13 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import people from "./kit/arcania-board.people.glb";
-import creatures from "./kit/arcania-board.creatures.glb";
-import places from "./kit/arcania-board.places.glb";
-import peopleTone from "./kit/arcania-board.people-tone.webp";
-import creaturesTone from "./kit/arcania-board.creatures-tone.webp";
-import placesTone from "./kit/arcania-board.places-tone.webp";
-import ground from "./kit/arcania-board.ground.webp";
+import people from "../../../../assets/kits/arcania-board/arcania-board.people.glb";
+import creatures from "../../../../assets/kits/arcania-board/arcania-board.creatures.glb";
+import places from "../../../../assets/kits/arcania-board/arcania-board.places.glb";
+import peopleTone from "../../../../assets/kits/arcania-board/arcania-board.people-tone.webp";
+import creaturesTone from "../../../../assets/kits/arcania-board/arcania-board.creatures-tone.webp";
+import placesTone from "../../../../assets/kits/arcania-board/arcania-board.places-tone.webp";
+import ground from "../../../../assets/kits/arcania-board/arcania-board.ground.webp";
 import { shades, type Palette } from "./palette";
 
 type Piece = {
