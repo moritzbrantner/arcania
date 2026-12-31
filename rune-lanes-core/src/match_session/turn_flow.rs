@@ -383,5 +383,7 @@ impl MatchState {
             self.log
                 .insert(0, format!("{} was knocked out.", side.label()));
         }
+        // The pieces that left may have held a Building.
+        self.settle_auras(frames, action_index);
     }
 }

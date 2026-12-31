@@ -1176,3 +1176,170 @@ fn movement_summoned_unit_can_move_then_attack_with_its_entry_budget() {
     assert!(unit.has_attacked);
     assert_eq!(unit_armor(&game, "enemy"), Some(3));
 }
+
+fn catalog_card(template_id: &str) -> Card {
+    starter_card_templates()
+        .into_iter()
+        .find(|card| card.template_id == template_id)
+        .expect("the card is in the catalog")
+}
+
+fn carried_item(template_id: &str) -> CarriedItem {
+    let card = catalog_card(template_id);
+    let CardKind::Item {
+        passive, active, ..
+    } = card.kind
+    else {
+        panic!("{template_id} must be an Item card");
+    };
+    CarriedItem {
+        id: card.id,
+        template_id: card.template_id,
+        name: card.name,
+        passive,
+        active,
+        active_used_this_turn: false,
+    }
+}
+
+/// The Solo AI's turn in `phase`, with nothing in hand.
+fn solo_ai_turn(phase: Phase) -> MatchState {
+    let mut state = MatchState::new_with_seed(7);
+    state.active_side = Side::Opponent;
+    state.phase = phase;
+    state.opponent.hand.clear();
+    state
+}
+
+fn baseline_solo_ai_command(state: &MatchState) -> Option<crate::commands::GameCommand> {
+    let command = state
+        .next_solo_ai_game_command_with_policy(Side::Opponent, &SoloAiPolicy::baseline())
+        .expect("the Solo AI can decide");
+    if let Some(command) = &command {
+        assert!(
+            state
+                .queries()
+                .command_availability(Side::Opponent, command)
+                .allowed
+        );
+    }
+    command
+}
+
+#[test]
+fn solo_ai_activates_a_later_item_when_the_first_has_no_use() {
+    use crate::commands::GameCommand;
+    let mut state = solo_ai_turn(Phase::Attack);
+    state.opponent.hero.position = hex(0, 1);
+    state.opponent.hero.items = vec![carried_item("salve-kit"), carried_item("spark-needle")];
+
+    assert_eq!(
+        baseline_solo_ai_command(&state),
+        Some(GameCommand::ActivateItem {
+            carrier_id: state.opponent.hero.id.clone(),
+            item_id: "spark-needle".to_string(),
+            target: Some(ActionTarget::Piece {
+                piece_id: state.player.hero.id.clone(),
+            }),
+        })
+    );
+}
+
+#[test]
+fn solo_ai_equips_a_carrier_with_room_when_the_strongest_is_full() {
+    use crate::commands::GameCommand;
+    let mut state = solo_ai_turn(Phase::CardPlay);
+    let mut veteran = board_unit("veteran", Side::Opponent, hex(0, -2), 5, 1, 3);
+    veteran.items = (0..MAX_CARRIED_ITEMS)
+        .map(|index| CarriedItem {
+            id: format!("trinket-{index}"),
+            template_id: "trinket".to_string(),
+            name: "Trinket".to_string(),
+            passive: ItemPassiveEffect::StatBonus {
+                attack: 0,
+                armor: 0,
+                max_ap: 0,
+            },
+            active: None,
+            active_used_this_turn: false,
+        })
+        .collect();
+    state.board.units.push(veteran);
+    state
+        .board
+        .units
+        .push(board_unit("recruit", Side::Opponent, hex(1, -3), 3, 1, 3));
+    let needle = catalog_card("spark-needle");
+    state.opponent.mana = needle.cost;
+    state.opponent.hand = vec![needle.clone()];
+
+    assert_eq!(
+        baseline_solo_ai_command(&state),
+        Some(GameCommand::PlayCard {
+            card_id: needle.id,
+            target: ActionTarget::Piece {
+                piece_id: "recruit".to_string(),
+            },
+        })
+    );
+}
+
+#[test]
+fn solo_ai_equips_a_later_item_card_when_the_first_has_no_carrier() {
+    use crate::commands::GameCommand;
+    let mut state = solo_ai_turn(Phase::CardPlay);
+    // The only Unit has no action points left, so the rule does not want to equip it.
+    let mut spent = board_unit("spent", Side::Opponent, hex(0, -2), 1, 1, 3);
+    spent.ap_remaining = 0;
+    state.board.units.push(spent);
+    let mut units_only = catalog_card("spark-needle");
+    let CardKind::Item { targets, .. } = &mut units_only.kind else {
+        panic!("Spark Needle must be an Item card");
+    };
+    *targets = BuffTargetPolicy::UnitsOnly;
+    let salve = catalog_card("salve-kit");
+    state.opponent.mana = units_only.cost + salve.cost;
+    state.opponent.hand = vec![units_only, salve.clone()];
+
+    assert_eq!(
+        baseline_solo_ai_command(&state),
+        Some(GameCommand::PlayCard {
+            card_id: salve.id,
+            target: ActionTarget::Piece {
+                piece_id: state.opponent.hero.id.clone(),
+            },
+        })
+    );
+}
+
+#[test]
+fn solo_ai_builds_a_mana_well_on_the_next_hex_when_the_nearest_has_a_building() {
+    use crate::commands::GameCommand;
+    let mut state = solo_ai_turn(Phase::CardPlay);
+    let nearest = hex(0, -2);
+    let CardKind::Building { effect } = catalog_card("stone-bastion").kind else {
+        panic!("Stone Bastion must be a Building card");
+    };
+    state.board.buildings.push(Building {
+        id: "bastion".to_string(),
+        template_id: "stone-bastion".to_string(),
+        name: "Stone Bastion".to_string(),
+        position: nearest,
+        effect,
+        activated_this_turn: false,
+    });
+    let well = catalog_card("mana-well");
+    state.opponent.mana = well.cost;
+    state.opponent.hand = vec![well.clone()];
+
+    let Some(GameCommand::PlayCard {
+        card_id,
+        target: ActionTarget::Hex { coord },
+    }) = baseline_solo_ai_command(&state)
+    else {
+        panic!("the Solo AI should build its Mana Well");
+    };
+    assert_eq!(card_id, well.id);
+    assert_ne!(coord, nearest);
+    assert_eq!(coord.distance(state.opponent.hero.position), 1);
+}

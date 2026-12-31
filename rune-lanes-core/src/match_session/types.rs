@@ -28,6 +28,8 @@ pub struct MatchState {
     pub(super) next_unit_id: u32,
     pub(super) next_item_id: u32,
     pub(super) next_building_id: u32,
+    /// The Building aura bonus each piece's stats include right now, by piece id.
+    pub(super) auras: std::collections::BTreeMap<String, super::AuraBonus>,
     /// Set on the throwaway clone of a command legality check and while an event
     /// stream is rehydrated. Their replay frames are discarded, so they do not
     /// serialize a snapshot per event.

@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::{HexBoard, MatchState, PlayerState, Side, apply_ap_delta};
+use super::{MatchState, PlayerState, Side};
 
 impl MatchState {
     pub fn public_value_for_side(&self, viewer_side: Side) -> serde_json::Value {
@@ -58,18 +58,6 @@ impl MatchState {
                 )
             })
             .collect()
-    }
-
-    pub(super) fn public_board(&self) -> HexBoard {
-        let mut board = self.board.clone();
-        for unit in &mut board.units {
-            let bonus = self.aura_stat_bonus_for(unit.side, unit.position, false);
-            unit.attack = unit.attack.saturating_add(bonus.attack).max(0);
-            unit.armor = unit.armor.saturating_add(bonus.armor).max(1);
-            unit.max_armor = unit.max_armor.saturating_add(bonus.armor).max(1);
-            apply_ap_delta(&mut unit.ap_remaining, &mut unit.max_ap, bonus.max_ap);
-        }
-        board
     }
 
     /// Read-only participant access for application projections.

@@ -78,6 +78,7 @@ fn shared_view_shows_the_aura_attack_that_combat_uses() {
         activated_this_turn: false,
     });
 
+    settle_auras(&mut game);
     let combat_attack = game.piece_view("squire").expect("unit exists").attack;
     assert_eq!(combat_attack, 2);
     for side in [Side::Player, Side::Opponent] {

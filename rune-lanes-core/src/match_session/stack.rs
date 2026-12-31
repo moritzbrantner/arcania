@@ -77,6 +77,36 @@ impl MatchState {
             return;
         };
 
+        // As in Arcania, nothing a knocked-out Participant had pending resolves. A card it
+        // played stays in its discard pile and its Mana stays spent, as for any card that
+        // cannot resolve.
+        if self.ruleset.turn.knockout_cancels_pending_actions
+            && self.player_ref(item.side).knocked_out
+        {
+            self.log.insert(
+                0,
+                format!(
+                    "{} was knocked out before its action resolved.",
+                    item.side.label()
+                ),
+            );
+        } else {
+            self.resolve_stack_item(item, frames, action_index);
+        }
+
+        self.settle_auras(frames, action_index);
+        self.priority_passes.clear();
+        self.priority_side = self.action_stack.last().and_then(|item| {
+            self.next_priority_side_for_team(item.side.opposing_team(), Some(item.side), &[])
+        });
+    }
+
+    fn resolve_stack_item(
+        &mut self,
+        item: StackItem,
+        frames: &mut Vec<RecordedReplayFrame>,
+        action_index: Option<u32>,
+    ) {
         match item.action {
             StackAction::PlayUnit { card, coord } => {
                 self.resolve_unit_card(item.side, card, coord, frames, action_index);
@@ -127,11 +157,6 @@ impl MatchState {
                 );
             }
         }
-
-        self.priority_passes.clear();
-        self.priority_side = self.action_stack.last().and_then(|item| {
-            self.next_priority_side_for_team(item.side.opposing_team(), Some(item.side), &[])
-        });
     }
 
     fn resolve_building_card(

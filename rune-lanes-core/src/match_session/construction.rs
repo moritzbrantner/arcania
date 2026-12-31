@@ -469,6 +469,7 @@ impl MatchState {
             next_unit_id: 1,
             next_item_id: 1,
             next_building_id: 1,
+            auras: Default::default(),
             skip_replay_frames: false,
         };
 

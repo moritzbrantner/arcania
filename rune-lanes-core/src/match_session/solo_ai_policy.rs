@@ -51,8 +51,10 @@ impl SoloAiPolicy {
         accepts: impl Fn(SoloAiRuleId, &SoloAiActionIntent) -> bool,
     ) -> SoloAiDecision {
         for rule in &self.rules {
-            if let Some(intent) = self.evaluate_rule(*rule, view)
-                && accepts(*rule, &intent)
+            if let Some(intent) = self
+                .rule_candidates(*rule, view)
+                .into_iter()
+                .find(|intent| accepts(*rule, intent))
             {
                 return SoloAiDecision::TakeAction(intent);
             }
@@ -61,20 +63,26 @@ impl SoloAiPolicy {
         SoloAiDecision::FinishTurn
     }
 
-    fn evaluate_rule(&self, rule: SoloAiRuleId, view: &SoloAiView) -> Option<SoloAiActionIntent> {
+    /// What a rule would do, best first. The caller takes the first legal one,
+    /// so a rule lists its choices here and leaves legality to the query facade.
+    fn rule_candidates(&self, rule: SoloAiRuleId, view: &SoloAiView) -> Vec<SoloAiActionIntent> {
         match rule {
             #[cfg(any(test, feature = "test-support"))]
-            SoloAiRuleId::InvalidAttack => Some(SoloAiActionIntent::Attack {
+            SoloAiRuleId::InvalidAttack => vec![SoloAiActionIntent::Attack {
                 attacker_id: "missing-attacker".to_string(),
                 target_id: "missing-target".to_string(),
-            }),
-            SoloAiRuleId::InRangeAttack => self.in_range_attack(view),
-            SoloAiRuleId::UsefulSpell => self.useful_spell(view),
-            SoloAiRuleId::UsefulItemActivation => self.useful_item_activation(view),
-            SoloAiRuleId::UsefulItemEquip => self.useful_item_equip(view),
-            SoloAiRuleId::BuildManaSource => self.build_mana_source(view),
-            SoloAiRuleId::HighestCostUnitSummon => self.highest_cost_unit_summon(view),
-            SoloAiRuleId::MoveTowardPlayerHero => self.move_toward_player_hero(view),
+            }],
+            SoloAiRuleId::InRangeAttack => self.in_range_attack(view).into_iter().collect(),
+            SoloAiRuleId::UsefulSpell => self.useful_spell(view).into_iter().collect(),
+            SoloAiRuleId::UsefulItemActivation => self.useful_item_activations(view),
+            SoloAiRuleId::UsefulItemEquip => self.useful_item_equips(view),
+            SoloAiRuleId::BuildManaSource => self.mana_source_builds(view),
+            SoloAiRuleId::HighestCostUnitSummon => {
+                self.highest_cost_unit_summon(view).into_iter().collect()
+            }
+            SoloAiRuleId::MoveTowardPlayerHero => {
+                self.move_toward_player_hero(view).into_iter().collect()
+            }
         }
     }
 
@@ -208,7 +216,11 @@ impl SoloAiPolicy {
         })
     }
 
-    fn useful_item_equip(&self, view: &SoloAiView) -> Option<SoloAiActionIntent> {
+    /// Every affordable Item card in hand order, each on its Carriers from the
+    /// highest attack down. A Carrier that already has all its Items is not a
+    /// legal target, so the card goes to the next one.
+    fn useful_item_equips(&self, view: &SoloAiView) -> Vec<SoloAiActionIntent> {
+        let mut intents = Vec::new();
         for card in view
             .opponent_hand
             .iter()
@@ -217,7 +229,7 @@ impl SoloAiPolicy {
             let CardKind::Item { targets, range, .. } = card.kind else {
                 continue;
             };
-            let target = view
+            let mut carriers: Vec<_> = view
                 .opponent_pieces
                 .iter()
                 .filter(|piece| piece.ap_remaining > 0 || piece.id == view.opponent_hero.id)
@@ -225,19 +237,28 @@ impl SoloAiPolicy {
                 .filter(|piece| {
                     view.opponent_hero.position.distance(piece.position) <= i32::from(range)
                 })
-                .max_by_key(|piece| piece.attack)?;
+                .collect();
+            // Among Carriers of equal attack the later piece comes first.
+            carriers.reverse();
+            carriers.sort_by_key(|piece| std::cmp::Reverse(piece.attack));
 
-            return Some(SoloAiActionIntent::PlayCard {
-                card_id: card.id.clone(),
-                target: ActionTarget::Piece {
-                    piece_id: target.id.clone(),
-                },
-            });
+            intents.extend(
+                carriers
+                    .into_iter()
+                    .map(|carrier| SoloAiActionIntent::PlayCard {
+                        card_id: card.id.clone(),
+                        target: ActionTarget::Piece {
+                            piece_id: carrier.id.clone(),
+                        },
+                    }),
+            );
         }
-        None
+        intents
     }
 
-    fn useful_item_activation(&self, view: &SoloAiView) -> Option<SoloAiActionIntent> {
+    /// Every carried Item that has a use right now, in the order they are carried.
+    fn useful_item_activations(&self, view: &SoloAiView) -> Vec<SoloAiActionIntent> {
+        let mut intents = Vec::new();
         for item in &view.opponent_carried_items {
             if item.carrier.ap_remaining == 0 || item.active_used_this_turn {
                 continue;
@@ -273,19 +294,25 @@ impl SoloAiPolicy {
                     .iter()
                     .any(|piece| item.carrier.position.distance(piece.position) <= 2)
                     .then_some(None),
-            }?;
+            };
+            let Some(target) = target else {
+                continue;
+            };
 
-            return Some(SoloAiActionIntent::ActivateItem {
+            intents.push(SoloAiActionIntent::ActivateItem {
                 carrier_id: item.carrier.id.clone(),
                 item_id: item.item_id.clone(),
                 target,
             });
         }
-        None
+        intents
     }
 
-    fn build_mana_source(&self, view: &SoloAiView) -> Option<SoloAiActionIntent> {
-        let card = view.opponent_hand.iter().find(|card| {
+    /// The first affordable Mana source card on each free Hex next to the Hero,
+    /// nearest to the enemy Hero first. A Hex that already has a Building is
+    /// not a legal target, so the card goes to the next one.
+    fn mana_source_builds(&self, view: &SoloAiView) -> Vec<SoloAiActionIntent> {
+        let Some(card) = view.opponent_hand.iter().find(|card| {
             card.cost <= view.opponent_mana
                 && matches!(
                     card.kind,
@@ -294,13 +321,23 @@ impl SoloAiPolicy {
                             effect: BuildingEffect::TurnStartMana { .. }
                         }
                 )
-        })?;
-        let coord = self.best_mana_source_hex(view)?;
+        }) else {
+            return Vec::new();
+        };
+        let mut hexes: Vec<_> = self
+            .empty_neighbors(view, view.opponent_hero.position)
+            .into_iter()
+            .filter(|coord| !view.mana_sources.contains(coord))
+            .collect();
+        hexes.sort_by_key(|coord| coord.distance(view.player_hero.position));
 
-        Some(SoloAiActionIntent::PlayCard {
-            card_id: card.id.clone(),
-            target: ActionTarget::Hex { coord },
-        })
+        hexes
+            .into_iter()
+            .map(|coord| SoloAiActionIntent::PlayCard {
+                card_id: card.id.clone(),
+                target: ActionTarget::Hex { coord },
+            })
+            .collect()
     }
 
     fn move_toward_player_hero(&self, view: &SoloAiView) -> Option<SoloAiActionIntent> {
@@ -335,13 +372,6 @@ impl SoloAiPolicy {
     fn best_summon_hex(&self, view: &SoloAiView) -> Option<HexCoord> {
         self.empty_neighbors(view, view.opponent_hero.position)
             .into_iter()
-            .min_by_key(|coord| coord.distance(view.player_hero.position))
-    }
-
-    fn best_mana_source_hex(&self, view: &SoloAiView) -> Option<HexCoord> {
-        self.empty_neighbors(view, view.opponent_hero.position)
-            .into_iter()
-            .filter(|coord| !view.mana_sources.contains(coord))
             .min_by_key(|coord| coord.distance(view.player_hero.position))
     }
 

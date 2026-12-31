@@ -122,6 +122,10 @@ _Avoid_: building spell, structure card
 Spending 1 action point from a Hero or Unit occupying a Building to use that Building's activated effect.
 _Avoid_: building trigger, tower action
 
+**Building aura**:
+A stat bonus a Building gives to allied pieces within its range while a piece of that Team occupies it. The bonus is part of the piece's attack, Unit armor and action points for as long as it applies, so the board shows what the rules use. It is taken back when the piece leaves the range or the Building is no longer occupied; a Unit that loses its last Unit armor this way is destroyed. An aura gives a Hero no armor.
+_Avoid_: passive buff, zone effect
+
 **Hero shield**:
 A persistent damage buffer on a Hero, created by shield-granting buffs and consumed before Hero HP.
 _Avoid_: hero armor, temporary health
@@ -376,7 +380,7 @@ The side whose turn may submit match actions.
 _Avoid_: current user
 
 **Knockout**:
-The state where a Participant's Hero has been defeated before the match ends. A knocked-out Participant no longer takes turns or controls pieces.
+The state where a Participant's Hero has been defeated before the match ends. A knocked-out Participant no longer takes turns or controls pieces, and nothing it still had pending on the action stack resolves.
 _Avoid_: death, elimination
 
 **Forfeit**:

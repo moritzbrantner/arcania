@@ -54,6 +54,12 @@ fn advance_solo_ai_until_player_turn(game: &mut MatchState) {
     panic!("AI did not return control to the player");
 }
 
+/// Applies Building auras to a board a test put together by hand; in a match
+/// every resolved action does this.
+fn settle_auras(game: &mut MatchState) {
+    game.settle_auras(&mut Vec::new(), None);
+}
+
 fn unit_armor(game: &MatchState, unit_id: &str) -> Option<i32> {
     game.board
         .units

@@ -682,3 +682,188 @@ fn hero_knockout_does_not_advance_attacker() {
     assert_eq!(game.player.hero.position, hex(0, 3));
     assert_eq!(game.phase, Phase::MatchOver);
 }
+
+fn aura_building(id: &str, armor: i32, max_ap: i8) -> Building {
+    Building {
+        id: id.to_string(),
+        template_id: id.to_string(),
+        name: id.to_string(),
+        position: hex(0, 0),
+        effect: BuildingEffect::AuraStatBonus {
+            range: 1,
+            targets: BuffTargetPolicy::UnitsOnly,
+            attack: 0,
+            armor,
+            max_ap,
+        },
+        activated_this_turn: false,
+    }
+}
+
+/// A Stone Bastion as the only Building, in the centre, with `side`'s "keeper" on it.
+fn hold_stone_bastion(game: &mut MatchState, side: Side) {
+    game.board.buildings = vec![aura_building("stone-bastion", 1, 0)];
+    game.board
+        .units
+        .push(board_unit("keeper", side, hex(0, 0), 0, 1, 5));
+}
+
+fn shown_unit(game: &MatchState, unit_id: &str) -> serde_json::Value {
+    game.public_value_for_side(Side::Player)["board"]["units"]
+        .as_array()
+        .expect("the board lists its units")
+        .iter()
+        .find(|unit| unit["id"] == unit_id)
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn move_unit(game: &mut MatchState, unit_id: &str, to: HexCoord) -> Vec<RecordedReplayFrame> {
+    game.apply_action_recording(
+        MatchActionRequest::MovePiece {
+            piece_id: unit_id.to_string(),
+            to,
+        },
+        0,
+    )
+    .expect("the unit can move")
+}
+
+#[test]
+fn stone_bastion_armor_counts_in_combat() {
+    let mut game = MatchState::new_with_seed(7);
+    hold_stone_bastion(&mut game, Side::Opponent);
+    game.board
+        .units
+        .push(board_unit("guarded", Side::Opponent, hex(1, 0), 0, 1, 2));
+    game.board
+        .units
+        .push(board_unit("raider", Side::Player, hex(2, 0), 2, 1, 5));
+    settle_auras(&mut game);
+    assert_eq!(shown_unit(&game, "guarded")["armor"], 3);
+    let saved = game.to_snapshot_json().expect("the match serializes");
+    let mut reloaded = MatchState::from_snapshot_json(&saved).expect("the match loads");
+    settle_auras(&mut reloaded);
+    assert_eq!(
+        unit_armor(&reloaded, "guarded"),
+        Some(3),
+        "a saved match knows the bonus is already in the armor"
+    );
+    enter_attack_phase(&mut game);
+
+    game.apply_action(MatchActionRequest::Attack {
+        attacker_id: "raider".to_string(),
+        target_id: "guarded".to_string(),
+    })
+    .expect("the raider can attack the adjacent unit");
+
+    assert_eq!(
+        unit_armor(&game, "guarded"),
+        Some(1),
+        "2 damage leaves 1 of the 3 armor the board showed"
+    );
+    assert_eq!(shown_unit(&game, "guarded")["armor"], 1);
+}
+
+#[test]
+fn a_unit_leaving_a_stone_bastion_gives_its_armor_back() {
+    let mut game = MatchState::new_with_seed(7);
+    hold_stone_bastion(&mut game, Side::Player);
+    for (id, position) in [("fresh", hex(-1, 0)), ("hurt", hex(1, 0))] {
+        game.board
+            .units
+            .push(board_unit(id, Side::Player, position, 1, 1, 2));
+    }
+    settle_auras(&mut game);
+    game.damage_piece("hurt", 2);
+    assert_eq!(unit_armor(&game, "hurt"), Some(1));
+
+    move_unit(&mut game, "fresh", hex(-2, 0));
+    let frames = move_unit(&mut game, "hurt", hex(2, 0));
+
+    let fresh = shown_unit(&game, "fresh");
+    assert_eq!(
+        (&fresh["armor"], &fresh["maxArmor"]),
+        (&json!(2), &json!(2))
+    );
+    assert_eq!(
+        unit_armor(&game, "hurt"),
+        None,
+        "its last armor came from the Stone Bastion"
+    );
+    assert!(frames.iter().any(|frame| matches!(
+        &frame.event,
+        ReplayEvent::UnitDestroyed { unit_id, .. } if unit_id == "hurt"
+    )));
+}
+
+#[test]
+fn stone_bastion_armor_ends_when_nobody_holds_the_building() {
+    let mut game = MatchState::new_with_seed(7);
+    hold_stone_bastion(&mut game, Side::Player);
+    for (id, position) in [("fresh", hex(-1, 0)), ("hurt", hex(1, 0))] {
+        game.board
+            .units
+            .push(board_unit(id, Side::Player, position, 1, 1, 2));
+    }
+    settle_auras(&mut game);
+    assert_eq!(unit_armor(&game, "keeper"), Some(6));
+    game.damage_piece("hurt", 2);
+
+    move_unit(&mut game, "keeper", hex(0, -1));
+
+    assert_eq!(unit_armor(&game, "keeper"), Some(5));
+    assert_eq!(unit_armor(&game, "fresh"), Some(2));
+    assert_eq!(unit_armor(&game, "hurt"), None);
+}
+
+#[test]
+fn action_points_from_an_aura_can_be_spent() {
+    let mut game = MatchState::new_with_seed(7);
+    game.board.buildings = vec![aura_building("drill-yard", 0, 1)];
+    for (id, position) in [("keeper", hex(0, 0)), ("runner", hex(1, 0))] {
+        game.board
+            .units
+            .push(board_unit(id, Side::Player, position, 1, 1, 2));
+    }
+    settle_auras(&mut game);
+    let runner = shown_unit(&game, "runner");
+    assert_eq!(
+        (&runner["apRemaining"], &runner["maxAp"]),
+        (&json!(3), &json!(3))
+    );
+
+    for to in [hex(1, -1), hex(0, -1), hex(-1, 0)] {
+        game.apply_action(MatchActionRequest::MovePiece {
+            piece_id: "runner".to_string(),
+            to,
+        })
+        .expect("the board shows an action point for this move");
+    }
+
+    assert_eq!(shown_unit(&game, "runner")["apRemaining"], 0);
+}
+
+#[test]
+fn matches_of_the_earlier_ruleset_keep_stone_bastion_armor_out_of_combat() {
+    let mut game = MatchState::new_with_seed(7);
+    game.ruleset = crate::rules::MOVEMENT_CARD_RULESET;
+    hold_stone_bastion(&mut game, Side::Opponent);
+    game.board
+        .units
+        .push(board_unit("guarded", Side::Opponent, hex(1, 0), 0, 1, 2));
+    game.board
+        .units
+        .push(board_unit("raider", Side::Player, hex(2, 0), 2, 1, 5));
+    settle_auras(&mut game);
+    assert_eq!(shown_unit(&game, "guarded")["armor"], 3);
+    enter_attack_phase(&mut game);
+
+    game.apply_action(MatchActionRequest::Attack {
+        attacker_id: "raider".to_string(),
+        target_id: "guarded".to_string(),
+    })
+    .expect("the raider can attack the adjacent unit");
+
+    assert_eq!(unit_armor(&game, "guarded"), None);
+}

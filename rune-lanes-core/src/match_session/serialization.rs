@@ -35,6 +35,8 @@ pub(super) struct MatchSnapshot {
     next_item_id: u32,
     #[serde(default = "default_next_building_id")]
     next_building_id: u32,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    auras: std::collections::BTreeMap<String, super::AuraBonus>,
 }
 
 fn legacy_ruleset() -> crate::rules::RuneLanesRuleset {
@@ -63,6 +65,7 @@ impl From<&MatchState> for MatchSnapshot {
             next_unit_id: match_state.next_unit_id,
             next_item_id: match_state.next_item_id,
             next_building_id: match_state.next_building_id,
+            auras: match_state.auras.clone(),
         }
     }
 }
@@ -92,6 +95,7 @@ impl From<MatchSnapshot> for MatchState {
             next_unit_id: snapshot.next_unit_id,
             next_item_id: snapshot.next_item_id,
             next_building_id: snapshot.next_building_id,
+            auras: snapshot.auras,
             skip_replay_frames: false,
         }
     }
