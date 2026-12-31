@@ -380,7 +380,7 @@ The side whose turn may submit match actions.
 _Avoid_: current user
 
 **Knockout**:
-The state where a Participant's Hero has been defeated before the match ends. A knocked-out Participant no longer takes turns or controls pieces.
+The state where a Participant's Hero has been defeated before the match ends. A knocked-out Participant no longer takes turns or controls pieces, and nothing it still had pending on the action stack resolves.
 _Avoid_: death, elimination
 
 **Forfeit**:

@@ -559,3 +559,99 @@ fn lower_priority_spells_cannot_answer_pending_actions() {
 
     assert_eq!(result.err(), Some(MatchError::PriorityTooLow));
 }
+
+#[test]
+fn two_v_two_unit_card_of_a_knocked_out_participant_does_not_resolve() {
+    let mut game = two_v_two([HeroType::Runekeeper; 4]);
+    let card = |template_id: &str| {
+        starter_card_templates()
+            .into_iter()
+            .find(|card| card.template_id == template_id)
+            .expect("the card is in the catalog")
+    };
+    let squire = card("ember-squire");
+    let squire_cost = squire.cost;
+    let squire_id = put_card_in_side_hand(&mut game, Side::Player, squire);
+    let jolt_id = put_card_in_side_hand(&mut game, Side::Opponent, card("spark-jolt"));
+    game.player.mana = 5;
+    game.opponent.mana = 5;
+    game.player.hero.hp = 1;
+    let player_hero = game.player.hero.clone();
+    game.opponent.hero.position = HexCoord {
+        q: player_hero.position.q,
+        r: player_hero.position.r - 2,
+    };
+    let coord = player_hero
+        .position
+        .neighbors()
+        .into_iter()
+        .find(|coord| game.board.is_valid(*coord) && !game.is_occupied(*coord))
+        .expect("a free neighboring hex");
+
+    game.apply_action_recording_for_side(
+        Side::Player,
+        MatchActionRequest::PlayCard {
+            card_id: squire_id.clone(),
+            target: ActionTarget::Hex { coord },
+        },
+        0,
+    )
+    .expect("the active participant can play a unit");
+    game.apply_action_recording_for_side(
+        Side::Opponent,
+        MatchActionRequest::PlayCard {
+            card_id: jolt_id,
+            target: ActionTarget::Piece {
+                piece_id: player_hero.id,
+            },
+        },
+        1,
+    )
+    .expect("the opponent can respond with a damage spell");
+    pass_until_stack_is_empty(&mut game);
+
+    assert!(game.player.knocked_out);
+    assert_eq!(game.winner, None);
+    assert!(
+        game.board
+            .units
+            .iter()
+            .all(|unit| unit.side != Side::Player),
+        "a knocked-out participant controls no pieces"
+    );
+    assert!(!game.is_occupied(coord));
+    assert_eq!(game.player.mana, 5 - squire_cost, "the Mana stays spent");
+    assert!(
+        game.player.discard.iter().any(|card| card.id == squire_id),
+        "the card stays in the discard pile"
+    );
+}
+
+#[test]
+fn two_v_two_spell_of_a_knocked_out_participant_does_not_resolve() {
+    let mut game = two_v_two([HeroType::Runekeeper; 4]);
+    let jolt = starter_card_templates()
+        .into_iter()
+        .find(|card| card.template_id == "spark-jolt")
+        .expect("the card is in the catalog");
+    game.opponent.hero.position = HexCoord {
+        q: game.player.hero.position.q,
+        r: game.player.hero.position.r - 2,
+    };
+    let target_hp = game.opponent.hero.hp;
+    game.push_stack_item(
+        Side::Player,
+        3,
+        StackAction::CastSpell {
+            card: CardSummary::from(&jolt),
+            target_id: game.opponent.hero.id.clone(),
+        },
+    );
+    game.player.hero.hp = 0;
+
+    game.check_winner(&mut Vec::new(), None);
+    pass_until_stack_is_empty(&mut game);
+
+    assert!(game.player.knocked_out);
+    assert_eq!(game.opponent.hero.hp, target_hp);
+}
