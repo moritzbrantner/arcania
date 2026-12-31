@@ -156,6 +156,7 @@ fn two_v_two_building_aura_strengthens_teammate_units() {
             .push(board_unit(id, side, position, 1, 1, 5));
     }
 
+    settle_auras(&mut game);
     let attack = |id| game.piece_view(id).expect("unit is on the board").attack;
     assert_eq!(attack("occupant"), 2);
     assert_eq!(attack("teammate"), 2, "allied units include the teammate's");

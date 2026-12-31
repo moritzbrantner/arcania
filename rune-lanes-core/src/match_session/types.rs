@@ -28,6 +28,8 @@ pub struct MatchState {
     pub(super) next_unit_id: u32,
     pub(super) next_item_id: u32,
     pub(super) next_building_id: u32,
+    /// The Building aura bonus each piece's stats include right now, by piece id.
+    pub(super) auras: std::collections::BTreeMap<String, super::AuraBonus>,
     /// Set on the throwaway clone of a command legality check and while an event
     /// stream is rehydrated. Their replay frames are discarded, so they do not
     /// serialize a snapshot per event.
@@ -84,7 +86,7 @@ impl Serialize for MatchState {
             "participants",
             &self.public_participants_for_side(Side::Player),
         )?;
-        state.serialize_field("board", &self.public_board())?;
+        state.serialize_field("board", &self.board)?;
         state.serialize_field("actionStack", &self.action_stack)?;
         state.serialize_field("log", &self.log)?;
         state.serialize_field("winner", &self.winner)?;

@@ -1,6 +1,6 @@
 use super::{
-    BuffTargetPolicy, BuildingEffect, Hero, HexCoord, MatchState, PieceView, PlayerState, Side,
-    StatBonus, StatusKind, Team, Unit, card_interactions, has_status,
+    BuffTargetPolicy, Hero, HexCoord, MatchState, PieceView, PlayerState, Side, StatusKind, Team,
+    Unit, card_interactions, has_status,
 };
 
 impl MatchState {
@@ -79,15 +79,14 @@ impl MatchState {
         let mut pieces = if participant.knocked_out {
             Vec::new()
         } else {
-            vec![self.apply_aura_to_piece_view(PieceView::from(&participant.hero))]
+            vec![PieceView::from(&participant.hero)]
         };
         pieces.extend(
             self.board
                 .units
                 .iter()
                 .filter(|unit| unit.side == side)
-                .map(PieceView::from)
-                .map(|piece| self.apply_aura_to_piece_view(piece)),
+                .map(PieceView::from),
         );
         pieces
     }
@@ -107,7 +106,7 @@ impl MatchState {
     pub(super) fn piece_view_at(&self, coord: HexCoord) -> Option<PieceView> {
         for participant in self.participants() {
             if !participant.knocked_out && participant.hero.position == coord {
-                return Some(self.apply_aura_to_piece_view(PieceView::from(&participant.hero)));
+                return Some(PieceView::from(&participant.hero));
             }
         }
         self.board
@@ -115,13 +114,12 @@ impl MatchState {
             .iter()
             .find(|unit| unit.position == coord)
             .map(PieceView::from)
-            .map(|piece| self.apply_aura_to_piece_view(piece))
     }
 
     pub(super) fn piece_view(&self, piece_id: &str) -> Option<PieceView> {
         for participant in self.participants() {
             if !participant.knocked_out && participant.hero.id == piece_id {
-                return Some(self.apply_aura_to_piece_view(PieceView::from(&participant.hero)));
+                return Some(PieceView::from(&participant.hero));
             }
         }
         self.board
@@ -129,59 +127,9 @@ impl MatchState {
             .iter()
             .find(|unit| unit.id == piece_id)
             .map(PieceView::from)
-            .map(|piece| self.apply_aura_to_piece_view(piece))
     }
 
-    fn apply_aura_to_piece_view(&self, mut piece: PieceView) -> PieceView {
-        let bonus = self.aura_stat_bonus_for(piece.side, piece.position, piece.is_hero);
-        piece.attack = piece.attack.saturating_add(bonus.attack).max(0);
-        piece
-    }
-
-    pub(super) fn aura_stat_bonus_for(
-        &self,
-        side: Side,
-        position: HexCoord,
-        is_hero: bool,
-    ) -> StatBonus {
-        let mut bonus = StatBonus {
-            attack: 0,
-            armor: 0,
-            max_ap: 0,
-            targets: BuffTargetPolicy::UnitsAndHeroes,
-        };
-        for building in &self.board.buildings {
-            let BuildingEffect::AuraStatBonus {
-                range,
-                targets,
-                attack,
-                armor,
-                max_ap,
-                ..
-            } = building.effect
-            else {
-                continue;
-            };
-            if building.position.distance(position) > i32::from(range) {
-                continue;
-            }
-            let occupying_team = self
-                .building_occupant_side(building.position)
-                .map(Side::team);
-            if occupying_team != Some(side.team()) {
-                continue;
-            }
-            if !card_interactions::target_policy_allows(targets, is_hero) {
-                continue;
-            }
-            bonus.attack = bonus.attack.saturating_add(attack);
-            bonus.armor = bonus.armor.saturating_add(armor);
-            bonus.max_ap = bonus.max_ap.saturating_add(max_ap);
-        }
-        bonus
-    }
-
-    fn building_occupant_side(&self, position: HexCoord) -> Option<Side> {
+    pub(super) fn building_occupant_side(&self, position: HexCoord) -> Option<Side> {
         for participant in self.participants() {
             if !participant.knocked_out && participant.hero.position == position {
                 return Some(participant.side);

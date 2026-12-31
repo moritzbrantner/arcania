@@ -128,6 +128,7 @@ impl MatchState {
             }
         }
 
+        self.settle_auras(frames, action_index);
         self.priority_passes.clear();
         self.priority_side = self.action_stack.last().and_then(|item| {
             self.next_priority_side_for_team(item.side.opposing_team(), Some(item.side), &[])
