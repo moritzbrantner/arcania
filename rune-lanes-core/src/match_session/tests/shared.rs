@@ -655,3 +655,32 @@ fn two_v_two_spell_of_a_knocked_out_participant_does_not_resolve() {
     assert!(game.player.knocked_out);
     assert_eq!(game.opponent.hero.hp, target_hp);
 }
+
+#[test]
+fn matches_of_the_earlier_ruleset_still_resolve_the_spell_of_a_knocked_out_participant() {
+    let mut game = two_v_two([HeroType::Runekeeper; 4]);
+    game.ruleset = crate::rules::MOVEMENT_CARD_RULESET;
+    let jolt = starter_card_templates()
+        .into_iter()
+        .find(|card| card.template_id == "spark-jolt")
+        .expect("the card is in the catalog");
+    game.opponent.hero.position = HexCoord {
+        q: game.player.hero.position.q,
+        r: game.player.hero.position.r - 2,
+    };
+    let target_hp = game.opponent.hero.hp;
+    game.push_stack_item(
+        Side::Player,
+        3,
+        StackAction::CastSpell {
+            card: CardSummary::from(&jolt),
+            target_id: game.opponent.hero.id.clone(),
+        },
+    );
+    game.player.hero.hp = 0;
+
+    game.check_winner(&mut Vec::new(), None);
+    pass_until_stack_is_empty(&mut game);
+
+    assert_eq!(game.opponent.hero.hp, target_hp - 1);
+}

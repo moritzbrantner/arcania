@@ -54,15 +54,20 @@ impl RulesetVersion {
     }
 
     fn for_state(state: &MatchState) -> Self {
-        if state.queries().ruleset().turn.movement_card_play {
+        let turn = state.queries().ruleset().turn;
+        if !turn.movement_card_play {
+            Self(crate::rules::legacy_ruleset_version())
+        } else if turn.aura_bonus_in_stats && turn.knockout_cancels_pending_actions {
             Self::current()
         } else {
-            Self(crate::rules::legacy_ruleset_version())
+            Self(crate::rules::movement_card_ruleset_version())
         }
     }
 
     fn is_supported(&self) -> bool {
-        self == &Self::current() || self.0 == crate::rules::legacy_ruleset_version()
+        self == &Self::current()
+            || self.0 == crate::rules::movement_card_ruleset_version()
+            || self.0 == crate::rules::legacy_ruleset_version()
     }
 
     fn validate_state(&self, state: &MatchState) -> Result<(), EventSourcingError> {

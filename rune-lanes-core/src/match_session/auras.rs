@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    BuildingEffect, HexCoord, MatchState, RecordedReplayFrame, ReplayEvent, Side, apply_ap_delta,
-    card_interactions,
+    BuildingEffect, HexBoard, HexCoord, MatchState, PieceView, RecordedReplayFrame, ReplayEvent,
+    Side, apply_ap_delta, card_interactions,
 };
 
 /// The part of a piece's attack, Unit armor and action points that it has from
@@ -28,6 +28,9 @@ impl MatchState {
         frames: &mut Vec<RecordedReplayFrame>,
         action_index: Option<u32>,
     ) {
+        if !self.ruleset.turn.aura_bonus_in_stats {
+            return;
+        }
         loop {
             // Buildings are permanent, so without an aura Building no piece has a bonus.
             if !self
@@ -43,6 +46,35 @@ impl MatchState {
                 return;
             }
         }
+    }
+
+    /// A piece as the rules see it. Matches recorded before auras became part
+    /// of a piece's stats keep their results: there the rules add an aura's
+    /// attack here and use none of its armor or action points.
+    pub(super) fn rules_piece_view(&self, mut piece: PieceView) -> PieceView {
+        if !self.ruleset.turn.aura_bonus_in_stats {
+            let bonus = self.aura_bonus_at(piece.side, piece.position, piece.is_hero);
+            piece.attack = piece.attack.saturating_add(bonus.attack).max(0);
+        }
+        piece
+    }
+
+    /// The board as players see it. Matches recorded before auras became part
+    /// of a piece's stats keep their results: there the board adds the auras
+    /// to the Units it shows, including armor and action points that the rules
+    /// do not use.
+    pub(super) fn public_board(&self) -> HexBoard {
+        let mut board = self.board.clone();
+        if !self.ruleset.turn.aura_bonus_in_stats {
+            for unit in &mut board.units {
+                let bonus = self.aura_bonus_at(unit.side, unit.position, false);
+                unit.attack = unit.attack.saturating_add(bonus.attack).max(0);
+                unit.armor = unit.armor.saturating_add(bonus.armor).max(1);
+                unit.max_armor = unit.max_armor.saturating_add(bonus.armor).max(1);
+                apply_ap_delta(&mut unit.ap_remaining, &mut unit.max_ap, bonus.max_ap);
+            }
+        }
+        board
     }
 
     fn apply_auras(&mut self, frames: &mut Vec<RecordedReplayFrame>, action_index: Option<u32>) {

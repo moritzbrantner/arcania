@@ -80,7 +80,9 @@ impl MatchState {
         // As in Arcania, nothing a knocked-out Participant had pending resolves. A card it
         // played stays in its discard pile and its Mana stays spent, as for any card that
         // cannot resolve.
-        if self.player_ref(item.side).knocked_out {
+        if self.ruleset.turn.knockout_cancels_pending_actions
+            && self.player_ref(item.side).knocked_out
+        {
             self.log.insert(
                 0,
                 format!(

@@ -260,7 +260,7 @@ impl MatchState {
             "playerTwo": self.player_two.as_ref().map(|player| player.replay_value(visibility == ReplayVisibility::Revealed)),
             "opponentTwo": self.opponent_two.as_ref().map(|player| player.replay_value(visibility == ReplayVisibility::Revealed)),
             "participants": self.replay_participants(visibility),
-            "board": self.board,
+            "board": self.public_board(),
             "actionStack": self.action_stack,
             "log": self.log,
             "winner": self.winner,

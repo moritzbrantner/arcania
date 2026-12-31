@@ -86,7 +86,7 @@ impl Serialize for MatchState {
             "participants",
             &self.public_participants_for_side(Side::Player),
         )?;
-        state.serialize_field("board", &self.board)?;
+        state.serialize_field("board", &self.public_board())?;
         state.serialize_field("actionStack", &self.action_stack)?;
         state.serialize_field("log", &self.log)?;
         state.serialize_field("winner", &self.winner)?;

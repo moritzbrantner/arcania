@@ -23,6 +23,14 @@ pub struct TurnRules {
     pub default_attack_range: u8,
     #[serde(default, skip_serializing_if = "is_false")]
     pub movement_card_play: bool,
+    /// A Building aura is part of a piece's stats while it applies, so the rules
+    /// use the armor and action points the board shows.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub aura_bonus_in_stats: bool,
+    /// Nothing a knocked-out Participant still has on the action stack
+    /// resolves.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub knockout_cancels_pending_actions: bool,
 }
 
 fn is_false(value: &bool) -> bool {
@@ -73,6 +81,8 @@ pub(crate) const LEGACY_RULESET: RuneLanesRuleset = RuneLanesRuleset {
         max_carried_items: 3,
         default_attack_range: 1,
         movement_card_play: false,
+        aura_bonus_in_stats: false,
+        knockout_cancels_pending_actions: false,
     },
     heroes: HeroRules {
         runekeeper: HeroRule {
@@ -126,7 +136,8 @@ pub(crate) const LEGACY_RULESET: RuneLanesRuleset = RuneLanesRuleset {
     },
 };
 
-pub const CURRENT_RULESET: RuneLanesRuleset = RuneLanesRuleset {
+// The ruleset that added Card play in the Movement Phase, frozen like the one before it.
+pub(crate) const MOVEMENT_CARD_RULESET: RuneLanesRuleset = RuneLanesRuleset {
     turn: TurnRules {
         movement_card_play: true,
         ..LEGACY_RULESET.turn
@@ -134,8 +145,21 @@ pub const CURRENT_RULESET: RuneLanesRuleset = RuneLanesRuleset {
     ..LEGACY_RULESET
 };
 
+pub const CURRENT_RULESET: RuneLanesRuleset = RuneLanesRuleset {
+    turn: TurnRules {
+        aura_bonus_in_stats: true,
+        knockout_cancels_pending_actions: true,
+        ..MOVEMENT_CARD_RULESET.turn
+    },
+    ..MOVEMENT_CARD_RULESET
+};
+
 pub(crate) fn legacy_ruleset_version() -> String {
     ruleset_version(&LEGACY_RULESET)
+}
+
+pub(crate) fn movement_card_ruleset_version() -> String {
+    ruleset_version(&MOVEMENT_CARD_RULESET)
 }
 
 impl Default for RuneLanesRuleset {
@@ -293,5 +317,23 @@ mod tests {
         let restored: RuneLanesRuleset = serde_json::from_value(legacy).unwrap();
         assert_eq!(restored, LEGACY_RULESET);
         assert!(!restored.turn.movement_card_play);
+    }
+
+    #[test]
+    fn movement_card_ruleset_keeps_its_serialization_and_fingerprint() {
+        assert_eq!(
+            movement_card_ruleset_version(),
+            "rune-lanes-rules-v1-25c5602c53425f84"
+        );
+        assert_ne!(current_ruleset_version(), movement_card_ruleset_version());
+        let frozen = serde_json::to_value(MOVEMENT_CARD_RULESET).unwrap();
+        assert!(frozen["turn"].get("auraBonusInStats").is_none());
+        assert!(
+            frozen["turn"]
+                .get("knockoutCancelsPendingActions")
+                .is_none()
+        );
+        let restored: RuneLanesRuleset = serde_json::from_value(frozen).unwrap();
+        assert_eq!(restored, MOVEMENT_CARD_RULESET);
     }
 }

@@ -79,14 +79,15 @@ impl MatchState {
         let mut pieces = if participant.knocked_out {
             Vec::new()
         } else {
-            vec![PieceView::from(&participant.hero)]
+            vec![self.rules_piece_view(PieceView::from(&participant.hero))]
         };
         pieces.extend(
             self.board
                 .units
                 .iter()
                 .filter(|unit| unit.side == side)
-                .map(PieceView::from),
+                .map(PieceView::from)
+                .map(|piece| self.rules_piece_view(piece)),
         );
         pieces
     }
@@ -106,7 +107,7 @@ impl MatchState {
     pub(super) fn piece_view_at(&self, coord: HexCoord) -> Option<PieceView> {
         for participant in self.participants() {
             if !participant.knocked_out && participant.hero.position == coord {
-                return Some(PieceView::from(&participant.hero));
+                return Some(self.rules_piece_view(PieceView::from(&participant.hero)));
             }
         }
         self.board
@@ -114,12 +115,13 @@ impl MatchState {
             .iter()
             .find(|unit| unit.position == coord)
             .map(PieceView::from)
+            .map(|piece| self.rules_piece_view(piece))
     }
 
     pub(super) fn piece_view(&self, piece_id: &str) -> Option<PieceView> {
         for participant in self.participants() {
             if !participant.knocked_out && participant.hero.id == piece_id {
-                return Some(PieceView::from(&participant.hero));
+                return Some(self.rules_piece_view(PieceView::from(&participant.hero)));
             }
         }
         self.board
@@ -127,6 +129,7 @@ impl MatchState {
             .iter()
             .find(|unit| unit.id == piece_id)
             .map(PieceView::from)
+            .map(|piece| self.rules_piece_view(piece))
     }
 
     pub(super) fn building_occupant_side(&self, position: HexCoord) -> Option<Side> {

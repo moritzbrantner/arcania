@@ -72,7 +72,9 @@
             "openingHandSize": 7,
             "maxCarriedItems": 3,
             "defaultAttackRange": 1,
-            "movementCardPlay": true
+            "movementCardPlay": true,
+            "auraBonusInStats": true,
+            "knockoutCancelsPendingActions": true
           },
           "heroes": {
             "runekeeper": {
@@ -157,7 +159,9 @@
             "openingHandSize": 7,
             "maxCarriedItems": 3,
             "defaultAttackRange": 1,
-            "movementCardPlay": true
+            "movementCardPlay": true,
+            "auraBonusInStats": true,
+            "knockoutCancelsPendingActions": true
           },
           "heroes": {
             "runekeeper": {

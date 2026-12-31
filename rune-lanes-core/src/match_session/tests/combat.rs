@@ -843,3 +843,27 @@ fn action_points_from_an_aura_can_be_spent() {
 
     assert_eq!(shown_unit(&game, "runner")["apRemaining"], 0);
 }
+
+#[test]
+fn matches_of_the_earlier_ruleset_keep_stone_bastion_armor_out_of_combat() {
+    let mut game = MatchState::new_with_seed(7);
+    game.ruleset = crate::rules::MOVEMENT_CARD_RULESET;
+    hold_stone_bastion(&mut game, Side::Opponent);
+    game.board
+        .units
+        .push(board_unit("guarded", Side::Opponent, hex(1, 0), 0, 1, 2));
+    game.board
+        .units
+        .push(board_unit("raider", Side::Player, hex(2, 0), 2, 1, 5));
+    settle_auras(&mut game);
+    assert_eq!(shown_unit(&game, "guarded")["armor"], 3);
+    enter_attack_phase(&mut game);
+
+    game.apply_action(MatchActionRequest::Attack {
+        attacker_id: "raider".to_string(),
+        target_id: "guarded".to_string(),
+    })
+    .expect("the raider can attack the adjacent unit");
+
+    assert_eq!(unit_armor(&game, "guarded"), None);
+}

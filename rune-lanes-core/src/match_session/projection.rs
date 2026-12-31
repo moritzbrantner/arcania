@@ -20,7 +20,7 @@ impl MatchState {
                 player.replay_value(viewer_side == Side::OpponentTwo || viewer_side.team() == player.side.team())
             }),
             "participants": self.public_participants_for_side(viewer_side),
-            "board": self.board,
+            "board": self.public_board(),
             "actionStack": self.action_stack,
             "log": self.log,
             "winner": self.winner,
